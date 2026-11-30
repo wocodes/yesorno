@@ -155,7 +155,7 @@ export async function fetchServerIssues(zone?: AppZone | 'all'): Promise<Issue[]
  * Asynchronously sends an atomic vote to SQLite backend in the background and returns updated counts
  */
 export async function apiRecordVote(
-  submission: VoteSubmission, 
+  submission: VoteSubmission,
   issueTitle?: string
 ): Promise<{ success: boolean; yesCount?: number; noCount?: number; submissionId?: string; options?: PollOption[] } | null> {
   if (typeof window === 'undefined') return null;

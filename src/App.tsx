@@ -26,12 +26,16 @@ import {
   notifyAdminIssueCreated,
   notifyAdminIssueShared,
 } from './utils/emailNotifier';
-import { AppZone, FavoriteClub, Issue, IssueCategory, VoteSubmission, AppView, UserProfile, PublicUserProfile, VoteChoice, CommentReply, IssueDraft } from './types';
+import { AppZone, FanZoneRoom, FavoriteClub, Issue, IssueCategory, VoteSubmission, AppView, UserProfile, PublicUserProfile, VoteChoice, CommentReply, IssueDraft } from './types';
 import { applyAnimationsClass, areAnimationsEnabled } from './utils/sound';
 import { detectActiveZone, matchesClubFilter, navigateToZone } from './fanzone/config';
 import { ClubFilterBar } from './fanzone/ClubFilterBar';
 import { ClubPickerModal } from './fanzone/ClubPickerModal';
 import { ClubBadge } from './fanzone/ClubBadge';
+import { LiveRoomsBar } from './fanzone/LiveRoomsBar';
+import { CreateLiveRoomModal } from './fanzone/CreateLiveRoomModal';
+import { LiveAudioRoomModal, ActiveLiveSession } from './fanzone/LiveAudioRoomModal';
+import { joinLiveRoom } from './fanzone/liveApi';
 import { Navbar, FeedSortOption } from './components/Navbar';
 import { IssueCard } from './components/IssueCard';
 import { VoteModal } from './components/VoteModal';
@@ -127,6 +131,9 @@ export function App() {
   const [isProfileSettingsOpen, setIsProfileSettingsOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [deletingIssueId, setDeletingIssueId] = useState<string | null>(null);
+  const [isCreateLiveRoomOpen, setIsCreateLiveRoomOpen] = useState(false);
+  const [activeLiveSession, setActiveLiveSession] = useState<ActiveLiveSession | null>(null);
+  const [liveRoomsRefreshSignal, setLiveRoomsRefreshSignal] = useState(0);
 
   // Automated Gemini Daily Polarizing Questions: 3 times a day (morning, afternoon, evening)
   const issuesRef = useRef(issues);
@@ -376,6 +383,7 @@ export function App() {
       isGuidelinesOpen ||
       legalModalTab !== null ||
       isCreateModalOpen ||
+      isCreateLiveRoomOpen ||
       isProfileSettingsOpen ||
       isOnboardingOpen
     );
@@ -396,6 +404,7 @@ export function App() {
     isGuidelinesOpen,
     legalModalTab,
     isCreateModalOpen,
+    isCreateLiveRoomOpen,
     isProfileSettingsOpen,
     isOnboardingOpen,
   ]);
@@ -502,6 +511,11 @@ export function App() {
             setActiveProfileUser(serverProfile);
           }
         });
+      } else if (hash.startsWith('live/')) {
+        const roomId = hash.replace('live/', '').trim();
+        if (roomId) {
+          handleJoinLiveRoomById(roomId);
+        }
       } else if (hash === 'contact') {
         setActiveDetailIssue(null);
         setCurrentView('contact');
@@ -516,7 +530,39 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [currentUser, issues]);
 
-  // Handle direct navigation to profile on initial page load if hash present
+  const handleJoinLiveRoomById = async (roomId: string, _roomHint?: FanZoneRoom) => {
+    const user = currentUserRef.current;
+    if (!user) {
+      setAuthPromptMessage('Please sign in to join this live FanZone audio room.');
+      setCurrentView('auth');
+      window.location.hash = 'auth';
+      return;
+    }
+    try {
+      const joined = await joinLiveRoom({
+        roomId,
+        userId: user.id,
+        userName: user.name || user.username || 'Fan',
+        userAvatar: user.avatar,
+        userClub: user.favoriteClub || null,
+      });
+      setActiveLiveSession({
+        room: joined.room,
+        token: joined.token,
+        wsUrl: joined.wsUrl,
+        isSpeaker: joined.isSpeaker,
+      });
+    } catch (err) {
+      addToast(
+        'warning',
+        'Could Not Join Room',
+        err instanceof Error ? err.message : 'This live audio room may have ended.'
+      );
+      setLiveRoomsRefreshSignal(prev => prev + 1);
+    }
+  };
+
+  // Handle direct navigation to profile or live room on initial page load if hash present
   useEffect(() => {
     const hash = window.location.hash.replace('#', '');
     if (hash.startsWith('profile/') || hash.startsWith('user/')) {
@@ -532,6 +578,11 @@ export function App() {
           setActiveProfileUser(serverProfile);
         }
       });
+    } else if (hash.startsWith('live/')) {
+      const roomId = hash.replace('live/', '').trim();
+      if (roomId && currentUserRef.current) {
+        handleJoinLiveRoomById(roomId);
+      }
     }
   }, []);
 
@@ -2350,6 +2401,20 @@ export function App() {
             {/* Zone-Specific Feed Header Widget */}
             {isFanZone ? (
               <div className="max-w-3xl mx-auto w-full space-y-3">
+                <LiveRoomsBar
+                  activeRoomId={activeLiveSession?.room.id || null}
+                  refreshSignal={liveRoomsRefreshSignal}
+                  onStartRoom={() => {
+                    if (!currentUser) {
+                      setAuthPromptMessage('Sign in to start a live audio room on FanZone.');
+                      setCurrentView('auth');
+                      window.location.hash = 'auth';
+                      return;
+                    }
+                    setIsCreateLiveRoomOpen(true);
+                  }}
+                  onJoinRoom={(room) => handleJoinLiveRoomById(room.id, room)}
+                />
                 <ClubFilterBar selectedClub={selectedClub} onSelectClub={setSelectedClub} />
                 {currentUser && !currentUser.favoriteClub && (
                   <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-500/25 flex items-center justify-between gap-3 text-xs">
@@ -2704,6 +2769,34 @@ export function App() {
             club ? 'Your club crest will now appear on FanZone takes and replies.' : undefined
           );
         }}
+      />
+
+      <CreateLiveRoomModal
+        isOpen={isCreateLiveRoomOpen}
+        currentUser={currentUser}
+        issues={issues}
+        onClose={() => setIsCreateLiveRoomOpen(false)}
+        onRoomCreated={(session) => {
+          setActiveLiveSession(session);
+          setLiveRoomsRefreshSignal(prev => prev + 1);
+          addToast('success', 'You Are Live!', 'Share the room link or wait for fans to tune in.');
+        }}
+      />
+
+      <LiveAudioRoomModal
+        session={activeLiveSession}
+        currentUser={currentUser}
+        issues={issues}
+        onSessionChange={setActiveLiveSession}
+        onOpenIssue={(iss) => {
+          recordUserInterestFromIssue(iss);
+          setActiveDetailIssue(iss);
+          setCurrentView('issue');
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          window.location.hash = `issue/${iss.id}`;
+        }}
+        onNotify={addToast}
+        onRoomEndedOrLeft={() => setLiveRoomsRefreshSignal(prev => prev + 1)}
       />
 
       <CommunityGuidelinesModal

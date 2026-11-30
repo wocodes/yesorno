@@ -160,7 +160,7 @@ export interface VoteSubmission {
   userReactions?: Record<string, string[]>;
 }
 
-export type IssueCategory = 
+export type IssueCategory =
   | 'All'
   | 'Counselling'
   | 'Business'
@@ -188,7 +188,7 @@ export type IssueCategory =
 
 export type IssueVisibility = 'public' | 'private';
 
-export type IssueRegion = 
+export type IssueRegion =
   | 'Global / Remote'
   | 'North America'
   | 'Europe & UK'
@@ -246,7 +246,7 @@ export interface Issue {
   deletedAt?: string;
 }
 
-export type IssueFlagReason = 
+export type IssueFlagReason =
   | 'not_a_question'
   | 'inappropriate_language'
   | 'harassment_hate'
@@ -289,4 +289,30 @@ export interface PublicUserProfile {
   isVerified?: boolean;
   verificationBadge?: string;
   votedIssues?: Record<string, { choice: 'YES' | 'NO'; responseId?: string; optionId?: string; optionLabel?: string } | 'YES' | 'NO'>;
+}
+
+export interface RaisedHandEntry {
+  userId: string;
+  name: string;
+  club?: FavoriteClub | null;
+  raisedAt: string;
+}
+
+export interface FanZoneRoom {
+  id: string;
+  title: string;
+  clubIds: string[];
+  linkedIssueId?: string | null;
+  hostId: string;
+  hostName: string;
+  hostEmail?: string | null;
+  hostClub?: FavoriteClub | null;
+  status: 'live' | 'ended';
+  maxSpeakers: number;
+  participantCount: number;
+  speakers: string[];
+  raisedHands: RaisedHandEntry[];
+  createdAt: string;
+  lastHeartbeatAt: string;
+  endedAt?: string | null;
 }
