@@ -17,7 +17,23 @@ const COINS_PER_NGN100 = 500;
 const COST_FIFTY = 30;
 const COST_SKIP = 60;
 const DAILY_BONUS = 25;
-const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts'];
+const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports'];
+const SUBTOPICS = [
+  'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
+  'Music' => ['Afrobeats','Nigerian legends and highlife','hip-hop and R&B','pop and rock','instruments and theory','Grammy and awards','Nigerian gospel and fuji'],
+  'Movies' => ['Nollywood','Hollywood classics','recent blockbusters','animation','actors and directors','TV series','Oscar and awards'],
+  'General Knowledge' => ['everyday life','language and words','famous people','logos and brands','numbers and records','food and drink','money and economy'],
+  'Arts' => ['painting and painters','sculpture and architecture','African art','Nigerian literature and writers','theatre and dance','fashion and design','photography'],
+  'Football' => ['World Cup','Premier League','La Liga, Serie A and Bundesliga','Super Eagles and African football','Champions League','players and transfers','rules and records','Nigerian league and clubs'],
+  'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','Nollywood and celebrities','history and independence','states, cities and geography','proverbs and traditions','Nigerian pop culture and social media'],
+  'World Facts' => ['countries and capitals','flags','landmarks and wonders','languages and religions','records and extremes','culture and traditions','world organisations'],
+  'History' => ['ancient civilisations','African and Nigerian history','world wars','empires and kings','revolutions and independence','explorers','modern history since 1950'],
+  'Geography' => ['capitals','rivers and mountains','oceans and deserts','African countries','Nigerian states and landmarks','flags and borders','climate and natural wonders'],
+  'Technology' => ['computers and internet','smartphones and apps','AI and robotics','social media','gadgets and inventions','programming basics','tech companies and founders'],
+  'Literature' => ['African authors','classic novels','poetry','Shakespeare','children books and fantasy','famous characters and quotes','Nobel and book prizes'],
+  'Nature & Animals' => ['mammals','birds','ocean life','insects and reptiles','plants and trees','African wildlife','ecosystems and conservation'],
+  'Other Sports' => ['athletics and Olympics','basketball','boxing and wrestling','tennis and golf','cricket and rugby','Nigerian sports heroes','motorsport and others']
+];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function fail($m, $s = 400) { out(['error' => $m], $s); }
@@ -56,6 +72,19 @@ function seed_questions($pdo, $file) {
     $n = 0;
     foreach ($rows as $r) { $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4]); }
     return $n;
+}
+function norm_words($q) {
+    static $stop = ['the','a','an','of','in','on','is','was','which','what','who','where','when','how','did','does','do','to','and','for','by','with','at','as','from','that','this','these','are','were','be','has','have','had','it','its','or','name','following','called','known'];
+    $w = preg_split('/[^a-z0-9]+/', strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
+    return array_values(array_unique(array_diff($w, $stop)));
+}
+function too_similar($words, $pool) {
+    foreach ($pool as $other) {
+        $inter = count(array_intersect($words, $other));
+        $union = count($words) + count($other) - $inter;
+        if ($union > 0 && $inter / $union >= 0.6) return true;
+    }
+    return false;
 }
 function add_question($st, $cat, $diff, $q, $opts, $ans) {
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5 || count($opts) !== 4 || $ans < 0 || $ans > 3) return 0;
@@ -120,18 +149,32 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
     $cat = $_GET['category'] ?? ''; $diff = (int)($_GET['difficulty'] ?? 1);
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5) fail('Bad category/difficulty');
     $levels = [1 => 'very easy', 2 => 'easy', 3 => 'medium', 4 => 'hard', 5 => 'very hard (expert)'];
-    $focus = ($cat === 'Naija Culture') ? 'Nigerian culture, food, languages, history, Nollywood, Afrobeats, slang, geography' : "the topic $cat";
-    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3}. Exactly one correct option; no ambiguous or time-sensitive questions.";
-    $model = $cfg['model'] ?? 'gemini-1.5-flash';
+    $subs = SUBTOPICS[$cat] ?? [$cat];
+    $sub = $_GET['subtopic'] ?? $subs[array_rand($subs)];
+    $focus = "$cat, specifically the subtopic \"$sub\"" . ($cat === 'Naija Culture' ? ' (Nigerian context)' : '');
+    // Avoid-list: sample of existing questions in this category
+    $ex = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=? ORDER BY RANDOM() LIMIT 40'); $ex->execute([$cat]);
+    $avoid = array_column($ex->fetchAll(), 'question');
+    $avoidTxt = $avoid ? "\nDo NOT repeat or paraphrase any of these existing questions, and avoid the same facts:\n- " . implode("\n- ", $avoid) : '';
+    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover 20 DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3}. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
+    $model = $cfg['model'] ?? 'gemini-3-flash-preview';
     $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => 0.7, 'responseMimeType' => 'application/json']])]);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 90, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => 0.9, 'responseMimeType' => 'application/json']])]);
     $res = json_decode(curl_exec($ch), true); curl_close($ch);
     $list = json_decode($res['candidates'][0]['content']['parts'][0]['text'] ?? '', true);
-    if (!is_array($list)) fail('Generation failed', 502);
+    if (!is_array($list)) fail('Generation failed: ' . ($res['error']['message'] ?? 'bad response'), 502);
+    $poolQ = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=?'); $poolQ->execute([$cat]);
+    $pool = array_map('norm_words', array_column($poolQ->fetchAll(), 'question'));
     $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer) VALUES (?,?,?,?,?,?)');
-    $n = 0; foreach ($list as $r) { if (isset($r['q'], $r['options'], $r['answer'])) $n += add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer']); }
-    out(['added' => $n, 'received' => count($list)]);
+    $n = 0; $similar = 0;
+    foreach ($list as $r) {
+        if (!isset($r['q'], $r['options'], $r['answer'])) continue;
+        $w = norm_words($r['q']);
+        if (too_similar($w, $pool)) { $similar++; continue; }
+        if (add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer'])) { $n++; $pool[] = $w; }
+    }
+    out(['added' => $n, 'received' => count($list), 'skippedSimilar' => $similar, 'subtopic' => $sub]);
 }
 
 // ---------- Authenticated game actions ----------
