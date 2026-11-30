@@ -1,5 +1,5 @@
 import NeoView from './NeoView';
-import { LeaderboardSheet, InviteSheet, shareScore } from './Social';
+import { LeaderboardSheet, InviteSheet, RewardCardSheet, shareScore } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -45,7 +45,8 @@ export default function TriviaApp() {
   const [left, setLeft] = useState(30);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite'>(null);
+  const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward'>(null);
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
@@ -146,7 +147,7 @@ export default function TriviaApp() {
   useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
-  const P: ViewProps = { shareRun, token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
 }
 
@@ -168,7 +169,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number) => void; onClose: () => void }) {
+function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number, network: string) => void; onClose: () => void }) {
   const [phone, setPhone] = useState('');
   const [network, setNetwork] = useState('MTN');
   const [packs, setPacks] = useState(1);
@@ -177,7 +178,7 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
   const maxPacks = Math.floor(user.coins / 500);
   const submit = async () => {
     setBusy(true); setErr('');
-    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira); }
+    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira, network); }
     catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
@@ -202,8 +203,8 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined; ended: boolean | null;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite') => void;
-  openLeaders: () => void; shareRun: () => void; signOut: () => void; start: () => void; answer: (c: number) => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward') => void;
+  openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void;
 }
@@ -323,12 +324,13 @@ function ClassicView(P: ViewProps) {
 }
 
 function Overlays({ P }: { P: ViewProps }) {
-  const { user, token, panel, setPanel, setUser, flash, toast } = P;
+  const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward } = P;
   return (
     <>
       {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} />}
+      {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'invite' && user && <InviteSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira) => { setUser(u); setPanel(null); flash(`₦${naira} airtime requested`); }} onClose={() => setPanel(null)} />}
+      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
     </>
   );

@@ -106,3 +106,87 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
   const r = await shareText(`I reached Level ${champion ? '15 and became a 3Via champion' : level} on 3Via! 🧠🔥 Can you beat me? Join with my link and we both get 100 coins.`, inviteLink(user), file);
   if (r === 'copied') flash('Score copied, paste it anywhere!');
 }
+
+// ---------- Reward cards ----------
+export interface RewardInfo { naira: number; network: string }
+
+function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<Blob | null> {
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b0820'); bg.addColorStop(0.45, '#3b0764'); bg.addColorStop(1, '#7c2d12');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const blob = (x: number, y: number, r: number, col: string) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
+  blob(900, 250, 600, 'rgba(251,191,36,.35)'); blob(100, 1500, 650, 'rgba(236,72,153,.30)'); blob(540, 1000, 500, 'rgba(52,211,153,.12)');
+  // confetti dots
+  const rnd = (i: number) => { const x = Math.sin(i * 999) * 10000; return x - Math.floor(x); };
+  const cols = ['#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#60a5fa'];
+  for (let i = 0; i < 70; i++) { g.fillStyle = cols[i % 5]; g.globalAlpha = 0.5; g.fillRect(rnd(i) * W, rnd(i + 100) * H, 10 + rnd(i + 200) * 14, 10 + rnd(i + 300) * 14); }
+  g.globalAlpha = 1; g.textAlign = 'center';
+
+  g.fillStyle = '#fbbf24'; g.font = '900 130px system-ui, sans-serif'; g.fillText('3Via', 540, 230);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '600 38px system-ui, sans-serif'; g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 295);
+
+  // glass ticket
+  rr(g, 90, 420, 900, 880, 70); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
+  g.fillStyle = '#fff'; g.font = '700 54px system-ui, sans-serif'; g.fillText('🎉 I JUST EARNED', 540, 560);
+  const grad = g.createLinearGradient(200, 600, 880, 900); grad.addColorStop(0, '#fde68a'); grad.addColorStop(1, '#fb923c');
+  g.fillStyle = grad; g.font = '900 300px system-ui, sans-serif'; g.fillText(`₦${reward.naira.toLocaleString()}`, 540, 850);
+  g.fillStyle = '#fff'; g.font = '800 80px system-ui, sans-serif'; g.fillText('FREE AIRTIME', 540, 960);
+  // network pill
+  g.font = '800 44px system-ui, sans-serif'; const tw = g.measureText(reward.network).width + 90;
+  rr(g, 540 - tw / 2, 1010, tw, 84, 42); g.fillStyle = 'rgba(251,191,36,.95)'; g.fill();
+  g.fillStyle = '#1e1b4b'; g.fillText(reward.network, 540, 1070);
+  // dashed divider
+  g.setLineDash([16, 14]); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(160, 1150); g.lineTo(920, 1150); g.stroke(); g.setLineDash([]);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 46px system-ui, sans-serif'; g.fillText(`by ${user.name.split(' ')[0]} · Level ${user.bestLevel}`, 540, 1235);
+
+  g.fillStyle = '#fff'; g.font = '800 64px system-ui, sans-serif'; g.fillText('Play trivia. Win airtime. 🧠', 540, 1500);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 44px system-ui, sans-serif'; g.fillText('Join with my link and we both get 100 coins', 540, 1580);
+  rr(g, 190, 1650, 700, 110, 55); g.fillStyle = '#fbbf24'; g.fill();
+  g.fillStyle = '#1e1b4b'; g.font = '900 46px system-ui, sans-serif'; g.fillText('yesorno.chillon.top/trivia', 540, 1722);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser; reward: RewardInfo; onClose: () => void; flash: (m: string) => void }) {
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [url, setUrl] = useState('');
+  const link = inviteLink(user);
+  const text = `🎉 I just earned ₦${reward.naira} free ${reward.network} airtime playing 3Via! 🧠 Play trivia, win airtime. Join with my link and we both get 100 coins:`;
+
+  useEffect(() => {
+    let u = '';
+    drawRewardCard(user, reward).then(b => { if (b) { setBlob(b); u = URL.createObjectURL(b); setUrl(u); } });
+    return () => { if (u) URL.revokeObjectURL(u); };
+  }, [user, reward]);
+
+  const file = blob ? new File([blob], `3via-${reward.naira}-airtime.png`, { type: 'image/png' }) : undefined;
+  const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
+  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = `3via-${reward.naira}-airtime.png`; a.click(); };
+  const copyImage = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); }
+    catch { await navigator.clipboard.writeText(`${text} ${link}`).catch(() => undefined); flash('Image copy unsupported, link copied instead'); }
+  };
+  const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`, '_blank');
+  const fb = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text)}`, '_blank');
+
+  return (
+    <Sheet title="Share your win 🎉" onClose={onClose}>
+      <div className="flex justify-center">
+        {url ? <img src={url} alt="Reward card" className="rounded-2xl max-h-[46vh] w-auto shadow-xl" /> : <div className="h-64 grid place-items-center text-white/50 text-sm">Making your card…</div>}
+      </div>
+      <button disabled={!blob} onClick={share} className="mt-4 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-40">📤 Share card</button>
+      <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-bold">
+        <button onClick={wa} className="min-h-[48px] rounded-xl bg-emerald-600">WhatsApp</button>
+        <button onClick={fb} className="min-h-[48px] rounded-xl bg-blue-600">Facebook</button>
+        <button disabled={!blob} onClick={download} className="min-h-[48px] rounded-xl bg-white/10 disabled:opacity-40">⬇️ Download</button>
+        <button disabled={!blob} onClick={copyImage} className="min-h-[48px] rounded-xl bg-white/10 disabled:opacity-40">📋 Copy image</button>
+      </div>
+      <p className="mt-3 text-[11px] text-white/40">Tip: download the card, then post it to your WhatsApp Status or Facebook story. Your phone number isn't shown.</p>
+    </Sheet>
+  );
+}
