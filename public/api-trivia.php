@@ -1,0 +1,253 @@
+<?php
+/**
+ * 3Via — trivia game API (SQLite, server-authoritative).
+ * Config (optional) in data/trivia_config.json:
+ *   { "googleClientId": "...", "adminKey": "...", "geminiApiKey": "...", "model": "gemini-1.5-flash" }
+ */
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(200); exit; }
+
+const MAX_LEVEL = 15;
+const QUESTION_SECONDS = 30;
+const COINS_PER_NGN100 = 500;
+const COST_FIFTY = 30;
+const COST_SKIP = 60;
+const DAILY_BONUS = 25;
+const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts'];
+
+function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function fail($m, $s = 400) { out(['error' => $m], $s); }
+
+$dataDir = __DIR__ . '/data';
+if (!is_dir($dataDir)) @mkdir($dataDir, 0755, true);
+$cfg = [];
+if (file_exists("$dataDir/trivia_config.json")) $cfg = json_decode(file_get_contents("$dataDir/trivia_config.json"), true) ?: [];
+$googleClientId = $cfg['googleClientId'] ?? '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
+
+try {
+    $pdo = new PDO('sqlite:' . $dataDir . '/yesorno.sqlite');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+} catch (Throwable $e) { fail('Database unavailable', 500); }
+
+$pdo->exec("
+CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trivia_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, category TEXT, difficulty INTEGER, question TEXT, options TEXT, answer INTEGER);
+CREATE INDEX IF NOT EXISTS idx_tq_cd ON trivia_questions(category, difficulty);
+CREATE TABLE IF NOT EXISTS trivia_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, level INTEGER DEFAULT 1, status TEXT DEFAULT 'active', cur_qid INTEGER, cur_order TEXT, cur_started INTEGER, cur_removed TEXT, started_at INTEGER);
+CREATE TABLE IF NOT EXISTS trivia_seen (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, seen_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_ts_u ON trivia_seen(user_id, seen_at);
+CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, delta INTEGER, reason TEXT, created_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
+CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
+");
+
+function seed_questions($pdo, $file) {
+    if (!file_exists($file)) return 0;
+    define('TRIVIA_SEED', 1);
+    $rows = include $file;
+    if (!is_array($rows)) return 0;
+    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer) VALUES (?,?,?,?,?,?)');
+    $n = 0;
+    foreach ($rows as $r) { $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4]); }
+    return $n;
+}
+function add_question($st, $cat, $diff, $q, $opts, $ans) {
+    if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5 || count($opts) !== 4 || $ans < 0 || $ans > 3) return 0;
+    $st->execute([md5(strtolower(trim($q))), $cat, $diff, trim($q), json_encode(array_values($opts), JSON_UNESCAPED_UNICODE), $ans]);
+    return $st->rowCount();
+}
+if ((int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'] === 0) seed_questions($pdo, __DIR__ . '/trivia-seed.php');
+
+function balance($pdo, $uid) { $s = $pdo->prepare('SELECT COALESCE(SUM(delta),0) b FROM coin_ledger WHERE user_id=?'); $s->execute([$uid]); return (int)$s->fetch()['b']; }
+function credit($pdo, $uid, $d, $why) { $pdo->prepare('INSERT INTO coin_ledger (user_id,delta,reason,created_at) VALUES (?,?,?,?)')->execute([$uid, $d, $why, time()]); }
+
+function body() { $j = json_decode(file_get_contents('php://input'), true); return is_array($j) ? $j : []; }
+
+function auth_user($pdo) {
+    $h = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    $t = preg_match('/Bearer\s+(\S+)/', $h, $m) ? $m[1] : ($_GET['token'] ?? '');
+    if (!$t) fail('Not signed in', 401);
+    $s = $pdo->prepare('SELECT * FROM trivia_users WHERE token=?'); $s->execute([$t]);
+    $u = $s->fetch();
+    if (!$u) fail('Session expired', 401);
+    return $u;
+}
+function public_user($pdo, $u) {
+    return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'], 'coins' => balance($pdo, $u['id'])];
+}
+function checkpoint_floor($level) { return $level > 10 ? 10 : ($level > 5 ? 5 : 0); }
+function reward_for($level) { return $level * 5 + ($level % 5 === 0 ? $level * 10 : 0); }
+
+$action = $_GET['action'] ?? '';
+
+if ($action === 'login') {
+    $idToken = body()['idToken'] ?? '';
+    if (!$idToken) fail('Missing idToken');
+    $ctx = stream_context_create(['http' => ['timeout' => 8]]);
+    $raw = @file_get_contents('https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($idToken), false, $ctx);
+    $info = $raw ? json_decode($raw, true) : null;
+    if (!$info || ($info['aud'] ?? '') !== $googleClientId || ($info['email_verified'] ?? '') !== 'true') fail('Google verification failed', 401);
+    $uid = 'g-' . $info['sub'];
+    $token = bin2hex(random_bytes(24));
+    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token')
+        ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, time()]);
+    $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); $u = $s->fetch();
+    $today = date('Y-m-d'); $bonus = 0;
+    if ($u['last_daily'] !== $today) {
+        credit($pdo, $uid, DAILY_BONUS, 'daily_login'); $bonus = DAILY_BONUS;
+        $pdo->prepare('UPDATE trivia_users SET last_daily=? WHERE id=?')->execute([$today, $uid]);
+    }
+    out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus]);
+}
+
+if ($action === 'leaderboard') {
+    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    out(['leaders' => $rows]);
+}
+
+if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats') {
+    if (empty($cfg['adminKey']) || !hash_equals($cfg['adminKey'], $_GET['key'] ?? '')) fail('Forbidden', 403);
+    if ($action === 'admin_stats') out(['questions' => $pdo->query('SELECT category, difficulty, COUNT(*) n FROM trivia_questions GROUP BY 1,2')->fetchAll()]);
+    if ($action === 'admin_seed') out(['added' => seed_questions($pdo, __DIR__ . '/trivia-seed.php')]);
+    if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
+    $cat = $_GET['category'] ?? ''; $diff = (int)($_GET['difficulty'] ?? 1);
+    if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5) fail('Bad category/difficulty');
+    $levels = [1 => 'very easy', 2 => 'easy', 3 => 'medium', 4 => 'hard', 5 => 'very hard (expert)'];
+    $focus = ($cat === 'Naija Culture') ? 'Nigerian culture, food, languages, history, Nollywood, Afrobeats, slang, geography' : "the topic $cat";
+    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3}. Exactly one correct option; no ambiguous or time-sensitive questions.";
+    $model = $cfg['model'] ?? 'gemini-1.5-flash';
+    $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => 0.7, 'responseMimeType' => 'application/json']])]);
+    $res = json_decode(curl_exec($ch), true); curl_close($ch);
+    $list = json_decode($res['candidates'][0]['content']['parts'][0]['text'] ?? '', true);
+    if (!is_array($list)) fail('Generation failed', 502);
+    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer) VALUES (?,?,?,?,?,?)');
+    $n = 0; foreach ($list as $r) { if (isset($r['q'], $r['options'], $r['answer'])) $n += add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer']); }
+    out(['added' => $n, 'received' => count($list)]);
+}
+
+// ---------- Authenticated game actions ----------
+$user = auth_user($pdo);
+$uid = $user['id'];
+
+function active_run($pdo, $uid) {
+    $s = $pdo->prepare("SELECT * FROM trivia_runs WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1"); $s->execute([$uid]);
+    return $s->fetch();
+}
+function run_view($pdo, $run, $user) {
+    $out = ['level' => (int)$run['level'], 'maxLevel' => MAX_LEVEL, 'status' => $run['status'], 'seconds' => QUESTION_SECONDS, 'user' => public_user($pdo, $user)];
+    if ($run['cur_qid']) {
+        $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
+        $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
+        $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
+        $out['question'] = ['category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => max(0, QUESTION_SECONDS - (time() - (int)$run['cur_started']))];
+    }
+    return $out;
+}
+function next_question($pdo, &$run, $uid) {
+    $diff = max(1, min(5, (int)ceil($run['level'] / 3)));
+    $recent = $pdo->prepare('SELECT qid FROM trivia_seen WHERE user_id=? ORDER BY id DESC LIMIT 100'); $recent->execute([$uid]);
+    $ids = array_map('intval', array_column($recent->fetchAll(), 'qid'));
+    $ex = $ids ? 'AND id NOT IN (' . implode(',', $ids) . ')' : '';
+    $q = null;
+    foreach ([[$diff], [$diff - 1, $diff + 1], [$diff - 2, $diff + 2]] as $ds) {
+        $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 5)); if (!$ds) continue;
+        $in = implode(',', $ds);
+        $q = $pdo->query("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1")->fetch();
+        if ($q) break;
+    }
+    if (!$q) $q = $pdo->query("SELECT * FROM trivia_questions WHERE difficulty=$diff ORDER BY RANDOM() LIMIT 1")->fetch(); // bank exhausted: reuse
+    if (!$q) fail('No questions available yet', 503);
+    $order = [0, 1, 2, 3]; shuffle($order);
+    $run['cur_qid'] = $q['id'];
+    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=? WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['id']]);
+    $pdo->prepare('INSERT INTO trivia_seen (user_id,qid,seen_at) VALUES (?,?,?)')->execute([$uid, $q['id'], time()]);
+    $run['cur_order'] = json_encode($order); $run['cur_started'] = time(); $run['cur_removed'] = '[]';
+}
+function end_run($pdo, &$run, $uid, $status) {
+    $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL WHERE id=?')->execute([$status, $run['id']]);
+    $run['status'] = $status; $run['cur_qid'] = null;
+}
+function reload_user($pdo, $uid) { $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); return $s->fetch(); }
+
+if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
+
+if ($action === 'redeem') {
+    $b = body(); $phone = preg_replace('/\s+/', '', $b['phone'] ?? ''); $coins = (int)($b['coins'] ?? 0);
+    $net = $b['network'] ?? '';
+    if (!preg_match('/^(\+234|0)[789][01]\d{8}$/', $phone)) fail('Enter a valid Nigerian phone number');
+    if (!in_array($net, ['MTN', 'Airtel', 'Glo', '9mobile'])) fail('Pick a network');
+    if ($coins < COINS_PER_NGN100 || $coins % COINS_PER_NGN100 !== 0) fail('Redeem in multiples of ' . COINS_PER_NGN100 . ' coins');
+    if (balance($pdo, $uid) < $coins) fail('Not enough coins', 402);
+    $naira = intdiv($coins, COINS_PER_NGN100) * 100;
+    credit($pdo, $uid, -$coins, 'redeem_airtime');
+    $pdo->prepare('INSERT INTO airtime_requests (user_id,phone,network,coins,naira,created_at) VALUES (?,?,?,?,?,?)')->execute([$uid, $phone, $net, $coins, $naira, time()]);
+    out(['ok' => true, 'naira' => $naira, 'user' => public_user($pdo, $user)]);
+}
+
+if ($action === 'start') {
+    $run = active_run($pdo, $uid);
+    if (!$run) {
+        $b = (int)$user['best_level']; $startLevel = ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0)) + 1;
+        $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at) VALUES (?,?,?)')->execute([$uid, $startLevel, time()]);
+        $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
+    }
+    if (!$run['cur_qid']) next_question($pdo, $run, $uid);
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
+
+$run = active_run($pdo, $uid);
+if (!$run) fail('No active run', 409);
+
+if ($action === 'answer') {
+    $choice = body()['choice'] ?? null;
+    if (!is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
+    $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
+    $order = json_decode($run['cur_order'], true);
+    $correctPos = array_search((int)$q['answer'], $order);
+    $timedOut = !empty(body()['timeout']) || (time() - (int)$run['cur_started']) > QUESTION_SECONDS + 3;
+    $right = !$timedOut && $choice === $correctPos;
+    $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0];
+    if ($right) {
+        $earn = reward_for((int)$run['level']); credit($pdo, $uid, $earn, 'correct_L' . $run['level']); $res['earned'] = $earn;
+        $newBest = max((int)$user['best_level'], (int)$run['level']);
+        $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
+        if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
+        else { $run['level']++; $pdo->prepare('UPDATE trivia_runs SET level=? WHERE id=?')->execute([$run['level'], $run['id']]); next_question($pdo, $run, $uid); }
+    } else {
+        $res['fellTo'] = checkpoint_floor((int)$run['level']);
+        end_run($pdo, $run, $uid, 'lost');
+    }
+    $res['state'] = run_view($pdo, $run, reload_user($pdo, $uid));
+    out($res);
+}
+
+if ($action === 'lifeline') {
+    $type = body()['type'] ?? '';
+    $cost = $type === 'fifty' ? COST_FIFTY : ($type === 'skip' ? COST_SKIP : 0);
+    if (!$cost) fail('Unknown lifeline');
+    if (balance($pdo, $uid) < $cost) fail('Not enough coins', 402);
+    if ($type === 'fifty') {
+        $removed = json_decode($run['cur_removed'] ?: '[]', true);
+        if ($removed) fail('Already used on this question');
+        $q = $pdo->prepare('SELECT answer FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]);
+        $correctPos = array_search((int)$q->fetch()['answer'], json_decode($run['cur_order'], true));
+        $wrong = array_values(array_diff([0, 1, 2, 3], [$correctPos])); shuffle($wrong);
+        $pdo->prepare('UPDATE trivia_runs SET cur_removed=? WHERE id=?')->execute([json_encode(array_slice($wrong, 0, 2)), $run['id']]);
+        $run['cur_removed'] = json_encode(array_slice($wrong, 0, 2));
+    } else { next_question($pdo, $run, $uid); }
+    credit($pdo, $uid, -$cost, "lifeline_$type");
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
+
+if ($action === 'view') out(run_view($pdo, $run, $user));
+
+fail('Unknown action', 404);

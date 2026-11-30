@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
+const API = '/api-trivia.php';
+const TOKEN_KEY = '3via_token';
+
+interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number }
+interface Opt { text: string; removed: boolean }
+interface Question { category: string; text: string; options: Opt[]; secondsLeft: number }
+interface RunState { level: number; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
+interface AnswerRes { correct: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; state: RunState }
+interface Leader { name: string; avatar: string; best_level: number; total_correct: number }
+
+async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
+  const res = await fetch(`${API}?action=${action}`, {
+    method: opts.body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  const data = await res.json().catch(() => ({ error: 'Network error' }));
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: res.status });
+  return data;
+}
+
+const LETTERS = ['A', 'B', 'C', 'D'];
+const NAIRA_PER_500 = 100;
+
+export default function TriviaApp() {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState<TUser | null>(null);
+  const [run, setRun] = useState<RunState | null>(null);
+  const [result, setResult] = useState<AnswerRes | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [left, setLeft] = useState(30);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState('');
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem'>(null);
+  const [leaders, setLeaders] = useState<Leader[]>([]);
+  const btnRef = useRef<HTMLDivElement>(null);
+
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
+  const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); }, []);
+
+  // Restore session
+  useEffect(() => {
+    if (!token) return;
+    api<{ user: TUser }>('me', { token }).then(r => setUser(r.user)).catch(() => signOut());
+  }, [token, signOut]);
+
+  // Google button
+  useEffect(() => {
+    if (token) return;
+    let timer: number;
+    const init = () => {
+      const g = (window as any).google?.accounts?.id;
+      if (!g) { timer = window.setTimeout(init, 250); return; }
+      g.initialize({
+        client_id: CLIENT_ID,
+        callback: async (resp: { credential: string }) => {
+          try {
+            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential } });
+            localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
+            if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
+          } catch (e: any) { flash(e.message); }
+        }
+      });
+      if (btnRef.current) g.renderButton(btnRef.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with' });
+    };
+    init();
+    return () => clearTimeout(timer);
+  }, [token]);
+
+  const applyState = (s: RunState) => { setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds); setPicked(null); setResult(null); };
+
+  const start = async () => {
+    setBusy(true);
+    try { applyState(await api<RunState>('start', { token, body: {} })); }
+    catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  // Countdown
+  const answeringRef = useRef(false);
+  useEffect(() => {
+    if (!run?.question || result) return;
+    const t = setInterval(() => setLeft(l => Math.max(0, l - 1)), 1000);
+    return () => clearInterval(t);
+  }, [run?.question, result]);
+  useEffect(() => { if (left === 0 && run?.question && !result && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
+
+  const answer = async (choice: number) => {
+    if (busy || result || answeringRef.current) return;
+    answeringRef.current = true; setBusy(true); setPicked(choice);
+    try {
+      const r = await api<AnswerRes>('answer', { token, body: { choice: choice < 0 ? 0 : choice, ...(choice < 0 ? { timeout: true } : {}) } });
+      setResult(r); setUser(r.state.user);
+    } catch (e: any) { flash(e.message); }
+    answeringRef.current = false; setBusy(false);
+  };
+
+  const lifeline = async (type: 'fifty' | 'skip') => {
+    setBusy(true);
+    try { applyState(await api<RunState>('lifeline', { token, body: { type } })); }
+    catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  const next = () => { if (result) applyState(result.state.status === 'active' ? result.state : { ...result.state, question: undefined }); };
+  const openLeaders = async () => { setPanel('leaders'); try { setLeaders((await api<{ leaders: Leader[] }>('leaderboard')).leaders); } catch { /* ignore */ } };
+
+  const ended = result && result.state.status !== 'active';
+  const q = run?.question;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
+      <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
+        <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">Via</span></a>
+        {user && (
+          <div className="flex items-center gap-2">
+            <button onClick={openLeaders} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm">🏆</button>
+            <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-3 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
+            <button onClick={signOut} title="Sign out"><img src={user.avatar} alt="" className="w-9 h-9 rounded-full bg-white/20" /></button>
+          </div>
+        )}
+      </header>
+
+      <main className="max-w-xl mx-auto px-4 pb-10">
+        {!user && (
+          <section className="text-center pt-12">
+            <h1 className="text-4xl font-black">Climb. Answer. <span className="text-amber-400">Win airtime.</span></h1>
+            <p className="mt-3 text-white/70">15 levels from easy to genius. Naija culture, football, music, movies, science and more. Earn coins on every correct answer.</p>
+            <div className="mt-8 flex justify-center" ref={btnRef} />
+            <p className="mt-4 text-xs text-white/40">Sign in with Google to play. Nigeria only.</p>
+          </section>
+        )}
+
+        {user && !q && !ended && (
+          <section className="text-center pt-10">
+            <p className="text-white/60">Welcome, {user.name.split(' ')[0]}</p>
+            <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+              <Stat label="Best level" value={`${user.bestLevel}/15`} />
+              <Stat label="Correct" value={String(user.totalCorrect)} />
+              <Stat label="Coins" value={String(user.coins)} />
+            </div>
+            <button disabled={busy} onClick={start} className="mt-8 w-full min-h-[56px] rounded-2xl bg-amber-400 text-slate-900 text-xl font-black active:scale-95 transition disabled:opacity-50">
+              {busy ? 'Loading…' : 'Play'}
+            </button>
+            <p className="mt-4 text-xs text-white/50">Wrong answer ends the run — your next run restarts from your last checkpoint (levels 5 and 10). Coins you earn are always yours.</p>
+          </section>
+        )}
+
+        {user && q && !ended && (
+          <section className="pt-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="px-3 py-1 rounded-full bg-white/10">Level {run!.level}/{run!.maxLevel}</span>
+              <span className="text-white/60">{q.category}</span>
+              <span className={`font-mono font-bold ${left <= 5 ? 'text-red-400' : ''}`}>{left}s</span>
+            </div>
+            <div className="mt-2 h-2 bg-white/10 rounded-full overflow-hidden"><div className="h-full bg-amber-400 transition-all" style={{ width: `${(left / run!.seconds) * 100}%` }} /></div>
+            <div className="mt-1 flex gap-1">{Array.from({ length: run!.maxLevel }).map((_, i) => <span key={i} className={`h-1 flex-1 rounded ${i < run!.level - 1 ? 'bg-emerald-400' : i === run!.level - 1 ? 'bg-amber-400' : 'bg-white/10'} ${(i + 1) % 5 === 0 ? 'ring-1 ring-white/40' : ''}`} />)}</div>
+
+            <h2 className="mt-6 text-xl font-bold leading-snug min-h-[5rem]">{q.text}</h2>
+            <div className="mt-4 grid gap-3">
+              {q.options.map((o, i) => {
+                let cls = 'bg-white/10 border-white/10';
+                if (result) {
+                  if (i === result.correctIndex) cls = 'bg-emerald-500 border-emerald-300';
+                  else if (i === picked) cls = 'bg-red-500 border-red-300';
+                  else cls = 'bg-white/5 opacity-50 border-white/5';
+                }
+                return (
+                  <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
+                    className={`min-h-[56px] text-left px-4 rounded-2xl border font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-20' : ''}`}>
+                    <span className="w-7 h-7 shrink-0 rounded-full bg-black/30 grid place-items-center text-sm">{LETTERS[i]}</span>
+                    <span>{o.removed ? '—' : o.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!result ? (
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-sm disabled:opacity-40">50:50 · 🪙30</button>
+                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-sm disabled:opacity-40">Skip · 🪙60</button>
+              </div>
+            ) : (
+              <div className="mt-5 text-center">
+                <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
+                {result.state.status === 'active' && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
+                {result.state.status !== 'active' && (
+                  <div className="mt-3">
+                    <p className="text-white/70">{result.champion ? '🏆 You conquered all 15 levels!' : `Next run starts from your checkpoint. Best: ${result.state.user.bestLevel}.`}</p>
+                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Back to menu</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      {panel === 'leaders' && (
+        <Sheet title="Leaderboard" onClose={() => setPanel(null)}>
+          {leaders.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
+          {leaders.map((l, i) => (
+            <div key={i} className="flex items-center gap-3 py-2 border-b border-white/10">
+              <span className="w-6 text-white/50">{i + 1}</span>
+              <img src={l.avatar} alt="" className="w-8 h-8 rounded-full bg-white/10" />
+              <span className="flex-1 truncate">{l.name}</span>
+              <span className="font-bold text-amber-400">L{l.best_level}</span>
+            </div>
+          ))}
+        </Sheet>
+      )}
+      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira) => { setUser(u); setPanel(null); flash(`₦${naira} airtime requested`); }} onClose={() => setPanel(null)} />}
+      {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-2xl bg-white/10 py-3"><div className="text-xl font-black">{value}</div><div className="text-xs text-white/60">{label}</div></div>;
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
+      <div className="w-full max-w-md bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex justify-between items-center mb-3"><h3 className="text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number) => void; onClose: () => void }) {
+  const [phone, setPhone] = useState('');
+  const [network, setNetwork] = useState('MTN');
+  const [packs, setPacks] = useState(1);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const maxPacks = Math.floor(user.coins / 500);
+  const submit = async () => {
+    setBusy(true); setErr('');
+    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira); }
+    catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Sheet title="Redeem airtime" onClose={onClose}>
+      <p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime. You have 🪙 {user.coins}.</p>
+      {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
+        <div className="mt-4 grid gap-3">
+          <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
+          <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
+          <label className="text-sm">Amount: ₦{packs * 100} ({packs * 500} coins)
+            <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
+          </label>
+          {err && <p className="text-red-400 text-sm">{err}</p>}
+          <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">Request airtime</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
