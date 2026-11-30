@@ -8,6 +8,12 @@
     <title>3Via | Nigeria's Trivia Challenge</title>
     <meta name="description" content="Climb the ladder, answer trivia from easy to genius, earn coins and redeem airtime. Naija culture, football, music, movies and more." />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+      <style>
+      /* PWA / notch safe areas */
+      #root > div { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+      #root .fixed.bottom-4 { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+      #root .fixed.bottom-6 { bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+    </style>
   </head>
   <body>
     <div id="root"></div>
