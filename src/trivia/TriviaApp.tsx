@@ -1,4 +1,5 @@
 import NeoView from './NeoView';
+import { isSoundOn, setSoundOn, play } from './sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
@@ -28,6 +29,8 @@ const NAIRA_PER_500 = 100;
 
 export default function TriviaApp() {
   const [theme, setTheme] = useState<'classic' | 'neo'>(() => (localStorage.getItem('3via_theme') === 'classic' ? 'classic' : 'neo'));
+  const [soundOn, setSoundState] = useState(isSoundOn());
+  const toggleSound = () => { const n = !soundOn; setSoundOn(n); setSoundState(n); };
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
@@ -89,6 +92,7 @@ export default function TriviaApp() {
 
   const start = async () => {
     setBusy(true);
+    play('start');
     try { applyState(await api<RunState>('start', { token, body: {} })); }
     catch (e: any) { flash(e.message); }
     setBusy(false);
@@ -105,6 +109,7 @@ export default function TriviaApp() {
 
   const answer = async (choice: number) => {
     if (busy || result || answeringRef.current) return;
+    if (choice >= 0) play('click');
     answeringRef.current = true; setBusy(true); setPicked(choice);
     try {
       const r = await api<AnswerRes>('answer', { token, body: { choice: choice < 0 ? 0 : choice, ...(choice < 0 ? { timeout: true } : {}) } });
@@ -114,6 +119,7 @@ export default function TriviaApp() {
   };
 
   const lifeline = async (type: 'fifty' | 'skip') => {
+    play('lifeline');
     setBusy(true);
     try { applyState(await api<RunState>('lifeline', { token, body: { type } })); }
     catch (e: any) { flash(e.message); }
@@ -126,7 +132,16 @@ export default function TriviaApp() {
   const ended = result && result.state.status !== 'active';
   const q = run?.question;
 
-  const P: ViewProps = { token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, leaders, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme };
+  // Sound effects
+  useEffect(() => {
+    if (!result) return;
+    if (result.champion) play('win');
+    else if (result.correct) { play('correct'); setTimeout(() => play('coin'), 350); }
+    else play('wrong');
+  }, [result]);
+  useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
+
+  const P: ViewProps = { token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, leaders, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
 }
 
@@ -185,14 +200,16 @@ interface ViewProps {
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem'; setPanel: (p: null | 'leaders' | 'redeem') => void;
   leaders: Leader[]; openLeaders: () => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void;
 }
 
-function ThemeToggle({ theme, onToggle }: { theme: 'classic' | 'neo'; onToggle: () => void }) {
+function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
+  const cls = 'fixed bottom-4 z-40 min-h-[44px] px-4 rounded-full bg-black/60 backdrop-blur border border-white/20 text-xs font-bold text-white shadow-lg';
   return (
-    <button onClick={onToggle} className="fixed bottom-4 left-4 z-40 min-h-[44px] px-4 rounded-full bg-black/60 backdrop-blur border border-white/20 text-xs font-bold text-white shadow-lg">
-      {theme === 'neo' ? '🎨 Classic UI' : '✨ New UI'}
-    </button>
+    <>
+      <button onClick={onToggle} className={`${cls} left-4`}>{theme === 'neo' ? '🎨 Classic UI' : '✨ New UI'}</button>
+      <button onClick={onSound} aria-label={soundOn ? 'Mute sound' : 'Unmute sound'} className={`${cls} right-4`}>{soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+    </>
   );
 }
 
@@ -291,7 +308,7 @@ function ClassicView(P: ViewProps) {
       </main>
 
       <Overlays P={P} />
-      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} />
+      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} soundOn={P.soundOn} onSound={P.toggleSound} />
     </div>
   );
 }

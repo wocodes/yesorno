@@ -208,7 +208,7 @@ export default function NeoView(P: ViewProps) {
       </div>
 
       <Overlays P={P} />
-      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} />
+      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} soundOn={P.soundOn} onSound={P.toggleSound} />
     </div>
   );
 }
