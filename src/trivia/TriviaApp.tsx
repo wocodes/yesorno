@@ -126,7 +126,11 @@ export default function TriviaApp() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
-        <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">Via</span></a>
+        <div className="flex items-center gap-3">
+          <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">Via</span></a>
+          <a href="/" className="text-xs px-2.5 py-1 rounded-full bg-white/10">← YesOrNo</a>
+          <a href="/fanzone" className="text-xs px-2.5 py-1 rounded-full bg-white/10">⚽ FanZone</a>
+        </div>
         {user && (
           <div className="flex items-center gap-2">
             <button onClick={openLeaders} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm">🏆</button>
