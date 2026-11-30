@@ -23,11 +23,17 @@ def get_json(url, timeout=120):
         return json.load(resp)
 
 
-def generate(base, key, category, difficulty, models, retries, sleep):
+def is_permanent(error):
+    text = (error or '').lower()
+    return any(token in text for token in ('quota', 'no longer available', 'not found', 'not supported', 'retired'))
+
+
+def generate(base, key, category, difficulty, models, offset, retries, sleep, blocked):
     last_error = None
-    last_model = models[0] if models else ''
+    last_model = ''
     for attempt in range(1, retries + 1):
-        model = models[(attempt - 1) % len(models)] if models else ''
+        available = [m for m in models if m not in blocked] or models
+        model = available[(offset + attempt - 1) % len(available)] if available else ''
         last_model = model
         query = {
             'action': 'admin_generate',
@@ -45,6 +51,9 @@ def generate(base, key, category, difficulty, models, retries, sleep):
             last_error = f'HTTP {exc.code}: {body}'
         except Exception as exc:  # network timeout, bad JSON, etc.
             last_error = str(exc)
+        if is_permanent(last_error) and model not in blocked:
+            blocked.add(model)
+            print(f'  model {model} unavailable for this run', flush=True)
         if attempt < retries:
             wait = sleep * attempt
             print(f'  retry {attempt}/{retries - 1} in {wait}s with next model ({last_error})', flush=True)
@@ -80,6 +89,8 @@ def main():
 
     total = 0
     failures = []
+    blocked = set()
+    combo_index = 0
     for r in range(args.rounds):
         for category in CATS:
             for difficulty in range(1, 6):
@@ -87,7 +98,8 @@ def main():
                 if args.target and have >= args.target:
                     print(f'r{r + 1} {category} d{difficulty}: skip ({have} already)', flush=True)
                     continue
-                result, error, model = generate(base, args.key, category, difficulty, models, args.retries, args.sleep)
+                result, error, model = generate(base, args.key, category, difficulty, models, combo_index, args.retries, args.sleep, blocked)
+                combo_index += 1
                 if result:
                     added = int(result.get('added', 0))
                     total += added
@@ -101,6 +113,8 @@ def main():
                 time.sleep(args.sleep)
 
     print(f'Done. Added {total} questions.', flush=True)
+    if blocked:
+        print(f'Models marked unavailable this run: {", ".join(sorted(blocked))}', flush=True)
     if failures:
         print(f'{len(failures)} combination(s) still need filling:', flush=True)
         for category, difficulty, error in failures:
