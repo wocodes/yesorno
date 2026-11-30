@@ -3,7 +3,8 @@
 
 Usage:
   python3 scripts/generate_trivia.py --key ADMIN_KEY [--rounds 1] [--target 20]
-                                     [--retries 4] [--sleep 5] [--model gemini-2.0-flash]
+                                     [--retries 6] [--sleep 2]
+                                     [--model gemini-2.5-flash,gemini-3.8-flash]
                                      [--base https://yesorno.chillon.top]
 
 Each round visits every category x difficulty (14 x 5 = 70 calls, up to 20 questions each).
@@ -22,20 +23,23 @@ def get_json(url, timeout=120):
         return json.load(resp)
 
 
-def generate(base, key, category, difficulty, model, retries, sleep):
-    query = {
-        'action': 'admin_generate',
-        'key': key,
-        'category': category,
-        'difficulty': difficulty,
-    }
-    if model:
-        query['model'] = model
-    url = f'{base}/api-trivia.php?' + urllib.parse.urlencode(query)
+def generate(base, key, category, difficulty, models, retries, sleep):
     last_error = None
+    last_model = models[0] if models else ''
     for attempt in range(1, retries + 1):
+        model = models[(attempt - 1) % len(models)] if models else ''
+        last_model = model
+        query = {
+            'action': 'admin_generate',
+            'key': key,
+            'category': category,
+            'difficulty': difficulty,
+        }
+        if model:
+            query['model'] = model
+        url = f'{base}/api-trivia.php?' + urllib.parse.urlencode(query)
         try:
-            return get_json(url), None
+            return get_json(url), None, model
         except urllib.error.HTTPError as exc:
             body = exc.read().decode('utf-8', 'replace')[:400]
             last_error = f'HTTP {exc.code}: {body}'
@@ -43,9 +47,9 @@ def generate(base, key, category, difficulty, model, retries, sleep):
             last_error = str(exc)
         if attempt < retries:
             wait = sleep * attempt
-            print(f'  retry {attempt}/{retries - 1} in {wait}s ({last_error})', flush=True)
+            print(f'  retry {attempt}/{retries - 1} in {wait}s with next model ({last_error})', flush=True)
             time.sleep(wait)
-    return None, last_error
+    return None, last_error, last_model
 
 
 def main():
@@ -57,10 +61,15 @@ def main():
                         help='Skip a category/difficulty once it has this many questions (0 = never skip)')
     parser.add_argument('--retries', type=int, default=4)
     parser.add_argument('--sleep', type=float, default=5)
-    parser.add_argument('--model', default='', help='Optional Gemini model override, e.g. gemini-2.0-flash')
+    parser.add_argument('--model', default='',
+                        help='Optional Gemini model override or comma-separated fallback list, '
+                             'e.g. gemini-2.5-flash,gemini-3.8-flash')
     args = parser.parse_args()
+    models = [m.strip() for m in args.model.split(',') if m.strip()]
 
     base = args.base.rstrip('/')
+    if models:
+        print(f'Models: {", ".join(models)} (rotated on retry)', flush=True)
     counts = {}
     if args.target > 0:
         stats_url = f'{base}/api-trivia.php?' + urllib.parse.urlencode({'action': 'admin_stats', 'key': args.key})
@@ -78,17 +87,17 @@ def main():
                 if args.target and have >= args.target:
                     print(f'r{r + 1} {category} d{difficulty}: skip ({have} already)', flush=True)
                     continue
-                result, error = generate(base, args.key, category, difficulty, args.model, args.retries, args.sleep)
+                result, error, model = generate(base, args.key, category, difficulty, models, args.retries, args.sleep)
                 if result:
                     added = int(result.get('added', 0))
                     total += added
                     counts[(category, difficulty)] = have + added
-                    print(f"r{r + 1} {category} d{difficulty} [{result.get('subtopic')}]: "
+                    print(f"r{r + 1} {category} d{difficulty} [{result.get('subtopic')}] via {model or 'default'}: "
                           f"+{added} (similar skipped {result.get('skippedSimilar', 0)}) "
                           f"now={counts[(category, difficulty)]} total={total}", flush=True)
                 else:
                     failures.append((category, difficulty, error))
-                    print(f'r{r + 1} {category} d{difficulty}: FAILED ({error})', flush=True)
+                    print(f'r{r + 1} {category} d{difficulty}: FAILED via {model or "default"} ({error})', flush=True)
                 time.sleep(args.sleep)
 
     print(f'Done. Added {total} questions.', flush=True)

@@ -244,7 +244,7 @@ function MusicControl() {
   return (
     <div ref={rootRef} className="fixed bottom-20 right-4 z-40 flex flex-col items-end">
       {open && (
-        <div className="mb-2 w-64 rounded-2xl border border-white/20 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+        <div className="mb-2 w-64 rounded-2xl border border-white/20 bg-black/90 p-4 text-white shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-black">Background music</p>
