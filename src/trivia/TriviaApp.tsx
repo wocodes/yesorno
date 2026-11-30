@@ -47,6 +47,16 @@ export default function TriviaApp() {
     api<{ user: TUser }>('me', { token }).then(r => setUser(r.user)).catch(() => signOut());
   }, [token, signOut]);
 
+  // Single sign-on: reuse the Google credential from the main YesOrNo login
+  useEffect(() => {
+    if (token) return;
+    const cred = localStorage.getItem('yesorno_google_credential');
+    if (!cred) return;
+    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred } })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); })
+      .catch(() => localStorage.removeItem('yesorno_google_credential'));
+  }, [token]);
+
   // Google button
   useEffect(() => {
     if (token) return;
@@ -56,6 +66,7 @@ export default function TriviaApp() {
       if (!g) { timer = window.setTimeout(init, 250); return; }
       g.initialize({
         client_id: CLIENT_ID,
+        auto_select: true,
         callback: async (resp: { credential: string }) => {
           try {
             const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential } });
@@ -64,6 +75,7 @@ export default function TriviaApp() {
           } catch (e: any) { flash(e.message); }
         }
       });
+      g.prompt();
       if (btnRef.current) g.renderButton(btnRef.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with' });
     };
     init();

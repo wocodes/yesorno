@@ -166,6 +166,7 @@ export const AuthPage: React.FC<Props> = ({
           client_id: googleClientId,
           callback: (response) => {
             const payload = decodeGoogleJwt(response.credential);
+            try { localStorage.setItem('yesorno_google_credential', response.credential); } catch { /* ignore */ }
             if (payload) {
               const derivedUsername = (payload.email || 'user').split('@')[0].replace(/[^a-z0-9_]/g, '_');
               selectUserWithSavedPrefs({
