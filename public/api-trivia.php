@@ -16,7 +16,13 @@ const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 500;
 const COST_FIFTY = 30;
 const COST_SKIP = 60;
+date_default_timezone_set('Africa/Lagos');
 const DAILY_BONUS = 25;
+const STREAK_STEP = 5;
+const STREAK_MAX_BONUS = 75;
+const REFERRAL_COINS = 100;
+const REFERRAL_DAILY_CAP = 20;
+const REFERRAL_MIN_CORRECT = 3;
 const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports'];
 const SUBTOPICS = [
   'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
@@ -62,6 +68,13 @@ CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
 ");
+// Lightweight column migrations
+$cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
+foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $cols)) $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def");
+}
+$pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
+
 
 function seed_questions($pdo, $file) {
     if (!file_exists($file)) return 0;
@@ -107,9 +120,33 @@ function auth_user($pdo) {
     if (!$u) fail('Session expired', 401);
     return $u;
 }
-function public_user($pdo, $u) {
-    return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'], 'coins' => balance($pdo, $u['id'])];
+function ensure_ref_code($pdo, $u) {
+    if (!empty($u['ref_code'])) return $u['ref_code'];
+    for ($i = 0; $i < 10; $i++) {
+        $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+        $c = $pdo->prepare('SELECT 1 FROM trivia_users WHERE ref_code=?'); $c->execute([$code]);
+        if (!$c->fetch()) { $pdo->prepare('UPDATE trivia_users SET ref_code=? WHERE id=?')->execute([$code, $u['id']]); return $code; }
+    }
+    return '';
 }
+function public_user($pdo, $u) {
+    $code = ensure_ref_code($pdo, $u);
+    $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
+    $n = (int)$r->fetch()['c'];
+    return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
+        'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
+        'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
+}
+function pay_referral_if_due($pdo, $uid) {
+    $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); $u = $s->fetch();
+    if (!$u || empty($u['referred_by']) || (int)$u['ref_paid'] === 1 || (int)$u['total_correct'] < REFERRAL_MIN_CORRECT) return;
+    $dayStart = strtotime('today');
+    $cap = $pdo->prepare("SELECT COUNT(*) c FROM coin_ledger WHERE user_id=? AND reason='referral_bonus' AND created_at>=?"); $cap->execute([$u['referred_by'], $dayStart]);
+    $pdo->prepare('UPDATE trivia_users SET ref_paid=1 WHERE id=?')->execute([$uid]);
+    credit($pdo, $uid, REFERRAL_COINS, 'referral_welcome');
+    if ((int)$cap->fetch()['c'] < REFERRAL_DAILY_CAP) credit($pdo, $u['referred_by'], REFERRAL_COINS, 'referral_bonus');
+}
+function week_start() { return strtotime('monday this week 00:00'); }
 function checkpoint_floor($level) { return $level > 10 ? 10 : ($level > 5 ? 5 : 0); }
 function reward_for($level) { return $level * 5 + ($level % 5 === 0 ? $level * 10 : 0); }
 
@@ -124,25 +161,51 @@ if ($action === 'login') {
     if (!$info || ($info['aud'] ?? '') !== $googleClientId || ($info['email_verified'] ?? '') !== 'true') fail('Google verification failed', 401);
     $uid = 'g-' . $info['sub'];
     $token = bin2hex(random_bytes(24));
+    $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
     $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at) VALUES (?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token')
         ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, time()]);
+    if ($isNew) {
+        $ref = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(body()['ref'] ?? '')));
+        if ($ref !== '') {
+            $r = $pdo->prepare('SELECT id FROM trivia_users WHERE ref_code=?'); $r->execute([$ref]); $rid = $r->fetch();
+            if ($rid && $rid['id'] !== $uid) $pdo->prepare('UPDATE trivia_users SET referred_by=? WHERE id=?')->execute([$rid['id'], $uid]);
+        }
+    }
     $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); $u = $s->fetch();
     $today = date('Y-m-d'); $bonus = 0;
     if ($u['last_daily'] !== $today) {
-        credit($pdo, $uid, DAILY_BONUS, 'daily_login'); $bonus = DAILY_BONUS;
-        $pdo->prepare('UPDATE trivia_users SET last_daily=? WHERE id=?')->execute([$today, $uid]);
+        $streak = ($u['last_daily'] === date('Y-m-d', strtotime('yesterday'))) ? (int)$u['streak'] + 1 : 1;
+        $bonus = min(DAILY_BONUS + STREAK_STEP * ($streak - 1), STREAK_MAX_BONUS);
+        credit($pdo, $uid, $bonus, 'daily_login');
+        $pdo->prepare('UPDATE trivia_users SET last_daily=?, streak=? WHERE id=?')->execute([$today, $streak, $uid]);
+        $s->execute([$uid]); $u = $s->fetch();
     }
     out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus]);
 }
 
 if ($action === 'leaderboard') {
+    $period = $_GET['period'] ?? 'all';
+    if ($period === 'week') {
+        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
+        $st->execute([week_start()]);
+        $prizes = $cfg['weeklyPrizes'] ?? [1000, 500, 300];
+        out(['leaders' => $st->fetchAll(), 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => $prizes]);
+    }
     $rows = $pdo->query('SELECT name, avatar, best_level, total_correct FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
-    out(['leaders' => $rows]);
+    out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats') {
+if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats' || $action === 'admin_weekly') {
     if (empty($cfg['adminKey']) || !hash_equals($cfg['adminKey'], $_GET['key'] ?? '')) fail('Forbidden', 403);
+    if ($action === 'admin_weekly') {
+        $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
+        $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? AND l.created_at<? GROUP BY l.user_id ORDER BY score DESC LIMIT 10");
+        $st->execute([$ws, $ws + 7 * 86400]);
+        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => $cfg['weeklyPrizes'] ?? [1000, 500, 300], 'winners' => $st->fetchAll()]);
+    }
     if ($action === 'admin_stats') out(['questions' => $pdo->query('SELECT category, difficulty, COUNT(*) n FROM trivia_questions GROUP BY 1,2')->fetchAll()]);
     if ($action === 'admin_seed') out(['added' => seed_questions($pdo, __DIR__ . '/trivia-seed.php')]);
     if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
@@ -263,6 +326,7 @@ if ($action === 'answer') {
         $earn = reward_for((int)$run['level']); credit($pdo, $uid, $earn, 'correct_L' . $run['level']); $res['earned'] = $earn;
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
+        pay_referral_if_due($pdo, $uid);
         if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
         else { $run['level']++; $pdo->prepare('UPDATE trivia_runs SET level=? WHERE id=?')->execute([$run['level'], $run['id']]); next_question($pdo, $run, $uid); }
     } else {

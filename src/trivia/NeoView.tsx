@@ -61,7 +61,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
 
   useEffect(() => {
@@ -88,6 +88,7 @@ export default function NeoView(P: ViewProps) {
           </div>
           {user && (
             <div className="flex items-center gap-2">
+              <button onClick={() => setPanel('invite')} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Invite friends">🎁</button>
               <button onClick={openLeaders} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Leaderboard">🏆</button>
               <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">🪙 {user.coins.toLocaleString()}</button>
               <button onClick={signOut} title="Sign out" className="rounded-full ring-2 ring-white/20"><img src={user.avatar} alt="" className="w-10 h-10 rounded-full bg-white/10" /></button>
@@ -127,7 +128,7 @@ export default function NeoView(P: ViewProps) {
               <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>
               <p className="text-white/60 text-sm">Ready to climb?</p>
               <div className="mt-5 grid grid-cols-3 gap-3">
-                {[['🏆', 'Best', `L${user.bestLevel}`], ['✅', 'Correct', String(user.totalCorrect)], ['🪙', 'Coins', user.coins.toLocaleString()]].map(([ic, lb, v]) => (
+                {[['🏆', 'Best', `L${user.bestLevel}`], ['🔥', 'Day streak', String(user.streak)], ['🪙', 'Coins', user.coins.toLocaleString()]].map(([ic, lb, v]) => (
                   <div key={lb} className="rounded-2xl bg-white/5 py-3"><div>{ic}</div><div className="font-black text-lg">{v}</div><div className="text-[11px] text-white/50">{lb}</div></div>
                 ))}
               </div>
@@ -135,6 +136,8 @@ export default function NeoView(P: ViewProps) {
                 {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
               </button>
             </div>
+            <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
+            <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
               {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>
@@ -198,7 +201,8 @@ export default function NeoView(P: ViewProps) {
                   <div className="mt-3 nv-glass rounded-3xl p-5">
                     <p className="font-bold">{result.champion ? '🏆 You conquered all 15 levels!' : `Run over. Best level: ${result.state.user.bestLevel}`}</p>
                     {!result.champion && <p className="text-sm text-white/60 mt-1">Your next run restarts from your last checkpoint.</p>}
-                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-4 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">Back to menu</button>
+                    <button onClick={shareRun} className="mt-4 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-900 font-black active:scale-95 transition">📤 Share my score</button>
+                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">Back to menu</button>
                   </div>
                 )}
               </div>

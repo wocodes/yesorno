@@ -1,19 +1,24 @@
 import NeoView from './NeoView';
+import { LeaderboardSheet, InviteSheet, shareScore } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
 const API = '/api-trivia.php';
 const TOKEN_KEY = '3via_token';
+try {
+  const ref = new URLSearchParams(window.location.search).get('ref');
+  if (ref) localStorage.setItem('3via_ref', ref.slice(0, 12));
+} catch { /* ignore */ }
+const getRef = () => localStorage.getItem('3via_ref') || '';
 
-interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number }
 interface Opt { text: string; removed: boolean }
 interface Question { category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
 interface AnswerRes { correct: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; state: RunState }
-interface Leader { name: string; avatar: string; best_level: number; total_correct: number }
 
-async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
+export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
     method: opts.body ? 'POST' : 'GET',
     headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
@@ -40,9 +45,8 @@ export default function TriviaApp() {
   const [left, setLeft] = useState(30);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem'>(null);
-  const [leaders, setLeaders] = useState<Leader[]>([]);
-  const btnRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite'>(null);
+    const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
   const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); }, []);
@@ -58,7 +62,7 @@ export default function TriviaApp() {
     if (token) return;
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
-    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred } })
+    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef() } })
       .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
@@ -75,7 +79,7 @@ export default function TriviaApp() {
         auto_select: true,
         callback: async (resp: { credential: string }) => {
           try {
-            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential } });
+            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef() } });
             localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
             if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
           } catch (e: any) { flash(e.message); }
@@ -127,7 +131,7 @@ export default function TriviaApp() {
   };
 
   const next = () => { if (result) applyState(result.state.status === 'active' ? result.state : { ...result.state, question: undefined }); };
-  const openLeaders = async () => { setPanel('leaders'); try { setLeaders((await api<{ leaders: Leader[] }>('leaderboard')).leaders); } catch { /* ignore */ } };
+  const openLeaders = () => setPanel('leaders');
 
   const ended = result && result.state.status !== 'active';
   const q = run?.question;
@@ -141,7 +145,8 @@ export default function TriviaApp() {
   }, [result]);
   useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
 
-  const P: ViewProps = { token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, leaders, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
+  const P: ViewProps = { shareRun, token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
 }
 
@@ -197,8 +202,8 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined; ended: boolean | null;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem'; setPanel: (p: null | 'leaders' | 'redeem') => void;
-  leaders: Leader[]; openLeaders: () => void; signOut: () => void; start: () => void; answer: (c: number) => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite') => void;
+  openLeaders: () => void; shareRun: () => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void;
 }
@@ -214,7 +219,7 @@ function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' |
 }
 
 function ClassicView(P: ViewProps) {
-  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
@@ -225,6 +230,7 @@ function ClassicView(P: ViewProps) {
         </div>
         {user && (
           <div className="flex items-center gap-2">
+            <button onClick={() => setPanel('invite')} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm" aria-label="Invite friends">🎁</button>
             <button onClick={openLeaders} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm">🏆</button>
             <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-3 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
             <button onClick={signOut} title="Sign out"><img src={user.avatar} alt="" className="w-9 h-9 rounded-full bg-white/20" /></button>
@@ -249,6 +255,8 @@ function ClassicView(P: ViewProps) {
               <Stat label="Best level" value={`${user.bestLevel}/15`} />
               <Stat label="Correct" value={String(user.totalCorrect)} />
               <Stat label="Coins" value={String(user.coins)} />
+              <Stat label="Day streak" value={`🔥${user.streak}`} />
+              <Stat label="Invited" value={String(user.referrals)} />
             </div>
             <button disabled={busy} onClick={start} className="mt-8 w-full min-h-[56px] rounded-2xl bg-amber-400 text-slate-900 text-xl font-black active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : 'Play'}
@@ -298,7 +306,8 @@ function ClassicView(P: ViewProps) {
                 {result.state.status !== 'active' && (
                   <div className="mt-3">
                     <p className="text-white/70">{result.champion ? '🏆 You conquered all 15 levels!' : `Next run starts from your checkpoint. Best: ${result.state.user.bestLevel}.`}</p>
-                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Back to menu</button>
+                    <button onClick={shareRun} className="mt-3 w-full min-h-[52px] rounded-2xl bg-emerald-500 text-slate-900 font-black">📤 Share my score</button>
+                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Back to menu</button>
                   </div>
                 )}
               </div>
@@ -314,22 +323,11 @@ function ClassicView(P: ViewProps) {
 }
 
 function Overlays({ P }: { P: ViewProps }) {
-  const { user, token, panel, setPanel, leaders, setUser, flash, toast } = P;
+  const { user, token, panel, setPanel, setUser, flash, toast } = P;
   return (
     <>
-      {panel === 'leaders' && (
-        <Sheet title="Leaderboard" onClose={() => setPanel(null)}>
-          {leaders.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
-          {leaders.map((l, i) => (
-            <div key={i} className="flex items-center gap-3 py-2 border-b border-white/10">
-              <span className="w-6 text-white/50">{i + 1}</span>
-              <img src={l.avatar} alt="" className="w-8 h-8 rounded-full bg-white/10" />
-              <span className="flex-1 truncate">{l.name}</span>
-              <span className="font-bold text-amber-400">L{l.best_level}</span>
-            </div>
-          ))}
-        </Sheet>
-      )}
+      {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} />}
+      {panel === 'invite' && user && <InviteSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira) => { setUser(u); setPanel(null); flash(`₦${naira} airtime requested`); }} onClose={() => setPanel(null)} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
     </>
