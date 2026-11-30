@@ -1,6 +1,7 @@
 import NeoView from './NeoView';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, shareScore } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
+import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
@@ -51,6 +52,9 @@ export default function TriviaApp() {
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
   const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); }, []);
+
+  // Start the ambient loop as soon as the app opens (browsers start it on first tap if autoplay is blocked).
+  useEffect(() => { startMusic(); }, []);
 
   // Restore session
   useEffect(() => {
@@ -134,7 +138,6 @@ export default function TriviaApp() {
   const next = () => { if (result) applyState(result.state.status === 'active' ? result.state : { ...result.state, question: undefined }); };
   const openLeaders = () => setPanel('leaders');
 
-  const ended = result && result.state.status !== 'active';
   const q = run?.question;
 
   // Sound effects
@@ -147,7 +150,7 @@ export default function TriviaApp() {
   useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
-  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
 }
 
@@ -201,7 +204,7 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
 }
 
 interface ViewProps {
-  token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined; ended: boolean | null;
+  token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
@@ -215,12 +218,86 @@ function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' |
     <>
       <button onClick={onToggle} className={`${cls} left-4`}>{theme === 'neo' ? '🎨 Classic UI' : '✨ New UI'}</button>
       <button onClick={onSound} aria-label={soundOn ? 'Mute sound' : 'Unmute sound'} className={`${cls} right-4`}>{soundOn ? '🔊 Sound on' : '🔇 Sound off'}</button>
+      <MusicControl />
     </>
   );
 }
 
+function MusicControl() {
+  const [on, setOn] = useState(isMusicOn());
+  const [volume, setVolume] = useState(getMusicVolume());
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+
+  const toggle = () => { const next = !on; setMusicOn(next); setOn(next); };
+  const change = (v: number) => { setMusicVolume(v); setVolume(v); };
+
+  return (
+    <div ref={rootRef} className="fixed bottom-20 right-4 z-40 flex flex-col items-end">
+      {open && (
+        <div className="mb-2 w-64 rounded-2xl border border-white/20 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-black">Background music</p>
+              <p className="text-[10px] text-white/50">Subtle ambient loop</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-label={on ? 'Turn background music off' : 'Turn background music on'}
+              onClick={toggle}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-amber-400' : 'bg-white/20'}`}
+            >
+              <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
+            </button>
+          </div>
+          <label htmlFor="music-volume" className="mt-4 flex items-center justify-between text-[11px] text-white/60">
+            <span>Volume</span>
+            <span className="font-mono text-white/80">{Math.round(volume * 100)}%</span>
+          </label>
+          <input
+            id="music-volume"
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(volume * 100)}
+            onChange={e => change(Number(e.target.value) / 100)}
+            className="mt-1 w-full accent-amber-400"
+          />
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-label="Background music settings"
+        aria-expanded={open}
+        className={`grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/60 text-lg shadow-lg backdrop-blur transition-colors ${on ? 'text-amber-300' : 'text-white/40 grayscale'}`}
+      >
+        🎵
+      </button>
+    </div>
+  );
+}
+
 function ClassicView(P: ViewProps) {
-  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (result && result.state.status !== 'active') resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [result]);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
@@ -249,7 +326,7 @@ function ClassicView(P: ViewProps) {
           </section>
         )}
 
-        {user && !q && !ended && (
+        {user && !q && (
           <section className="text-center pt-10">
             <p className="text-white/60">Welcome, {user.name.split(' ')[0]}</p>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
@@ -266,7 +343,7 @@ function ClassicView(P: ViewProps) {
           </section>
         )}
 
-        {user && q && !ended && (
+        {user && q && (
           <section className="pt-2">
             <div className="flex items-center justify-between text-sm">
               <span className="px-3 py-1 rounded-full bg-white/10">Level {run!.level}/{run!.maxLevel}</span>
@@ -301,7 +378,7 @@ function ClassicView(P: ViewProps) {
                 <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-sm disabled:opacity-40">Skip · 🪙60</button>
               </div>
             ) : (
-              <div className="mt-5 text-center">
+              <div className="mt-5 text-center" ref={resultRef}>
                 <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
                 {result.state.status === 'active' && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
                 {result.state.status !== 'active' && (

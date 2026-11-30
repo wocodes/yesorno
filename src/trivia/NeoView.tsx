@@ -61,8 +61,13 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (result && result.state.status !== 'active') resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [result]);
 
   useEffect(() => {
     if (!result || confettiFor.current === result) return;
@@ -121,7 +126,7 @@ export default function NeoView(P: ViewProps) {
         )}
 
         {/* Home */}
-        {user && !q && !ended && (
+        {user && !q && (
           <section className="pt-4 nv-pop">
             <div className="nv-glass rounded-3xl p-6 text-center">
               <img src={user.avatar} alt="" className="w-16 h-16 rounded-full mx-auto ring-4 ring-amber-400/40 bg-white/10" />
@@ -147,7 +152,7 @@ export default function NeoView(P: ViewProps) {
         )}
 
         {/* Game */}
-        {user && q && !ended && run && (
+        {user && q && run && (
           <section className="pt-2">
             <div className="flex items-center gap-3">
               <TimerRing left={left} total={run.seconds} />
@@ -190,7 +195,7 @@ export default function NeoView(P: ViewProps) {
                 <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-sm font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip <span className="text-amber-300">🪙60</span></button>
               </div>
             ) : (
-              <div className="mt-5 text-center nv-pop">
+              <div className="mt-5 text-center nv-pop" ref={resultRef}>
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
                   {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>

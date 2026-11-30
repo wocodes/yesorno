@@ -10,10 +10,12 @@ function ac(): AudioContext | null {
   try {
     const Ctor = window.AudioContext || (window as any).webkitAudioContext;
     if (!ctx) ctx = new Ctor();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => { /* needs a user gesture */ });
     return ctx;
   } catch { return null; }
 }
+
+export function getAudioContext(): AudioContext | null { return ac(); }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', vol = 0.15, slideTo?: number) {
   const c = ac(); if (!c) return;

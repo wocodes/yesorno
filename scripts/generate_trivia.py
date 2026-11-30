@@ -1,32 +1,98 @@
 #!/usr/bin/env python3
-"""Fill the 3Via question bank by calling api-trivia.php?action=admin_generate repeatedly.
+"""Fill the 3Via question bank by calling api-trivia.php?action=admin_generate.
 
-Usage: python3 scripts/generate_trivia.py --key ADMIN_KEY [--rounds 5] [--base https://yesorno.chillon.top]
-Each round hits every category x difficulty (14 x 5 = 70 calls, up to 20 questions each).
+Usage:
+  python3 scripts/generate_trivia.py --key ADMIN_KEY [--rounds 1] [--target 20]
+                                     [--retries 4] [--sleep 5] [--base https://yesorno.chillon.top]
+
+Each round visits every category x difficulty (14 x 5 = 70 calls, up to 20 questions each).
+With --target, combinations that already have at least that many questions are skipped,
+so the script can be re-run safely to fill gaps left by rate limits or transient errors.
 Subtopic is chosen randomly server-side, so repeated rounds cover different ground.
 """
-import argparse, json, time, urllib.parse, urllib.request
+import argparse, json, time, urllib.error, urllib.parse, urllib.request
 
-CATS = ['Science','Music','Movies','General Knowledge','Arts','Football','Naija Culture','World Facts',
-        'History','Geography','Technology','Literature','Nature & Animals','Other Sports']
+CATS = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts',
+        'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports']
 
-ap = argparse.ArgumentParser()
-ap.add_argument('--key', required=True)
-ap.add_argument('--base', default='https://yesorno.chillon.top')
-ap.add_argument('--rounds', type=int, default=1)
-a = ap.parse_args()
 
-total = 0
-for r in range(a.rounds):
-    for c in CATS:
-        for d in range(1, 6):
-            q = urllib.parse.urlencode({'action': 'admin_generate', 'key': a.key, 'category': c, 'difficulty': d})
-            try:
-                with urllib.request.urlopen(f'{a.base}/api-trivia.php?{q}', timeout=120) as resp:
-                    j = json.load(resp)
-                total += j.get('added', 0)
-                print(f"r{r+1} {c} d{d} [{j.get('subtopic')}]: +{j.get('added')} (similar skipped {j.get('skippedSimilar')}) total={total}", flush=True)
-            except Exception as e:
-                print(f"r{r+1} {c} d{d}: ERROR {e}", flush=True)
-            time.sleep(2)
-print('Done. Added', total)
+def get_json(url, timeout=120):
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return json.load(resp)
+
+
+def generate(base, key, category, difficulty, retries, sleep):
+    query = urllib.parse.urlencode({
+        'action': 'admin_generate',
+        'key': key,
+        'category': category,
+        'difficulty': difficulty,
+    })
+    url = f'{base}/api-trivia.php?{query}'
+    last_error = None
+    for attempt in range(1, retries + 1):
+        try:
+            return get_json(url), None
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode('utf-8', 'replace')[:400]
+            last_error = f'HTTP {exc.code}: {body}'
+        except Exception as exc:  # network timeout, bad JSON, etc.
+            last_error = str(exc)
+        if attempt < retries:
+            wait = sleep * attempt
+            print(f'  retry {attempt}/{retries - 1} in {wait}s ({last_error})', flush=True)
+            time.sleep(wait)
+    return None, last_error
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--key', required=True)
+    parser.add_argument('--base', default='https://yesorno.chillon.top')
+    parser.add_argument('--rounds', type=int, default=1)
+    parser.add_argument('--target', type=int, default=0,
+                        help='Skip a category/difficulty once it has this many questions (0 = never skip)')
+    parser.add_argument('--retries', type=int, default=4)
+    parser.add_argument('--sleep', type=float, default=5)
+    args = parser.parse_args()
+
+    base = args.base.rstrip('/')
+    counts = {}
+    if args.target > 0:
+        stats_url = f'{base}/api-trivia.php?' + urllib.parse.urlencode({'action': 'admin_stats', 'key': args.key})
+        stats = get_json(stats_url)
+        for row in stats.get('questions', []):
+            counts[(row['category'], int(row['difficulty']))] = int(row['n'])
+        print(f'Existing bank: {sum(counts.values())} questions across {len(counts)} category/difficulty pairs', flush=True)
+
+    total = 0
+    failures = []
+    for r in range(args.rounds):
+        for category in CATS:
+            for difficulty in range(1, 6):
+                have = counts.get((category, difficulty), 0)
+                if args.target and have >= args.target:
+                    print(f'r{r + 1} {category} d{difficulty}: skip ({have} already)', flush=True)
+                    continue
+                result, error = generate(base, args.key, category, difficulty, args.retries, args.sleep)
+                if result:
+                    added = int(result.get('added', 0))
+                    total += added
+                    counts[(category, difficulty)] = have + added
+                    print(f"r{r + 1} {category} d{difficulty} [{result.get('subtopic')}]: "
+                          f"+{added} (similar skipped {result.get('skippedSimilar', 0)}) "
+                          f"now={counts[(category, difficulty)]} total={total}", flush=True)
+                else:
+                    failures.append((category, difficulty, error))
+                    print(f'r{r + 1} {category} d{difficulty}: FAILED ({error})', flush=True)
+                time.sleep(args.sleep)
+
+    print(f'Done. Added {total} questions.', flush=True)
+    if failures:
+        print(f'{len(failures)} combination(s) still need filling:', flush=True)
+        for category, difficulty, error in failures:
+            print(f'  - {category} d{difficulty}: {error}', flush=True)
+
+
+if __name__ == '__main__':
+    main()

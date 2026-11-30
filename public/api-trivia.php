@@ -61,7 +61,7 @@ $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS trivia_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, category TEXT, difficulty INTEGER, question TEXT, options TEXT, answer INTEGER);
 CREATE INDEX IF NOT EXISTS idx_tq_cd ON trivia_questions(category, difficulty);
-CREATE TABLE IF NOT EXISTS trivia_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, level INTEGER DEFAULT 1, status TEXT DEFAULT 'active', cur_qid INTEGER, cur_order TEXT, cur_started INTEGER, cur_removed TEXT, started_at INTEGER);
+CREATE TABLE IF NOT EXISTS trivia_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, level INTEGER DEFAULT 1, status TEXT DEFAULT 'active', cur_qid INTEGER, cur_order TEXT, cur_started INTEGER, cur_removed TEXT, cur_categories TEXT, started_at INTEGER);
 CREATE TABLE IF NOT EXISTS trivia_seen (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, seen_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_ts_u ON trivia_seen(user_id, seen_at);
 CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, delta INTEGER, reason TEXT, created_at INTEGER);
@@ -73,6 +73,8 @@ $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(),
 foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def");
 }
+$runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
+if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 
 
@@ -258,23 +260,45 @@ function run_view($pdo, $run, $user) {
     }
     return $out;
 }
+function pick_question($pdo, $diffs, $ex, $used) {
+    $in = implode(',', $diffs);
+    $catSql = "SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex";
+    if ($used) $catSql .= ' AND category NOT IN (' . implode(',', array_fill(0, count($used), '?')) . ')';
+    $st = $pdo->prepare($catSql); $st->execute($used);
+    $cats = array_column($st->fetchAll(), 'category');
+    if (!$cats && $used) { // every category at this difficulty was already used: allow repeats
+        $st = $pdo->prepare("SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex");
+        $st->execute();
+        $cats = array_column($st->fetchAll(), 'category');
+    }
+    if (!$cats) return null;
+    // Pick a category uniformly, not weighted by how many questions it has.
+    $cat = $cats[array_rand($cats)];
+    $st = $pdo->prepare("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex AND category=? ORDER BY RANDOM() LIMIT 1");
+    $st->execute([$cat]);
+    return $st->fetch() ?: null;
+}
 function next_question($pdo, &$run, $uid) {
     $diff = max(1, min(5, (int)ceil($run['level'] / 3)));
     $recent = $pdo->prepare('SELECT qid FROM trivia_seen WHERE user_id=? ORDER BY id DESC LIMIT 100'); $recent->execute([$uid]);
     $ids = array_map('intval', array_column($recent->fetchAll(), 'qid'));
     $ex = $ids ? 'AND id NOT IN (' . implode(',', $ids) . ')' : '';
+    // Rotate categories within the run so one category cannot dominate a session.
+    $used = json_decode($run['cur_categories'] ?? '[]', true) ?: [];
+    $used = array_values(array_intersect($used, CATEGORIES));
     $q = null;
     foreach ([[$diff], [$diff - 1, $diff + 1], [$diff - 2, $diff + 2]] as $ds) {
         $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 5)); if (!$ds) continue;
-        $in = implode(',', $ds);
-        $q = $pdo->query("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1")->fetch();
+        $q = pick_question($pdo, $ds, $ex, $used);
         if ($q) break;
     }
-    if (!$q) $q = $pdo->query("SELECT * FROM trivia_questions WHERE difficulty=$diff ORDER BY RANDOM() LIMIT 1")->fetch(); // bank exhausted: reuse
+    if (!$q) $q = pick_question($pdo, [$diff], '', $used); // bank exhausted: reuse
     if (!$q) fail('No questions available yet', 503);
     $order = [0, 1, 2, 3]; shuffle($order);
+    $used[] = $q['category'];
+    $run['cur_categories'] = json_encode(array_values(array_unique($used)));
     $run['cur_qid'] = $q['id'];
-    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=? WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['id']]);
+    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=? WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['cur_categories'], $run['id']]);
     $pdo->prepare('INSERT INTO trivia_seen (user_id,qid,seen_at) VALUES (?,?,?)')->execute([$uid, $q['id'], time()]);
     $run['cur_order'] = json_encode($order); $run['cur_started'] = time(); $run['cur_removed'] = '[]';
 }
