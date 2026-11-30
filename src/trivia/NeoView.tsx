@@ -1,0 +1,216 @@
+import { useEffect, useRef } from 'react';
+import confetti from 'canvas-confetti';
+import type { ViewProps } from './TriviaApp';
+import { Overlays, ThemeToggle, LETTERS } from './TriviaApp';
+
+const CAT_EMOJI: Record<string, string> = {
+  'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
+  'Naija Culture': '🇳🇬', 'World Facts': '🌍', 'History': '🏛️', 'Geography': '🗺️', 'Technology': '💻',
+  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅'
+};
+const reward = (l: number) => l * 5 + (l % 5 === 0 ? l * 10 : 0);
+
+const CSS = `
+@keyframes nv-float { 0%,100% { transform: translate3d(0,0,0) scale(1);} 50% { transform: translate3d(30px,-40px,0) scale(1.15);} }
+@keyframes nv-shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+@keyframes nv-pop { 0% { transform: scale(.8); opacity: 0;} 100% { transform: scale(1); opacity: 1;} }
+@keyframes nv-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(251,191,36,.55);} 50% { box-shadow: 0 0 0 14px rgba(251,191,36,0);} }
+.nv-shake { animation: nv-shake .45s; } .nv-pop { animation: nv-pop .3s ease-out; } .nv-glow { animation: nv-glow 2s infinite; }
+.nv-glass { background: rgba(255,255,255,.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); }
+`;
+
+function Aurora() {
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden -z-0">
+      <div className="absolute -top-32 -left-24 w-96 h-96 rounded-full bg-fuchsia-600/30 blur-3xl" style={{ animation: 'nv-float 14s ease-in-out infinite' }} />
+      <div className="absolute top-1/3 -right-32 w-96 h-96 rounded-full bg-indigo-500/30 blur-3xl" style={{ animation: 'nv-float 18s ease-in-out infinite reverse' }} />
+      <div className="absolute -bottom-32 left-1/4 w-96 h-96 rounded-full bg-emerald-500/20 blur-3xl" style={{ animation: 'nv-float 16s ease-in-out infinite' }} />
+    </div>
+  );
+}
+
+function TimerRing({ left, total }: { left: number; total: number }) {
+  const r = 22, c = 2 * Math.PI * r, pct = Math.max(0, left / total);
+  const color = left <= 5 ? '#f87171' : left <= 12 ? '#fbbf24' : '#34d399';
+  return (
+    <div className="relative w-14 h-14 shrink-0">
+      <svg viewBox="0 0 56 56" className="w-14 h-14 -rotate-90">
+        <circle cx="28" cy="28" r={r} stroke="rgba(255,255,255,.12)" strokeWidth="5" fill="none" />
+        <circle cx="28" cy="28" r={r} stroke={color} strokeWidth="5" fill="none" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - pct)} style={{ transition: 'stroke-dashoffset 1s linear, stroke .3s' }} />
+      </svg>
+      <span className={`absolute inset-0 grid place-items-center font-black text-sm ${left <= 5 ? 'text-red-300' : ''}`}>{left}</span>
+    </div>
+  );
+}
+
+function Ladder({ level, max }: { level: number; max: number }) {
+  return (
+    <div className="flex items-center gap-1">
+      {Array.from({ length: max }).map((_, i) => {
+        const n = i + 1, done = n < level, cur = n === level, cp = n % 5 === 0;
+        return (
+          <div key={n} className="flex-1 flex flex-col items-center gap-1">
+            <span className={`h-2 w-full rounded-full transition-all ${done ? 'bg-gradient-to-r from-emerald-400 to-teal-300' : cur ? 'bg-gradient-to-r from-amber-400 to-orange-400 nv-glow' : 'bg-white/10'}`} />
+            <span className={`text-[9px] leading-none ${cp ? (done || cur ? 'text-amber-300' : 'text-white/40') : 'text-transparent'}`}>{cp ? '★' : '.'}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function NeoView(P: ViewProps) {
+  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const confettiFor = useRef<AnswerRes | null | undefined>(null);
+
+  useEffect(() => {
+    if (!result || confettiFor.current === result) return;
+    confettiFor.current = result;
+    if (result.correct) {
+      confetti({ particleCount: result.champion ? 220 : 60, spread: result.champion ? 120 : 65, origin: { y: 0.7 }, colors: ['#fbbf24', '#34d399', '#a78bfa', '#f472b6'] });
+      navigator.vibrate?.(30);
+    } else navigator.vibrate?.([60, 40, 60]);
+  }, [result]);
+
+  return (
+    <div className="relative min-h-screen bg-[#0b0820] text-white font-sans overflow-x-hidden">
+      <style>{CSS}</style>
+      <Aurora />
+
+      <div className="relative z-10 max-w-xl mx-auto px-4 pb-24">
+        {/* Header */}
+        <header className="flex items-center justify-between py-4">
+          <div className="flex items-center gap-2">
+            <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3Via</a>
+            <a href="/" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">YesOrNo</a>
+            <a href="/fanzone" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
+          </div>
+          {user && (
+            <div className="flex items-center gap-2">
+              <button onClick={openLeaders} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Leaderboard">🏆</button>
+              <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">🪙 {user.coins.toLocaleString()}</button>
+              <button onClick={signOut} title="Sign out" className="rounded-full ring-2 ring-white/20"><img src={user.avatar} alt="" className="w-10 h-10 rounded-full bg-white/10" /></button>
+            </div>
+          )}
+        </header>
+        {!user && (
+          <div className="flex gap-2 sm:hidden pb-2">
+            <a href="/" className="text-[11px] px-2.5 py-1 rounded-full nv-glass">← YesOrNo</a>
+            <a href="/fanzone" className="text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
+          </div>
+        )}
+
+        {/* Signed out */}
+        {!user && (
+          <section className="pt-8 text-center nv-pop">
+            <div className="inline-block px-3 py-1 rounded-full nv-glass text-xs text-amber-300 font-bold">🇳🇬 Nigeria's trivia challenge</div>
+            <h1 className="mt-5 text-5xl sm:text-6xl font-black leading-[1.05]">
+              Think fast.<br /><span className="bg-gradient-to-r from-amber-300 to-pink-400 bg-clip-text text-transparent">Win airtime.</span>
+            </h1>
+            <p className="mt-4 text-white/70">15 levels from easy to genius across 14 categories. Earn coins on every right answer and cash them out as airtime.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              {Object.keys(CAT_EMOJI).map(c => <span key={c} className="px-3 py-1.5 rounded-full nv-glass text-xs">{CAT_EMOJI[c]} {c}</span>)}
+            </div>
+            <div className="mt-8 nv-glass rounded-3xl p-6">
+              <div className="flex justify-center" ref={btnRef} />
+              <p className="mt-3 text-xs text-white/40">Sign in with Google to play · Nigeria only</p>
+            </div>
+          </section>
+        )}
+
+        {/* Home */}
+        {user && !q && !ended && (
+          <section className="pt-4 nv-pop">
+            <div className="nv-glass rounded-3xl p-6 text-center">
+              <img src={user.avatar} alt="" className="w-16 h-16 rounded-full mx-auto ring-4 ring-amber-400/40 bg-white/10" />
+              <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>
+              <p className="text-white/60 text-sm">Ready to climb?</p>
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                {[['🏆', 'Best', `L${user.bestLevel}`], ['✅', 'Correct', String(user.totalCorrect)], ['🪙', 'Coins', user.coins.toLocaleString()]].map(([ic, lb, v]) => (
+                  <div key={lb} className="rounded-2xl bg-white/5 py-3"><div>{ic}</div><div className="font-black text-lg">{v}</div><div className="text-[11px] text-white/50">{lb}</div></div>
+                ))}
+              </div>
+              <button disabled={busy} onClick={start} className="mt-6 w-full min-h-[60px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-xl font-black shadow-xl shadow-orange-500/30 active:scale-95 transition nv-glow disabled:opacity-50">
+                {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
+              {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
+                <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Game */}
+        {user && q && !ended && run && (
+          <section className="pt-2">
+            <div className="flex items-center gap-3">
+              <TimerRing left={left} total={run.seconds} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-black text-sm">Level {run.level}<span className="text-white/40">/{run.maxLevel}</span></span>
+                  <span className="px-2.5 py-1 rounded-full nv-glass">{CAT_EMOJI[q.category] || '❓'} {q.category}</span>
+                </div>
+                <div className="mt-1 text-[11px] text-amber-300 font-bold">Worth 🪙 {reward(run.level)}</div>
+              </div>
+            </div>
+            <div className="mt-3"><Ladder level={run.level} max={run.maxLevel} /></div>
+
+            <div className={`mt-5 nv-glass rounded-3xl p-5 min-h-[7rem] flex items-center ${result && !result.correct ? 'nv-shake' : ''}`} key={q.text}>
+              <h2 className="text-xl font-bold leading-snug nv-pop">{q.text}</h2>
+            </div>
+
+            <div className="mt-4 grid gap-3">
+              {q.options.map((o, i) => {
+                let cls = 'nv-glass', badge = 'bg-white/10', mark = '';
+                if (result) {
+                  if (i === result.correctIndex) { cls = 'bg-emerald-500/25 border border-emerald-400 shadow-lg shadow-emerald-500/20'; badge = 'bg-emerald-400 text-slate-900'; mark = '✓'; }
+                  else if (i === picked) { cls = 'bg-red-500/25 border border-red-400'; badge = 'bg-red-400 text-slate-900'; mark = '✕'; }
+                  else cls = 'nv-glass opacity-40';
+                }
+                return (
+                  <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
+                    className={`min-h-[60px] text-left px-4 rounded-2xl font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-15' : 'hover:bg-white/10'}`}>
+                    <span className={`w-9 h-9 shrink-0 rounded-xl grid place-items-center text-sm font-black ${badge}`}>{LETTERS[i]}</span>
+                    <span className="flex-1">{o.removed ? '—' : o.text}</span>
+                    {mark && <span className="text-xl font-black">{mark}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {!result ? (
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-sm font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50 <span className="text-amber-300">🪙30</span></button>
+                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-sm font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip <span className="text-amber-300">🪙60</span></button>
+              </div>
+            ) : (
+              <div className="mt-5 text-center nv-pop">
+                <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
+                  {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
+                </p>
+                {result.state.status === 'active' && (
+                  <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
+                )}
+                {result.state.status !== 'active' && (
+                  <div className="mt-3 nv-glass rounded-3xl p-5">
+                    <p className="font-bold">{result.champion ? '🏆 You conquered all 15 levels!' : `Run over. Best level: ${result.state.user.bestLevel}`}</p>
+                    {!result.champion && <p className="text-sm text-white/60 mt-1">Your next run restarts from your last checkpoint.</p>}
+                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-4 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">Back to menu</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      <Overlays P={P} />
+      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} />
+    </div>
+  );
+}
+
+type AnswerRes = NonNullable<ViewProps['result']>;

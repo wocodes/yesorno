@@ -1,3 +1,4 @@
+import NeoView from './NeoView';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
@@ -26,6 +27,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const NAIRA_PER_500 = 100;
 
 export default function TriviaApp() {
+  const [theme, setTheme] = useState<'classic' | 'neo'>(() => (localStorage.getItem('3via_theme') === 'classic' ? 'classic' : 'neo'));
+  const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
   const [run, setRun] = useState<RunState | null>(null);
@@ -123,6 +126,78 @@ export default function TriviaApp() {
   const ended = result && result.state.status !== 'active';
   const q = run?.question;
 
+  const P: ViewProps = { token, user, run, q, ended: ended as boolean | null, result, picked, left, busy, toast, btnRef, panel, setPanel, leaders, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme };
+  return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
+}
+
+export type { ViewProps };
+export { Sheet, Redeem, Overlays, ThemeToggle, LETTERS };
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-2xl bg-white/10 py-3"><div className="text-xl font-black">{value}</div><div className="text-xs text-white/60">{label}</div></div>;
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
+      <div className="w-full max-w-md bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex justify-between items-center mb-3"><h3 className="text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number) => void; onClose: () => void }) {
+  const [phone, setPhone] = useState('');
+  const [network, setNetwork] = useState('MTN');
+  const [packs, setPacks] = useState(1);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const maxPacks = Math.floor(user.coins / 500);
+  const submit = async () => {
+    setBusy(true); setErr('');
+    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira); }
+    catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Sheet title="Redeem airtime" onClose={onClose}>
+      <p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime. You have 🪙 {user.coins}.</p>
+      {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
+        <div className="mt-4 grid gap-3">
+          <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
+          <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
+          <label className="text-sm">Amount: ₦{packs * 100} ({packs * 500} coins)
+            <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
+          </label>
+          {err && <p className="text-red-400 text-sm">{err}</p>}
+          <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">Request airtime</button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+interface ViewProps {
+  token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined; ended: boolean | null;
+  result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem'; setPanel: (p: null | 'leaders' | 'redeem') => void;
+  leaders: Leader[]; openLeaders: () => void; signOut: () => void; start: () => void; answer: (c: number) => void;
+  lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void;
+}
+
+function ThemeToggle({ theme, onToggle }: { theme: 'classic' | 'neo'; onToggle: () => void }) {
+  return (
+    <button onClick={onToggle} className="fixed bottom-4 left-4 z-40 min-h-[44px] px-4 rounded-full bg-black/60 backdrop-blur border border-white/20 text-xs font-bold text-white shadow-lg">
+      {theme === 'neo' ? '🎨 Classic UI' : '✨ New UI'}
+    </button>
+  );
+}
+
+function ClassicView(P: ViewProps) {
+  const { user, run, q, ended, result, picked, left, busy, btnRef, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult } = P;
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
@@ -215,6 +290,16 @@ export default function TriviaApp() {
         )}
       </main>
 
+      <Overlays P={P} />
+      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} />
+    </div>
+  );
+}
+
+function Overlays({ P }: { P: ViewProps }) {
+  const { user, token, panel, setPanel, leaders, setUser, flash, toast } = P;
+  return (
+    <>
       {panel === 'leaders' && (
         <Sheet title="Leaderboard" onClose={() => setPanel(null)}>
           {leaders.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
@@ -230,52 +315,6 @@ export default function TriviaApp() {
       )}
       {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira) => { setUser(u); setPanel(null); flash(`₦${naira} airtime requested`); }} onClose={() => setPanel(null)} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-2xl bg-white/10 py-3"><div className="text-xl font-black">{value}</div><div className="text-xs text-white/60">{label}</div></div>;
-}
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
-      <div className="w-full max-w-md bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-3"><h3 className="text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number) => void; onClose: () => void }) {
-  const [phone, setPhone] = useState('');
-  const [network, setNetwork] = useState('MTN');
-  const [packs, setPacks] = useState(1);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const maxPacks = Math.floor(user.coins / 500);
-  const submit = async () => {
-    setBusy(true); setErr('');
-    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira); }
-    catch (e: any) { setErr(e.message); }
-    setBusy(false);
-  };
-  return (
-    <Sheet title="Redeem airtime" onClose={onClose}>
-      <p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime. You have 🪙 {user.coins}.</p>
-      {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
-        <div className="mt-4 grid gap-3">
-          <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
-          <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
-          <label className="text-sm">Amount: ₦{packs * 100} ({packs * 500} coins)
-            <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
-          </label>
-          {err && <p className="text-red-400 text-sm">{err}</p>}
-          <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">Request airtime</button>
-        </div>
-      )}
-    </Sheet>
+    </>
   );
 }
