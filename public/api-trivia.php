@@ -222,7 +222,8 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
     $avoid = array_column($ex->fetchAll(), 'question');
     $avoidTxt = $avoid ? "\nDo NOT repeat or paraphrase any of these existing questions, and avoid the same facts:\n- " . implode("\n- ", $avoid) : '';
     $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover 20 DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3}. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
-    $model = $cfg['model'] ?? 'gemini-3-flash-preview';
+    $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
+    if (!preg_match('/^gemini-[a-z0-9.\-]+$/i', $model)) fail('Bad model');
     $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 90, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
         CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => 0.9, 'responseMimeType' => 'application/json']])]);

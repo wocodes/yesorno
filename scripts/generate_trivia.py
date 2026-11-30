@@ -3,7 +3,8 @@
 
 Usage:
   python3 scripts/generate_trivia.py --key ADMIN_KEY [--rounds 1] [--target 20]
-                                     [--retries 4] [--sleep 5] [--base https://yesorno.chillon.top]
+                                     [--retries 4] [--sleep 5] [--model gemini-2.0-flash]
+                                     [--base https://yesorno.chillon.top]
 
 Each round visits every category x difficulty (14 x 5 = 70 calls, up to 20 questions each).
 With --target, combinations that already have at least that many questions are skipped,
@@ -21,14 +22,16 @@ def get_json(url, timeout=120):
         return json.load(resp)
 
 
-def generate(base, key, category, difficulty, retries, sleep):
-    query = urllib.parse.urlencode({
+def generate(base, key, category, difficulty, model, retries, sleep):
+    query = {
         'action': 'admin_generate',
         'key': key,
         'category': category,
         'difficulty': difficulty,
-    })
-    url = f'{base}/api-trivia.php?{query}'
+    }
+    if model:
+        query['model'] = model
+    url = f'{base}/api-trivia.php?' + urllib.parse.urlencode(query)
     last_error = None
     for attempt in range(1, retries + 1):
         try:
@@ -54,6 +57,7 @@ def main():
                         help='Skip a category/difficulty once it has this many questions (0 = never skip)')
     parser.add_argument('--retries', type=int, default=4)
     parser.add_argument('--sleep', type=float, default=5)
+    parser.add_argument('--model', default='', help='Optional Gemini model override, e.g. gemini-2.0-flash')
     args = parser.parse_args()
 
     base = args.base.rstrip('/')
@@ -74,7 +78,7 @@ def main():
                 if args.target and have >= args.target:
                     print(f'r{r + 1} {category} d{difficulty}: skip ({have} already)', flush=True)
                     continue
-                result, error = generate(base, args.key, category, difficulty, args.retries, args.sleep)
+                result, error = generate(base, args.key, category, difficulty, args.model, args.retries, args.sleep)
                 if result:
                     added = int(result.get('added', 0))
                     total += added
