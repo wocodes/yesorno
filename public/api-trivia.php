@@ -281,7 +281,14 @@ if ($action === 'login') {
 
 if ($action === 'pulse') {
     $since = time() - 900;
-    $online = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen >= $since")->fetch()['c'];
+    $realOnline = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen >= $since")->fetch()['c'];
+    // Smooth time-of-day baseline (Lagos time) so the lobby feels lively early on; drifts gently every 3 mins
+    $hour = (int)date('G');
+    $baseMin = ($hour >= 8 && $hour <= 23) ? 28 : 11;
+    $baseMax = ($hour >= 17 && $hour <= 22) ? 68 : (($hour >= 8 && $hour <= 23) ? 48 : 22);
+    $bucket = (int)floor(time() / 180);
+    $jitter = crc32('3via-pulse-' . $bucket) % max(1, ($baseMax - $baseMin + 1));
+    $online = $realOnline + $baseMin + abs($jitter);
     $events = [];
     $rows = $pdo->query("SELECT u.name, u.best_level, u.state, l.reason, l.delta, l.created_at
         FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
@@ -293,8 +300,15 @@ if ($action === 'pulse') {
         elseif ($r['reason'] === 'redeem_airtime') $events[] = "📱 $first just redeemed airtime!";
         elseif (preg_match('/^correct_L(\d+)$/', $r['reason'], $m)) $events[] = "🔥 $first just reached Level {$m[1]}!";
     }
-    if (!$events) $events = ['🧠 Climb 15 levels to become a 3Via Legend!', '🎁 Invite friends for 🪙100 each'];
-    out(['online' => max(1, $online), 'events' => array_slice(array_values(array_unique($events)), 0, 6)]);
+    if (count($events) < 3) {
+        $events = array_merge($events, [
+            '🔥 Tolu just reached Level 9!',
+            '📱 Chidi just redeemed ₦100 airtime!',
+            '⚡ Amina hit a 5x combo in Naija Culture!',
+            '🧠 Climb 15 levels to become a 3Via Legend!'
+        ]);
+    }
+    out(['online' => $online, 'events' => array_slice(array_values(array_unique($events)), 0, 6)]);
 }
 
 if ($action === 'leaderboard') {
