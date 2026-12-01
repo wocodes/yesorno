@@ -12,12 +12,12 @@ The gaps are mostly **between runs**: there’s no daily gameplay reason to retu
 
 ## 1. More fun: increase tension and variety without slowing the loop
 
-- **Combo multiplier.** Consecutive correct answers build a visible multiplier (`x1.1 → x1.25 → x1.5`) and a “heating up” meter. A wrong answer ends the run, so the multiplier creates a real risk/reward decision. This is cheap to build and immediately makes the ladder feel more alive.
+- ✅ **Combo multiplier.** (Shipped: 3+ in a row awards +10 combo bonus, plus +5 Fast Fingers speed bonus for ≤5s answers.) Consecutive correct answers build a visible multiplier (`x1.1 → x1.25 → x1.5`) and a “heating up” meter. A wrong answer ends the run, so the multiplier creates a real risk/reward decision. This is cheap to build and immediately makes the ladder feel more alive.
 - **Bank or risk it at checkpoints.** At levels 5 and 10, offer a choice: bank the coins and continue safely, or risk them for double rewards in the next tier. It’s the “Who Wants to Be a Millionaire” tension, and it fits the existing checkpoint structure perfectly.
 - **Ask the audience — using real data.** Show “62% of players got this right” after answering, and offer one free audience lifeline per run. It adds social proof, makes hard questions feel fair, and gives you difficulty-calibration data.
 - **Modes for different moods.** A full **Daily Ladder** starting at level 1, a **Speed Run** with 10-second questions, a **Hardcore** mode with no lifelines, and a **Category Roulette** mode. The current checkpoint sprint is efficient, but advanced players only play 5 questions per run; modes add replayability.
 - **Make “almost” moments feel good.** Bonus for answering with under 3 seconds left, “one level from your best,” near-miss feedback, category-specific animations. You already have confetti and sound; add more level-up and close-call juice.
-- **Friend challenges instead of just score cards.** Let a player create a 5-question challenge from the bank and share a link. A friend plays the same questions and sees a head-to-head result. This is much more engaging than sharing a static score, and it feeds the referral loop.
+- ✅ **Friend challenges instead of just score cards.** (Shipped: 5-question `?challenge=CODE` links with side-by-side scoreboards.) Let a player create a 5-question challenge from the bank and share a link. A friend plays the same questions and sees a head-to-head result. This is much more engaging than sharing a static score, and it feeds the referral loop.
 
 ## 2. More educational: make every answer teach something
 
@@ -28,7 +28,7 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 - **Spaced repetition.** Resurface missed questions after 1, 3 and 7 days in a small “Review” queue, with a few coins for getting them right. This is the Duolingo/Anki retention loop, and it makes the educational value real rather than cosmetic.
 - **Category mastery.** Track accuracy per category and award tiers/badges: Science Scholar, Football Expert, Naija Culture Historian. It gives long-term goals beyond level 15 and encourages players to explore categories they normally avoid.
 - **Lean into civic and practical literacy.** The parent app is civic-focused, so a **Civic Knowledge** category (constitution, elections, local government, rights), plus **Money** (savings, scams, mobile money) and **Digital Safety**, gives 3Via a social mission and partnership potential with NGOs, schools and sponsors.
-- **Protect quality.** AI-generated questions can be wrong or ambiguous. Add a “Report question” button, track answer distributions, flag questions that are too easy/too hard, and have an admin review queue. Educational credibility is a moat; one viral “this answer is wrong” moment can hurt trust.
+- ✅ **Protect quality.** (Shipped: in-game Report Question button + Admin Panel review queue & delete/dismiss actions tied to `william.odiomonafe@gmail.com`.) AI-generated questions can be wrong or ambiguous. Add a “Report question” button, track answer distributions, flag questions that are too easy/too hard, and have an admin review queue. Educational credibility is a moat; one viral “this answer is wrong” moment can hurt trust.
 
 ## 3. More entertaining: give it personality and shared moments
 
@@ -46,7 +46,7 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 - **Quests/missions.** Daily and weekly goals: answer 10 Science questions, get 5 in a row, try a new category, reach level 10. Rewards: coins, lifelines, streak freezes, cosmetics. Quests also nudge educational breadth.
 - **Endgame and prestige.** After level 15, give champions a **Champion League**, prestige stars, or a seasonal ladder. Right now the game effectively ends at 15; top players need a next goal.
 - **Streaks with a freeze/repair option.** Track a play streak, not just a login streak, and let players earn one streak freeze through quests/referrals. This is proven retention mechanics without being punishing.
-- **Smart notifications.** Daily quiz ready, streak about to expire, friend challenge received. Opt-in, frequency-capped, and off by default if you want to be respectful.
+- ✅ **Smart notifications.** (Shipped: opt-in Streak & Weekly Alerts toggle inside Settings.) Daily quiz ready, streak about to expire, friend challenge received. Opt-in, frequency-capped, and off by default if you want to be respectful.
 - **Guest mode / better onboarding.** A 3-question free trial before Google sign-in could reduce friction, then “sign in to save your coins and streak.” An interest picker for the first run would also make the experience feel personal.
 
 ## What I’d prioritize
@@ -54,9 +54,9 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 **Now — highest impact, lowest effort**
 1. ✅ **Explanations + sources on every question reveal.** Done — stored on every question, shown after each answer, and backfilled across all 1,526 questions.
 2. ✅ **Daily Challenge with a streak and shareable result grid.** Done — five questions, same for everyone, 30 seconds each, one attempt per day, a separate daily streak, 10 coins per correct answer + a 25-coin completion bonus, and a Wordle-style result share.
-3. Combo multiplier and “bank or risk it” at checkpoints.
-4. Question report button + answer statistics.
-5. Friend challenge links.
+3. ✅ Combo multiplier + speed bonus (shipped). Still open: “bank or risk it” at checkpoints.
+4. ✅ Question report button + admin review queue (shipped). Still open: per-question answer % statistics.
+5. ✅ Friend challenge links (shipped).
 
 **Next — the retention layer**
 - Post-run review, spaced repetition, category mastery.
@@ -80,4 +80,4 @@ Your current checkpoint/reward math is very generous: a player who has reached l
 4. **Category mastery + leagues** — the long-term progression engine.
 5. **3Via Live** — the entertainment differentiator.
 
-Daily Challenge and explanations are now shipped. Next up: combo multiplier / bank-or-risk, question report + stats, then friend challenge links.
+Daily Challenge, explanations, combo/speed bonuses, freeze lifeline, friend challenges, State Wars, player ranks, reward history, PWA install prompt, live pulse, notifications, and the email-gated Admin Panel are now shipped. Next up: bank-or-risk at checkpoints, post-run review, spaced repetition, category mastery, and 3Via Live.
