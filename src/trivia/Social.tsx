@@ -5,7 +5,7 @@ import type { TUser } from './TriviaApp';
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { name: string; avatar: string; best_level: number; total_correct?: number; score?: number }
+interface Leader { name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; rank?: { title: string; badge: string } }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -17,7 +17,7 @@ function useCountdown(endsAt?: number) {
 }
 
 export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
-  const [period, setPeriod] = useState<'week' | 'all'>('week');
+  const [period, setPeriod] = useState<'week' | 'all' | 'states'>('week');
   const [rows, setRows] = useState<Leader[]>([]);
   const [prizes, setPrizes] = useState<number[]>([]);
   const [endsAt, setEndsAt] = useState<number | undefined>();
@@ -33,9 +33,9 @@ export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="Leaderboard" onClose={onClose}>
-      <div className="grid grid-cols-2 gap-2 mb-3">
-        {(['week', 'all'] as const).map(p => (
-          <button key={p} onClick={() => setPeriod(p)} className={`min-h-[44px] rounded-xl text-sm font-bold ${period === p ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{p === 'week' ? 'This week' : 'All time'}</button>
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        {([['week', 'This week'], ['states', '🇳🇬 States'], ['all', 'All time']] as const).map(([p, label]) => (
+          <button key={p} onClick={() => setPeriod(p)} className={`min-h-[42px] rounded-xl text-xs font-bold ${period === p ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
         ))}
       </div>
       {period === 'week' && prizes.length > 0 && (
@@ -43,12 +43,18 @@ export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
       )}
       {loading && <p className="text-white/50 text-sm">Loading…</p>}
       {!loading && rows.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
+      {period === 'states' && <p className="text-xs text-white/60 mb-2">Weekly State Wars · resets in {left}</p>}
       {rows.map((l, i) => (
         <div key={i} className="flex items-center gap-3 py-2 border-b border-white/10">
           <span className="w-6 text-white/50">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
-          <img src={l.avatar} alt="" className="w-8 h-8 rounded-full bg-white/10" />
-          <span className="flex-1 truncate">{l.name}</span>
-          <span className="font-bold text-amber-400">{period === 'week' ? `🪙${l.score}` : `L${l.best_level}`}</span>
+          {period !== 'states' && <img src={l.avatar} alt="" className="w-8 h-8 rounded-full bg-white/10" />}
+          <div className="flex-1 min-w-0">
+            <div className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</div>
+            {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (
+              <div className="text-[11px] text-white/50 truncate">{l.rank?.title}{l.state ? ` · ${l.state}` : ''}</div>
+            )}
+          </div>
+          <span className="font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `🪙${l.score}`}</span>
         </div>
       ))}
     </Sheet>
@@ -359,6 +365,62 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
         <button disabled={!blob} onClick={copyImage} className="min-h-[48px] rounded-xl bg-white/10 disabled:opacity-40">📋 Copy image</button>
       </div>
       <p className="mt-3 text-[11px] text-white/40">Tip: download the card, then post it to your WhatsApp Status or Facebook story. Your phone number isn't shown.</p>
+    </Sheet>
+  );
+}
+
+export const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
+
+export function StatePickerSheet({ token, current, onSaved, onClose, flash }: { token: string; current: string; onSaved: (u: TUser) => void; onClose: () => void; flash: (m: string) => void }) {
+  const [val, setVal] = useState(current || 'Lagos');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ user: TUser }>('set_state', { token, body: { state: val } });
+      onSaved(r.user); flash(`Repping ${val} 🇳🇬`); onClose();
+    } catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Sheet title="🇳🇬 Rep Your State" onClose={onClose}>
+      <p className="text-sm text-white/70 mb-3">Every coin you earn from answers lifts your state on the weekly State Wars leaderboard.</p>
+      <select value={val} onChange={e => setVal(e.target.value)} className="w-full min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm">
+        {NG_STATES.map(st => <option key={st} value={st}>{st}</option>)}
+      </select>
+      <button disabled={busy} onClick={save} className="mt-4 w-full min-h-[50px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">Save State</button>
+    </Sheet>
+  );
+}
+
+interface RewardRow { id: number; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
+
+export function RewardsHistorySheet({ token, onShare, onClose }: { token: string; onShare: (r: RewardInfo) => void; onClose: () => void }) {
+  const [rows, setRows] = useState<RewardRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    api<{ rewards: RewardRow[] }>('my_rewards', { token }).then(r => setRows(r.rewards)).catch(() => setRows([])).finally(() => setLoading(false));
+  }, [token]);
+  return (
+    <Sheet title="My Rewards" onClose={onClose}>
+      {loading && <p className="text-sm text-white/50">Loading…</p>}
+      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No airtime redemptions yet. Earn 500 coins to redeem ₦100 airtime!</p>}
+      <div className="grid gap-2.5">
+        {rows.map(r => (
+          <div key={r.id} className="rounded-2xl bg-white/5 p-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="font-bold text-sm">₦{r.naira} · {r.network}</div>
+              <div className="text-xs text-white/50">{new Date(r.created_at * 1000).toLocaleDateString()} · {r.coins} coins</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${r.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : r.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{r.status}</span>
+              {r.status !== 'rejected' && (
+                <button onClick={() => onShare({ naira: r.naira, network: r.network })} className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 text-amber-300 text-xs font-bold">📤 Share</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </Sheet>
   );
 }

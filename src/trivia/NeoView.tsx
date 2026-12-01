@@ -61,7 +61,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
+  const { reportQuestion, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -131,7 +131,12 @@ export default function NeoView(P: ViewProps) {
             <div className="nv-glass rounded-3xl p-6 text-center">
               <img src={user.avatar} alt="" className="w-16 h-16 rounded-full mx-auto ring-4 ring-amber-400/40 bg-white/10" />
               <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>
-              <p className="text-white/60 text-sm">Ready to climb?</p>
+              <div className="mt-1.5 flex items-center justify-center gap-2 flex-wrap">
+                {user.rank && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-xs font-bold">{user.rank.badge} {user.rank.title}</span>}
+                <button onClick={() => setPanel('state')} className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-bold hover:bg-white/15">
+                  🇳🇬 {user.state || 'Pick State'}
+                </button>
+              </div>
               <div className="mt-5 grid grid-cols-3 gap-3">
                 {[['🏆', 'Best', `L${user.bestLevel}`], ['🔥', 'Day streak', String(user.streak)], ['🪙', 'Coins', user.coins.toLocaleString()]].map(([ic, lb, v]) => (
                   <div key={lb} className="rounded-2xl bg-white/5 py-3"><div>{ic}</div><div className="font-black text-lg">{v}</div><div className="text-[11px] text-white/50">{lb}</div></div>
@@ -146,6 +151,13 @@ export default function NeoView(P: ViewProps) {
                   <span className="block text-[11px] text-white/55">5 questions · same for everyone</span>
                 </span>
                 <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">🔥 {user.dailyStreak ?? 0}</span>
+              </button>
+              <button onClick={() => setPanel('challenge')} className="mt-2.5 flex w-full min-h-[54px] items-center justify-between rounded-2xl nv-glass px-4 text-left active:scale-[.99] transition">
+                <span>
+                  <span className="block font-black text-sm">⚔️ Friend Challenge</span>
+                  <span className="block text-[11px] text-white/55">5 questions · beat your friend's score</span>
+                </span>
+                <span className="text-xs font-bold text-emerald-300">Play →</span>
               </button>
             </div>
             <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
@@ -197,15 +209,25 @@ export default function NeoView(P: ViewProps) {
             </div>
 
             {!result ? (
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-sm font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50 <span className="text-amber-300">🪙30</span></button>
-                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-sm font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip <span className="text-amber-300">🪙60</span></button>
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
+                <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">❄️ +15s<div className="text-amber-300">🪙25</div></button>
+                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
               </div>
             ) : (
               <div className="mt-5 text-center nv-pop" ref={resultRef}>
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
                   {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>
+                {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
+                  <div className="mt-1.5 flex justify-center gap-2 flex-wrap text-xs font-bold">
+                    {(result.speedBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">⚡ Fast Fingers +{result.speedBonus}</span>}
+                    {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 {result.combo}x Combo +{result.comboBonus}</span>}
+                  </div>
+                )}
+                {q.id && (
+                  <button onClick={() => reportQuestion(q.id!)} className="mt-2 text-[11px] text-white/40 hover:text-white/75 underline">🚩 Report inaccurate question</button>
+                )}
                 <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
                   share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
                   flash={flash} />

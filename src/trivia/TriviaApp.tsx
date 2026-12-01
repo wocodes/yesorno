@@ -1,6 +1,8 @@
 import NeoView from './NeoView';
 import DailyChallenge from './DailyChallenge';
-import { LeaderboardSheet, InviteSheet, RewardCardSheet, shareScore, QuestionShareButton } from './Social';
+import { AdminPanel } from './AdminPanel';
+import { FriendChallenge } from './FriendChallenge';
+import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
@@ -14,12 +16,13 @@ try {
   if (ref) localStorage.setItem('3via_ref', ref.slice(0, 12));
 } catch { /* ignore */ }
 const getRef = () => localStorage.getItem('3via_ref') || '';
+const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1' }; } catch { return { challenge: '', admin: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; state?: string; rank?: { title: string; badge: string } }
 interface Opt { text: string; removed: boolean }
-interface Question { category: string; text: string; options: Opt[]; secondsLeft: number }
-interface RunState { level: number; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
-interface AnswerRes { correct: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; state: RunState }
+interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
+interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
+interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; state: RunState }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -49,8 +52,10 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
+  const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
+  useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); }, [token]);
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
@@ -130,7 +135,13 @@ export default function TriviaApp() {
     answeringRef.current = false; setBusy(false);
   };
 
-  const lifeline = async (type: 'fifty' | 'skip') => {
+  const reportQuestion = async (qid: number) => {
+    if (!token || !qid) return;
+    try { await api('report_question', { token, body: { qid, reason: 'Flagged by player' } }); flash('Question reported for review. Thanks!'); }
+    catch (e: any) { flash(e.message); }
+  };
+
+  const lifeline = async (type: 'fifty' | 'skip' | 'freeze') => {
     play('lifeline');
     setBusy(true);
     try { applyState(await api<RunState>('lifeline', { token, body: { type } })); }
@@ -154,7 +165,7 @@ export default function TriviaApp() {
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
-  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { reportQuestion, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return (
     <>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
@@ -202,7 +213,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number, network: string) => void; onClose: () => void }) {
+function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number, network: string) => void; onHistory: () => void; onClose: () => void }) {
   const [phone, setPhone] = useState('');
   const [network, setNetwork] = useState('MTN');
   const [packs, setPacks] = useState(1);
@@ -217,7 +228,7 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
   };
   return (
     <Sheet title="Redeem airtime" onClose={onClose}>
-      <p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime. You have 🪙 {user.coins}.</p>
+      <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500}. You have 🪙 {user.coins}.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
       {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
         <div className="mt-4 grid gap-3">
           <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
@@ -236,9 +247,9 @@ function Redeem({ token, user, onDone, onClose }: { token: string; user: TUser; 
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward') => void;
-  openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
-  lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin') => void;
+  openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
+  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; openDaily: () => void;
 }
 
@@ -441,13 +452,17 @@ function ClassicView(P: ViewProps) {
 }
 
 function Overlays({ P }: { P: ViewProps }) {
-  const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward } = P;
+  const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward, challengeCode, setChallengeCode } = P;
   return (
     <>
       {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'invite' && user && <InviteSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onClose={() => setPanel(null)} />}
+      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
+      {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
+      {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'challenge' && user && token && <FriendChallenge token={token} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
+      {panel === 'admin' && <AdminPanel onClose={() => setPanel(null)} flash={flash} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
     </>
   );

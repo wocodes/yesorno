@@ -16,6 +16,13 @@ const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 500;
 const COST_FIFTY = 30;
 const COST_SKIP = 60;
+const COST_FREEZE = 25;
+const FREEZE_EXTRA_SEC = 15;
+const SPEED_BONUS_SEC = 5;
+const SPEED_BONUS_COINS = 5;
+const COMBO_BONUS_COINS = 10;
+const CHALLENGE_QUESTIONS = 5;
+const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
 date_default_timezone_set('Africa/Lagos');
 const DAILY_BONUS = 25;
 const STREAK_STEP = 5;
@@ -71,12 +78,16 @@ CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
+CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id TEXT, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS challenge_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, user_id TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER DEFAULT 0, score INTEGER DEFAULT 0, status TEXT DEFAULT 'in_progress', completed_at INTEGER, created_at INTEGER, UNIQUE(code, user_id));
 CREATE TABLE IF NOT EXISTS daily_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, day TEXT, qids TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER, status TEXT DEFAULT 'in_progress', correct_count INTEGER DEFAULT 0, earned INTEGER DEFAULT 0, completed_at INTEGER, created_at INTEGER, UNIQUE(user_id, day));
 CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -184,12 +195,21 @@ function ensure_ref_code($pdo, $u) {
     }
     return '';
 }
+function rank_for($bestLevel, $totalCorrect) {
+    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3Via Legend', 'badge' => '👑'];
+    if ($bestLevel >= 12 || $totalCorrect >= 100) return ['title' => 'Professor', 'badge' => '🎓'];
+    if ($bestLevel >= 9 || $totalCorrect >= 50) return ['title' => 'Chief', 'badge' => '🦁'];
+    if ($bestLevel >= 6 || $totalCorrect >= 20) return ['title' => 'Sharp Guy', 'badge' => '⚡'];
+    if ($bestLevel >= 3 || $totalCorrect >= 5) return ['title' => 'Street Smart', 'badge' => '🔥'];
+    return ['title' => 'JJC', 'badge' => '🌱'];
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
+        'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
 }
@@ -247,19 +267,62 @@ if ($action === 'login') {
 
 if ($action === 'leaderboard') {
     $period = $_GET['period'] ?? 'all';
-    if ($period === 'week') {
-        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
-            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
+    if ($period === 'states') {
+        $st = $pdo->prepare("SELECT u.state AS name, COUNT(DISTINCT u.id) AS players, COALESCE(SUM(l.delta),0) AS score
+            FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+            WHERE u.state IS NOT NULL AND u.state<>'' AND (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=?
+            GROUP BY u.state ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
-        $prizes = $cfg['weeklyPrizes'] ?? [1000, 500, 300];
-        out(['leaders' => $st->fetchAll(), 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => $prizes]);
+        out(['leaders' => $st->fetchAll(), 'period' => 'states', 'endsAt' => week_start() + 7 * 86400]);
     }
-    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    if ($period === 'week') {
+        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, u.total_correct, u.state, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
+        $st->execute([week_start()]);
+        $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $st->fetchAll());
+        $prizes = $cfg['weeklyPrizes'] ?? [1000, 500, 300];
+        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => $prizes]);
+    }
+    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $rows);
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats' || $action === 'admin_weekly' || $action === 'admin_explain') {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action'], true)) {
     if (empty($cfg['adminKey']) || !hash_equals($cfg['adminKey'], $_GET['key'] ?? '')) fail('Forbidden', 403);
+    if ($action === 'admin_payouts') {
+        $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
+        out(['payouts' => $rows]);
+    }
+    if ($action === 'admin_payout_update') {
+        $b = body(); $id = (int)($b['id'] ?? 0); $st = $b['status'] ?? '';
+        if ($id <= 0 || !in_array($st, ['paid', 'rejected'], true)) fail('Bad payout update');
+        $cur = $pdo->prepare('SELECT * FROM airtime_requests WHERE id=?'); $cur->execute([$id]); $row = $cur->fetch();
+        if (!$row) fail('Request not found', 404);
+        if ($row['status'] !== 'pending') fail('Already processed', 409);
+        $pdo->prepare('UPDATE airtime_requests SET status=? WHERE id=?')->execute([$st, $id]);
+        if ($st === 'rejected') credit($pdo, $row['user_id'], (int)$row['coins'], 'redeem_refund_' . $id);
+        out(['ok' => true, 'id' => $id, 'status' => $st]);
+    }
+    if ($action === 'admin_reports') {
+        $rows = $pdo->query("SELECT r.id, r.qid, r.reason, r.created_at, u.name AS reporter, q.category, q.difficulty, q.question, q.options, q.answer
+            FROM question_reports r LEFT JOIN trivia_users u ON u.id=r.user_id LEFT JOIN trivia_questions q ON q.id=r.qid
+            WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 50")->fetchAll();
+        out(['reports' => $rows]);
+    }
+    if ($action === 'admin_report_action') {
+        $b = body(); $id = (int)($b['id'] ?? 0); $act = $b['action'] ?? '';
+        if ($id <= 0 || !in_array($act, ['dismiss', 'delete_question'], true)) fail('Bad report action');
+        $cur = $pdo->prepare('SELECT * FROM question_reports WHERE id=?'); $cur->execute([$id]); $row = $cur->fetch();
+        if (!$row) fail('Report not found', 404);
+        if ($act === 'delete_question') {
+            $pdo->prepare('DELETE FROM trivia_questions WHERE id=?')->execute([$row['qid']]);
+            $pdo->prepare("UPDATE question_reports SET status='deleted' WHERE qid=?")->execute([$row['qid']]);
+        } else {
+            $pdo->prepare("UPDATE question_reports SET status='dismissed' WHERE id=?")->execute([$id]);
+        }
+        out(['ok' => true]);
+    }
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
         $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
@@ -358,12 +421,13 @@ function active_run($pdo, $uid) {
     return $s->fetch();
 }
 function run_view($pdo, $run, $user) {
-    $out = ['level' => (int)$run['level'], 'maxLevel' => MAX_LEVEL, 'status' => $run['status'], 'seconds' => QUESTION_SECONDS, 'user' => public_user($pdo, $user)];
+    $totalSec = QUESTION_SECONDS + (int)($run['cur_extra_sec'] ?? 0);
+    $out = ['level' => (int)$run['level'], 'maxLevel' => MAX_LEVEL, 'status' => $run['status'], 'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0), 'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0, 'user' => public_user($pdo, $user)];
     if ($run['cur_qid']) {
         $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
         $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
-        $out['question'] = ['category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => max(0, QUESTION_SECONDS - (time() - (int)$run['cur_started']))];
+        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => max(0, $totalSec - (time() - (int)$run['cur_started']))];
     }
     return $out;
 }
@@ -405,9 +469,9 @@ function next_question($pdo, &$run, $uid) {
     $used[] = $q['category'];
     $run['cur_categories'] = json_encode(array_values(array_unique($used)));
     $run['cur_qid'] = $q['id'];
-    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=? WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['cur_categories'], $run['id']]);
+    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=?, cur_extra_sec=0 WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['cur_categories'], $run['id']]);
     $pdo->prepare('INSERT INTO trivia_seen (user_id,qid,seen_at) VALUES (?,?,?)')->execute([$uid, $q['id'], time()]);
-    $run['cur_order'] = json_encode($order); $run['cur_started'] = time(); $run['cur_removed'] = '[]';
+    $run['cur_order'] = json_encode($order); $run['cur_started'] = time(); $run['cur_removed'] = '[]'; $run['cur_extra_sec'] = 0;
 }
 function end_run($pdo, &$run, $uid, $status) {
     $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL WHERE id=?')->execute([$status, $run['id']]);
@@ -498,6 +562,112 @@ function daily_streak_update($pdo, $uid) {
     $streak = (($u['daily_last_completed'] ?? '') === $yesterday) ? ((int)$u['daily_streak'] + 1) : 1;
     $best = max((int)($u['daily_best_streak'] ?? 0), $streak);
     $pdo->prepare('UPDATE trivia_users SET daily_streak=?, daily_best_streak=?, daily_last_completed=? WHERE id=?')->execute([$streak, $best, $today, $uid]);
+}
+
+if ($action === 'my_rewards') {
+    $st = $pdo->prepare('SELECT id, phone, network, coins, naira, status, created_at FROM airtime_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30');
+    $st->execute([$uid]);
+    out(['rewards' => $st->fetchAll()]);
+}
+
+if ($action === 'report_question') {
+    $b = body(); $qid = (int)($b['qid'] ?? 0); $reason = trim(substr((string)($b['reason'] ?? 'Incorrect or unclear'), 0, 200));
+    if ($qid <= 0) fail('Missing question id');
+    $ex = $pdo->prepare("SELECT 1 FROM question_reports WHERE user_id=? AND qid=? AND status='open'"); $ex->execute([$uid, $qid]);
+    if (!$ex->fetch()) {
+        $pdo->prepare('INSERT INTO question_reports (user_id,qid,reason,created_at) VALUES (?,?,?,?)')->execute([$uid, $qid, $reason ?: 'Incorrect answer', time()]);
+    }
+    out(['ok' => true]);
+}
+
+if ($action === 'set_state') {
+    $st = trim((string)(body()['state'] ?? ''));
+    if ($st !== '' && !in_array($st, NG_STATES, true)) fail('Invalid state');
+    $pdo->prepare('UPDATE trivia_users SET state=? WHERE id=?')->execute([$st, $uid]);
+    out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+// ---------- Head-to-head Friend Challenges ----------
+function challenge_view($pdo, $code, $uid) {
+    $cs = $pdo->prepare('SELECT c.*, u.name AS creator_name, u.avatar AS creator_avatar FROM trivia_challenges c LEFT JOIN trivia_users u ON u.id=c.creator_id WHERE c.code=?');
+    $cs->execute([$code]); $ch = $cs->fetch();
+    if (!$ch) fail('Challenge not found', 404);
+    $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
+    $opps = $pdo->prepare('SELECT a.user_id, u.name, u.avatar, a.score, a.status, a.answers FROM challenge_attempts a LEFT JOIN trivia_users u ON u.id=a.user_id WHERE a.code=? ORDER BY a.score DESC, a.completed_at ASC');
+    $opps->execute([$code]); $players = $opps->fetchAll();
+    $qids = json_decode($ch['qids'], true) ?: [];
+    $out = ['code' => $code, 'creatorName' => $ch['creator_name'] ?: 'A friend', 'total' => count($qids), 'seconds' => QUESTION_SECONDS,
+        'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid], $players)];
+    if ($mine) {
+        $out['status'] = $mine['status'];
+        $out['score'] = (int)$mine['score'];
+        $out['answers'] = json_decode($mine['answers'] ?: '[]', true) ?: [];
+        if ($mine['status'] === 'in_progress') {
+            $idx = (int)$mine['current_index'];
+            if (isset($qids[$idx])) {
+                $qs = $pdo->prepare('SELECT id,category,question,options FROM trivia_questions WHERE id=?'); $qs->execute([$qids[$idx]]); $q = $qs->fetch();
+                if ($q) {
+                    $opts = json_decode($q['options'], true) ?: [];
+                    $started = (int)$mine['cur_started'];
+                    $out['question'] = ['id' => (int)$q['id'], 'index' => $idx, 'category' => $q['category'], 'text' => $q['question'],
+                        'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
+                        'secondsLeft' => $started > 0 ? max(0, QUESTION_SECONDS - (time() - $started)) : QUESTION_SECONDS];
+                }
+            }
+        }
+    }
+    return $out;
+}
+
+if ($action === 'challenge_create') {
+    $rows = $pdo->query('SELECT id FROM trivia_questions WHERE difficulty BETWEEN 1 AND 4 ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
+    if (count($rows) < CHALLENGE_QUESTIONS) $rows = $pdo->query('SELECT id FROM trivia_questions ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
+    if (!$rows) fail('No questions available', 503);
+    $qids = array_map(fn($r) => (int)$r['id'], $rows);
+    $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+    $pdo->prepare('INSERT INTO trivia_challenges (code,creator_id,qids,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, json_encode($qids), time()]);
+    $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, time(), time()]);
+    out(challenge_view($pdo, $code, $uid));
+}
+
+if ($action === 'challenge_join') {
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(body()['code'] ?? ($_GET['code'] ?? ''))));
+    if (!$code) fail('Missing challenge code');
+    $cs = $pdo->prepare('SELECT code FROM trivia_challenges WHERE code=?'); $cs->execute([$code]);
+    if (!$cs->fetch()) fail('Challenge not found', 404);
+    $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
+    if (!$mine) {
+        $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, time(), time()]);
+    } elseif ($mine['status'] === 'in_progress' && empty($mine['cur_started'])) {
+        $pdo->prepare('UPDATE challenge_attempts SET cur_started=? WHERE id=?')->execute([time(), $mine['id']]);
+    }
+    out(challenge_view($pdo, $code, $uid));
+}
+
+if ($action === 'challenge_answer') {
+    $b = body(); $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? ''))); $choice = $b['choice'] ?? null;
+    if (!$code || !is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
+    $cs = $pdo->prepare('SELECT * FROM trivia_challenges WHERE code=?'); $cs->execute([$code]); $ch = $cs->fetch();
+    if (!$ch) fail('Challenge not found', 404);
+    $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
+    if (!$mine || $mine['status'] !== 'in_progress') fail('Challenge not active', 409);
+    $qids = json_decode($ch['qids'], true) ?: []; $idx = (int)$mine['current_index'];
+    if (!isset($qids[$idx])) fail('Already finished', 409);
+    $qs = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $qs->execute([$qids[$idx]]); $q = $qs->fetch();
+    $correctPos = (int)$q['answer'];
+    $timedOut = !empty($b['timeout']) || ((int)$mine['cur_started'] > 0 && (time() - (int)$mine['cur_started']) > QUESTION_SECONDS + 3);
+    $right = !$timedOut && $choice === $correctPos;
+    $answers = json_decode($mine['answers'] ?: '[]', true) ?: [];
+    $answers[] = $right ? 1 : 0;
+    $newIdx = $idx + 1; $done = $newIdx >= count($qids);
+    $pdo->prepare('UPDATE challenge_attempts SET answers=?, current_index=?, cur_started=?, score=score+?, status=?, completed_at=? WHERE id=? AND current_index=?')
+        ->execute([json_encode($answers), $newIdx, $done ? time() : time(), $right ? 1 : 0, $done ? 'completed' : 'in_progress', $done ? time() : null, $mine['id'], $idx]);
+    if ($right) credit($pdo, $uid, 5, 'challenge_correct');
+    $qOpts = json_decode($q['options'], true) ?: [];
+    $exp = trim((string)($q['explanation'] ?? ''));
+    if ($exp === '' && isset($qOpts[$correctPos])) $exp = 'The correct answer is: ' . $qOpts[$correctPos];
+    out(['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'explanation' => $exp,
+        'state' => challenge_view($pdo, $code, $uid), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
@@ -607,9 +777,11 @@ if ($action === 'answer') {
     $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
     $order = json_decode($run['cur_order'], true);
     $correctPos = array_search((int)$q['answer'], $order);
-    $timedOut = !empty(body()['timeout']) || (time() - (int)$run['cur_started']) > QUESTION_SECONDS + 3;
+    $elapsed = time() - (int)$run['cur_started'];
+    $maxSec = QUESTION_SECONDS + (int)($run['cur_extra_sec'] ?? 0);
+    $timedOut = !empty(body()['timeout']) || $elapsed > $maxSec + 3;
     $right = !$timedOut && $choice === $correctPos;
-    $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0];
+    $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0, 'speedBonus' => 0, 'combo' => 0, 'comboBonus' => 0];
     $qOpts = json_decode($q['options'], true) ?: [];
     $correctAnswer = $qOpts[(int)$q['answer']] ?? '';
     $res['explanation'] = trim((string)($q['explanation'] ?? ''));
@@ -618,12 +790,18 @@ if ($action === 'answer') {
     $res['sourceUrl'] = trim((string)($q['source_url'] ?? ''));
     if ($res['sourceUrl'] !== '' && !preg_match('#^https?://#i', $res['sourceUrl'])) $res['sourceUrl'] = '';
     if ($right) {
-        $earn = reward_for((int)$run['level']); credit($pdo, $uid, $earn, 'correct_L' . $run['level']); $res['earned'] = $earn;
+        $earn = reward_for((int)$run['level']);
+        $speedBonus = ($elapsed <= SPEED_BONUS_SEC) ? SPEED_BONUS_COINS : 0;
+        $combo = (int)($run['combo'] ?? 0) + 1;
+        $comboBonus = ($combo >= 3) ? COMBO_BONUS_COINS : 0;
+        $totalEarn = $earn + $speedBonus + $comboBonus;
+        credit($pdo, $uid, $totalEarn, 'correct_L' . $run['level']);
+        $res['earned'] = $totalEarn; $res['speedBonus'] = $speedBonus; $res['combo'] = $combo; $res['comboBonus'] = $comboBonus;
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
         if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
-        else { $run['level']++; $pdo->prepare('UPDATE trivia_runs SET level=? WHERE id=?')->execute([$run['level'], $run['id']]); next_question($pdo, $run, $uid); }
+        else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid); }
     } else {
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
         end_run($pdo, $run, $uid, 'lost');
@@ -634,7 +812,7 @@ if ($action === 'answer') {
 
 if ($action === 'lifeline') {
     $type = body()['type'] ?? '';
-    $cost = $type === 'fifty' ? COST_FIFTY : ($type === 'skip' ? COST_SKIP : 0);
+    $cost = $type === 'fifty' ? COST_FIFTY : ($type === 'skip' ? COST_SKIP : ($type === 'freeze' ? COST_FREEZE : 0));
     if (!$cost) fail('Unknown lifeline');
     if (balance($pdo, $uid) < $cost) fail('Not enough coins', 402);
     if ($type === 'fifty') {
@@ -645,6 +823,10 @@ if ($action === 'lifeline') {
         $wrong = array_values(array_diff([0, 1, 2, 3], [$correctPos])); shuffle($wrong);
         $pdo->prepare('UPDATE trivia_runs SET cur_removed=? WHERE id=?')->execute([json_encode(array_slice($wrong, 0, 2)), $run['id']]);
         $run['cur_removed'] = json_encode(array_slice($wrong, 0, 2));
+    } elseif ($type === 'freeze') {
+        if ((int)($run['cur_extra_sec'] ?? 0) > 0) fail('Already frozen on this question');
+        $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $run['id']]);
+        $run['cur_extra_sec'] = FREEZE_EXTRA_SEC;
     } else { next_question($pdo, $run, $uid); }
     credit($pdo, $uid, -$cost, "lifeline_$type");
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
