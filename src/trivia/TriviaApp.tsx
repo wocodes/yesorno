@@ -4,7 +4,7 @@ import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { toggleNotifications } from './GrowthWidgets';
 import { FriendChallenge } from './FriendChallenge';
-import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, shareScore, QuestionShareButton } from './Social';
+import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
@@ -60,7 +60,7 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); }, [token]);
@@ -271,7 +271,7 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings') => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
@@ -485,6 +485,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
+      {panel === 'feedback' && user && token && <FeedbackSheet token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} onClose={() => setPanel(null)} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}

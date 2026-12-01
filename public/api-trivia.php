@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trivia_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, message TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
 CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id TEXT, qids TEXT, created_at INTEGER);
@@ -340,7 +341,7 @@ if ($action === 'leaderboard') {
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -373,6 +374,16 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         } else {
             $pdo->prepare("UPDATE question_reports SET status='dismissed' WHERE id=?")->execute([$id]);
         }
+        out(['ok' => true]);
+    }
+    if ($action === 'admin_feedback') {
+        $rows = $pdo->query("SELECT f.*, u.name, u.email FROM trivia_feedback f LEFT JOIN trivia_users u ON u.id=f.user_id ORDER BY CASE f.status WHEN 'open' THEN 0 ELSE 1 END, f.created_at DESC LIMIT 100")->fetchAll();
+        out(['feedback' => $rows]);
+    }
+    if ($action === 'admin_feedback_resolve') {
+        $id = (int)(body()['id'] ?? 0);
+        if ($id <= 0) fail('Bad feedback id');
+        $pdo->prepare("UPDATE trivia_feedback SET status='resolved' WHERE id=?")->execute([$id]);
         out(['ok' => true]);
     }
     if ($action === 'admin_weekly') {
@@ -639,6 +650,17 @@ if ($action === 'my_rewards') {
     $st = $pdo->prepare('SELECT id, phone, network, coins, naira, status, created_at FROM airtime_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30');
     $st->execute([$uid]);
     out(['rewards' => $st->fetchAll()]);
+}
+
+if ($action === 'submit_feedback') {
+    $b = body();
+    $cat = trim((string)($b['category'] ?? 'Suggestion'));
+    if (!in_array($cat, ['Suggestion', 'Commendation', 'Complaint', 'Enquiry'], true)) $cat = 'Suggestion';
+    $msg = trim((string)($b['message'] ?? ''));
+    if (strlen($msg) < 3) fail('Please write a short message');
+    if (strlen($msg) > 1000) $msg = substr($msg, 0, 1000);
+    $pdo->prepare('INSERT INTO trivia_feedback (user_id,category,message,created_at) VALUES (?,?,?,?)')->execute([$uid, $cat, $msg, time()]);
+    out(['ok' => true]);
 }
 
 if ($action === 'report_question') {

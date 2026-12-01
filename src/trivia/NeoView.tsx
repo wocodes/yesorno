@@ -4,6 +4,7 @@ import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
 import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
+import { inviteLink, shareText } from './Social';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -184,6 +185,30 @@ export default function NeoView(P: ViewProps) {
             <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
             <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
             <PwaInstallBanner />
+            <div className="mt-4 rounded-3xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/15 via-indigo-500/10 to-amber-500/15 p-5 text-left">
+              <div className="text-sm font-black text-amber-300">💜 Enjoying 3Via so far?</div>
+              <p className="mt-1 text-xs leading-relaxed text-white/75">
+                Help us spread the fun! Share 3Via with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    const link = inviteLink(user);
+                    const msg = "🧠 I've been playing 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    void shareText(msg, link).then(r => { if (r === 'copied') P.flash('Invite link copied!'); });
+                  }}
+                  className="min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition"
+                >
+                  📤 Share Everywhere
+                </button>
+                <button
+                  onClick={() => setPanel('feedback')}
+                  className="min-h-[44px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition"
+                >
+                  💬 Send Feedback
+                </button>
+              </div>
+            </div>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
               {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>

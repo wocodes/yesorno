@@ -4,7 +4,7 @@ import type { TUser } from './TriviaApp';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
-  onOpen: (panel: 'settings' | 'history' | 'state' | 'admin') => void;
+  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'admin') => void;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -17,7 +17,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const pick = (p: 'settings' | 'history' | 'state' | 'admin') => { setOpen(false); onOpen(p); };
+  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'admin') => { setOpen(false); onOpen(p); };
 
   return (
     <div className="relative" ref={ref}>
@@ -41,6 +41,9 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
           </button>
           <button onClick={() => pick('state')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
             <span>🇳🇬</span><span>{user.state ? `State: ${user.state}` : 'Rep Your State'}</span>
+          </button>
+          <button onClick={() => pick('feedback')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+            <span>💬</span><span>Feedback</span>
           </button>
 
           {user.isAdmin && (

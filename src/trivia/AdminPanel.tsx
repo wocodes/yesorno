@@ -5,6 +5,7 @@ import type { TUser } from './TriviaApp';
 const API = '/api-trivia.php';
 
 interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
+interface FeedbackRow { id: number; user_id: string; name: string; email: string; category: string; message: string; status: string; created_at: number }
 interface Report { id: number; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
 interface Winner { id: string; email: string; name: string; score: number }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
@@ -21,9 +22,10 @@ async function adminApi<T>(action: string, token: string, body?: unknown): Promi
 }
 
 export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null; token: string | null; onClose: () => void; flash: (m: string) => void }) {
-  const [tab, setTab] = useState<'payouts' | 'reports' | 'winners' | 'stats'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'reports' | 'feedback' | 'winners' | 'stats'>('payouts');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [winners, setWinners] = useState<{ weekStart: string; prizes: number[]; winners: Winner[] } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,6 +39,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
     try {
       if (t === 'payouts') setPayouts((await adminApi<{ payouts: Payout[] }>('admin_payouts', token)).payouts);
       if (t === 'reports') setReports((await adminApi<{ reports: Report[] }>('admin_reports', token)).reports);
+      if (t === 'feedback') setFeedback((await adminApi<{ feedback: FeedbackRow[] }>('admin_feedback', token)).feedback);
       if (t === 'winners') setWinners(await adminApi('admin_weekly', token));
       if (t === 'stats') setStats(await adminApi('admin_stats', token));
     } catch (e: any) {
@@ -55,6 +58,14 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
       flash(status === 'paid' ? 'Marked as paid' : 'Rejected & coins refunded');
       await loadTab('payouts');
     } catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  const resolveFeedback = async (id: number) => {
+    if (!token) return;
+    setBusy(true);
+    try { await adminApi('admin_feedback_resolve', token, { id }); flash('Feedback marked resolved'); await loadTab('feedback'); }
+    catch (e: any) { flash(e.message); }
     setBusy(false);
   };
 
@@ -78,8 +89,8 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
         </div>
       ) : (
         <div>
-          <div className="grid grid-cols-4 gap-1.5 mb-4 text-xs font-bold">
-            {([['payouts', 'Payouts'], ['reports', 'Reports'], ['winners', 'Winners'], ['stats', 'Bank']] as const).map(([id, label]) => (
+          <div className="grid grid-cols-5 gap-1 mb-4 text-[11px] font-bold">
+            {([['payouts', 'Payouts'], ['reports', 'Reports'], ['feedback', 'Feedback'], ['winners', 'Winners'], ['stats', 'Bank']] as const).map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-xl ${tab === id ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
             ))}
           </div>
@@ -119,6 +130,25 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                     <button disabled={busy} onClick={() => handleReport(r.id, 'dismiss')} className="min-h-[38px] rounded-xl bg-white/10 font-bold text-xs">Dismiss</button>
                     <button disabled={busy} onClick={() => handleReport(r.id, 'delete_question')} className="min-h-[38px] rounded-xl bg-red-500 text-white font-bold text-xs">Delete Question</button>
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === 'feedback' && (
+            <div className="grid gap-2.5">
+              {feedback.length === 0 && <p className="text-sm text-white/60">No user feedback yet.</p>}
+              {feedback.map(f => (
+                <div key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-xs font-bold text-amber-300">{f.category} · {f.name || 'Player'}</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${f.status === 'resolved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}`}>{f.status}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
+                  <div className="mt-1 text-[11px] text-white/45">{f.email} · {new Date(f.created_at * 1000).toLocaleDateString()}</div>
+                  {f.status !== 'resolved' && (
+                    <button disabled={busy} onClick={() => resolveFeedback(f.id)} className="mt-2 min-h-[34px] px-3 rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Resolved</button>
+                  )}
                 </div>
               ))}
             </div>

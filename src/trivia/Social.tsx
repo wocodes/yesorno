@@ -424,3 +424,54 @@ export function RewardsHistorySheet({ token, onShare, onClose }: { token: string
     </Sheet>
   );
 }
+
+const FB_CATS = [
+  { id: 'Suggestion', label: '💡 Suggestion' },
+  { id: 'Commendation', label: '👏 Commendation' },
+  { id: 'Complaint', label: '⚠️ Complaint' },
+  { id: 'Enquiry', label: '❓ Enquiry' }
+] as const;
+
+export function FeedbackSheet({ token, onClose, flash }: { token: string; onClose: () => void; flash: (m: string) => void }) {
+  const [category, setCategory] = useState<string>('Suggestion');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const submit = async () => {
+    if (message.trim().length < 3) { setErr('Please write a short message.'); return; }
+    setBusy(true); setErr('');
+    try {
+      await api('submit_feedback', { token, body: { category, message: message.trim() } });
+      flash('Thank you! Your feedback has been received 💜');
+      onClose();
+    } catch (e: any) { setErr(e.message); }
+    setBusy(false);
+  };
+
+  return (
+    <Sheet title="💬 Send Feedback" onClose={onClose}>
+      <p className="text-sm text-white/70 mb-3">Complaints, enquiries, commendations, or suggestions — we read every message!</p>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {FB_CATS.map(c => (
+          <button key={c.id} type="button" onClick={() => setCategory(c.id)}
+            className={`min-h-[42px] rounded-xl text-xs font-bold ${category === c.id ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={message}
+        onChange={e => setMessage(e.target.value)}
+        rows={4}
+        maxLength={1000}
+        placeholder="Tell us what you love, what we can improve, or any issue you noticed…"
+        className="w-full rounded-xl bg-white/10 p-3 text-sm outline-none placeholder:text-white/40 resize-none"
+      />
+      {err && <p className="mt-2 text-xs text-red-400">{err}</p>}
+      <button disabled={busy} onClick={submit} className="mt-3 w-full min-h-[50px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">
+        {busy ? 'Sending…' : 'Submit Feedback'}
+      </button>
+    </Sheet>
+  );
+}
