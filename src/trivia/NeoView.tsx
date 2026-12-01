@@ -158,6 +158,9 @@ export default function NeoView(P: ViewProps) {
                 <button onClick={() => setPanel('state')} className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-bold hover:bg-white/15">
                   🇳🇬 {user.state || 'Pick State'}
                 </button>
+                <button onClick={() => setPanel('hearts')} className="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold hover:bg-rose-500/30">
+                  ❤️ {user.hearts ?? 5}/{user.maxHearts ?? 5}
+                </button>
               </div>
               <div className="mt-5 grid grid-cols-3 gap-3">
                 {[['🏆', 'Best', `L${user.bestLevel}`], ['🔥', 'Day streak', String(user.streak)], ['🪙', 'Coins', user.coins.toLocaleString()]].map(([ic, lb, v]) => (
@@ -295,7 +298,7 @@ export default function NeoView(P: ViewProps) {
                 {result.state.status !== 'active' && (
                   <div className="mt-3 nv-glass rounded-3xl p-5">
                     <p className="font-bold">{result.champion ? '🏆 You conquered all 15 levels!' : `Run over. Best level: ${result.state.user.bestLevel}`}</p>
-                    {!result.champion && <p className="text-sm text-white/60 mt-1">Your next run restarts from your last checkpoint.</p>}
+                    {!result.champion && <p className="text-sm text-white/60 mt-1">{result.heartLost ? '💔 -1 Heart · ' : ''}Your next run restarts from your last checkpoint.</p>}
                     <button onClick={shareRun} className="mt-4 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-900 font-black active:scale-95 transition">📤 Share my score</button>
                     <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">Back to menu</button>
                   </div>

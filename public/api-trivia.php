@@ -17,6 +17,9 @@ const COINS_PER_NGN100 = 500;
 const COST_FIFTY = 30;
 const COST_SKIP = 60;
 const COST_FREEZE = 25;
+const MAX_HEARTS = 5;
+const HEART_REGEN_SEC = 1800; // 30 minutes
+const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
 const SPEED_BONUS_SEC = 5;
 const SPEED_BONUS_COINS = 5;
@@ -89,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -224,13 +227,33 @@ function is_admin_request($pdo, $cfg) {
     }
     return false;
 }
+function sync_hearts($pdo, $u) {
+    $h = isset($u['hearts']) && $u['hearts'] !== null ? (int)$u['hearts'] : MAX_HEARTS;
+    $upd = (int)($u['hearts_updated_at'] ?? 0);
+    $now = time();
+    if ($h >= MAX_HEARTS) return ['hearts' => MAX_HEARTS, 'nextHeartIn' => 0];
+    if ($upd <= 0) {
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$h, $now, $u['id']]);
+        return ['hearts' => $h, 'nextHeartIn' => HEART_REGEN_SEC];
+    }
+    $elapsed = max(0, $now - $upd);
+    $gained = intdiv($elapsed, HEART_REGEN_SEC);
+    if ($gained > 0) {
+        $newH = min(MAX_HEARTS, $h + $gained);
+        $newUpd = ($newH >= MAX_HEARTS) ? 0 : ($upd + $gained * HEART_REGEN_SEC);
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$newH, $newUpd, $u['id']]);
+        $h = $newH; $upd = $newUpd;
+    }
+    $nextIn = ($h >= MAX_HEARTS) ? 0 : max(1, HEART_REGEN_SEC - ($now - $upd));
+    return ['hearts' => $h, 'nextHeartIn' => $nextIn];
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'paidAlerts' => (function() use ($pdo, $u) {
@@ -637,6 +660,25 @@ if ($action === 'set_notify') {
     out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
+if ($action === 'refill_hearts') {
+    $method = body()['method'] ?? 'coins';
+    $hs = sync_hearts($pdo, $user);
+    if ($hs['hearts'] >= MAX_HEARTS) out(['user' => public_user($pdo, $user), 'alreadyFull' => true]);
+    if ($method === 'share') {
+        $today = date('Y-m-d');
+        if (($user['last_heart_share_day'] ?? '') === $today) fail('Share refill already used today', 409);
+        $newH = min(MAX_HEARTS, $hs['hearts'] + 2);
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, last_heart_share_day=? WHERE id=?')
+            ->execute([$newH, $newH >= MAX_HEARTS ? 0 : time(), $today, $uid]);
+        out(['ok' => true, 'added' => $newH - $hs['hearts'], 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+    } else {
+        if (balance($pdo, $uid) < COST_REFILL_HEARTS) fail('Not enough coins (need ' . COST_REFILL_HEARTS . ')', 402);
+        credit($pdo, $uid, -COST_REFILL_HEARTS, 'refill_hearts');
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=0 WHERE id=?')->execute([MAX_HEARTS, $uid]);
+        out(['ok' => true, 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+    }
+}
+
 if ($action === 'claim_milestone_share') {
     $today = date('Y-m-d');
     if (($user['last_share_bonus_day'] ?? '') === $today) out(['alreadyClaimed' => true, 'user' => public_user($pdo, $user)]);
@@ -785,6 +827,8 @@ if ($action === 'redeem') {
 if ($action === 'start') {
     $run = active_run($pdo, $uid);
     if (!$run) {
+        $hs = sync_hearts($pdo, $user);
+        if ($hs['hearts'] <= 0) fail('Out of hearts! Wait 30 mins or refill now.', 402);
         $b = (int)$user['best_level']; $startLevel = ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0)) + 1;
         $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at) VALUES (?,?,?)')->execute([$uid, $startLevel, time()]);
         $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
@@ -901,6 +945,11 @@ if ($action === 'answer') {
         if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
         else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid); }
     } else {
+        $hs = sync_hearts($pdo, $user);
+        $newH = max(0, $hs['hearts'] - 1);
+        $newUpd = ($hs['hearts'] >= MAX_HEARTS) ? time() : (int)($user['hearts_updated_at'] ?: time());
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$newH, $newUpd, $uid]);
+        $res['heartLost'] = true;
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
         end_run($pdo, $run, $uid, 'lost');
     }

@@ -475,3 +475,58 @@ export function FeedbackSheet({ token, onClose, flash }: { token: string; onClos
     </Sheet>
   );
 }
+
+export function HeartsSheet({ token, user, onUser, onClose, flash }: { token: string; user: TUser; onUser: (u: TUser) => void; onClose: () => void; flash: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const hearts = user.hearts ?? 5;
+  const max = user.maxHearts ?? 5;
+  const mins = Math.ceil((user.nextHeartIn ?? 0) / 60);
+
+  const refillCoins = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ user: TUser }>('refill_hearts', { token, body: { method: 'coins' } });
+      onUser(r.user); flash('❤️❤️❤️❤️❤️ Hearts refilled!'); onClose();
+    } catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  const refillShare = async () => {
+    setBusy(true);
+    const link = inviteLink(user);
+    const msg = "🧠 I'm playing 3Via — Nigeria's trivia game where you win real airtime! Join with my link and we both get 100 coins:";
+    await shareText(msg, link);
+    try {
+      const r = await api<{ user: TUser; added?: number }>('refill_hearts', { token, body: { method: 'share' } });
+      onUser(r.user); flash(`+${r.added ?? 2} ❤️ added! Thanks for sharing!`); onClose();
+    } catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  return (
+    <Sheet title="❤️ Your Hearts" onClose={onClose}>
+      <div className="text-center py-2">
+        <div className="text-3xl tracking-widest">
+          {Array.from({ length: max }).map((_, i) => <span key={i}>{i < hearts ? '❤️' : '🤍'}</span>)}
+        </div>
+        <p className="mt-2 text-sm font-bold">{hearts} / {max} Hearts</p>
+        {hearts < max ? (
+          <p className="text-xs text-white/60 mt-1">Next free heart refills in ~{mins} min{mins === 1 ? '' : 's'} (1 every 30 mins).</p>
+        ) : (
+          <p className="text-xs text-emerald-300 mt-1">Your hearts are full! Missing a question costs 1 heart.</p>
+        )}
+      </div>
+
+      {hearts < max && (
+        <div className="mt-4 grid gap-2.5">
+          <button disabled={busy || user.coins < 40} onClick={refillCoins} className="min-h-[50px] rounded-2xl bg-amber-400 text-slate-900 font-black text-sm disabled:opacity-40">
+            🪙 Refill Full (5 ❤️) · 40 coins
+          </button>
+          <button disabled={busy} onClick={refillShare} className="min-h-[50px] rounded-2xl bg-emerald-500 text-slate-900 font-black text-sm disabled:opacity-40">
+            📤 Share with a Friend · +2 ❤️ Free
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
