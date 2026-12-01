@@ -170,7 +170,7 @@ export default function TriviaApp() {
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
-  const P: ViewProps = { reportQuestion, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { musicOn, toggleMusic, musicVol, changeMusicVol, reportQuestion, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return (
     <>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
