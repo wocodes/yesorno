@@ -20,7 +20,7 @@ try {
 const getRef = () => localStorage.getItem('3via_ref') || '';
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1' }; } catch { return { challenge: '', admin: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; freeLifelines?: number; notifyOptIn?: boolean; state?: string; rank?: { title: string; badge: string } }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; freeLifelines?: number; paidAlerts?: { id: number; naira: number; network: string; created_at: number }[]; notifyOptIn?: boolean; state?: string; rank?: { title: string; badge: string } }
 interface Opt { text: string; removed: boolean }
 interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
@@ -153,6 +153,12 @@ export default function TriviaApp() {
     } catch { /* ignore */ }
   };
 
+  const ackPaidAlert = async (id: number, openShare?: { naira: number; network: string }) => {
+    if (openShare) { setReward(openShare); setPanel('reward'); }
+    if (!token) return;
+    try { const r = await api<{ user: TUser }>('ack_paid_alert', { token, body: { id } }); setUser(r.user); } catch { /* ignore */ }
+  };
+
   const reportQuestion = async (qid: number) => {
     if (!token || !qid) return;
     try { await api('report_question', { token, body: { qid, reason: 'Flagged by player' } }); flash('Question reported for review. Thanks!'); }
@@ -183,7 +189,7 @@ export default function TriviaApp() {
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
-  const P: ViewProps = { musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
   return (
     <>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
@@ -267,7 +273,7 @@ interface ViewProps {
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
-  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
+  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
 }
 

@@ -63,7 +63,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { reportQuestion, shareMilestoneForLifeline, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
+  const { reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -131,6 +131,24 @@ export default function NeoView(P: ViewProps) {
         {user && !q && (
           <section className="pt-4 nv-pop">
             <LivePulseBar />
+            {user.paidAlerts && user.paidAlerts.length > 0 && (
+              <div className="mb-3 grid gap-2">
+                {user.paidAlerts.map(a => (
+                  <div key={a.id} className="nv-pop rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-amber-500/20 p-4 shadow-lg shadow-emerald-500/15">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-black text-emerald-300">🎉 Airtime Paid!</div>
+                        <p className="mt-0.5 text-xs text-white/85">Your <b>₦{a.naira.toLocaleString()} {a.network}</b> reward has been sent.</p>
+                      </div>
+                      <button onClick={() => ackPaidAlert(a.id)} aria-label="Dismiss" className="text-white/40 hover:text-white/80 text-xs px-1.5 py-0.5">✕</button>
+                    </div>
+                    <button onClick={() => ackPaidAlert(a.id, { naira: a.naira, network: a.network })} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
+                      📤 Share Your Win Card
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="nv-glass rounded-3xl p-6 text-center">
               <img src={user.avatar} alt="" className="w-16 h-16 rounded-full mx-auto ring-4 ring-amber-400/40 bg-white/10" />
               <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>

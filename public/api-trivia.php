@@ -105,6 +105,8 @@ foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
     }
 }
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
+$acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
+if (!in_array('notified', $acols)) $pdo->exec('ALTER TABLE airtime_requests ADD COLUMN notified INTEGER DEFAULT 0');
 
 
 function seed_questions($pdo, $file) {
@@ -225,7 +227,11 @@ function public_user($pdo, $u) {
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
         'isAdmin' => is_admin_email($u['email'] ?? ''), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
-        'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
+        'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
+        'paidAlerts' => (function() use ($pdo, $u) {
+            $st = $pdo->prepare("SELECT id, naira, network, created_at FROM airtime_requests WHERE user_id=? AND status='paid' AND COALESCE(notified,0)=0 ORDER BY id DESC LIMIT 3");
+            $st->execute([$u['id']]); return $st->fetchAll();
+        })()];
 }
 function daily_effective_streak($u) {
     $last = $u['daily_last_completed'] ?? '';
@@ -621,6 +627,12 @@ if ($action === 'claim_milestone_share') {
     if (($user['last_share_bonus_day'] ?? '') === $today) out(['alreadyClaimed' => true, 'user' => public_user($pdo, $user)]);
     $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1, last_share_bonus_day=? WHERE id=?')->execute([$today, $uid]);
     out(['granted' => true, 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+if ($action === 'ack_paid_alert') {
+    $id = (int)(body()['id'] ?? 0);
+    if ($id > 0) $pdo->prepare('UPDATE airtime_requests SET notified=1 WHERE id=? AND user_id=?')->execute([$id, $uid]);
+    out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'my_rewards') {
