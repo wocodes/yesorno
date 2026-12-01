@@ -1,0 +1,83 @@
+The short version: **more questions won’t make 3Via more addictive — the moments after the answer and between sessions will.** You already have the hard parts: a fast 15-level ladder, real airtime rewards, lifelines, checkpoints, referrals, weekly leaderboard, share cards, 14 categories and 1,526 questions. The next jump is turning a single-player quiz into a **daily habit + learning loop + social game**.
+
+## What’s already working
+
+- Clear stakes: answer → coins → airtime.
+- High-tension core loop: 30 seconds, one wrong answer ends the run, checkpoints at 5 and 10.
+- Strong sharing/referral foundation: score cards, reward cards, WhatsApp/Facebook, referral coins.
+- Local personality: Naija Culture, football, music, Nollywood-adjacent categories.
+- Good polish: Neo UI, confetti, sounds, ambient music.
+
+The gaps are mostly **between runs**: there’s no daily gameplay reason to return, almost no learning layer, the leaderboard is hard for normal players to win, and level 15 is the end of the progression.
+
+## 1. More fun: increase tension and variety without slowing the loop
+
+- **Combo multiplier.** Consecutive correct answers build a visible multiplier (`x1.1 → x1.25 → x1.5`) and a “heating up” meter. A wrong answer ends the run, so the multiplier creates a real risk/reward decision. This is cheap to build and immediately makes the ladder feel more alive.
+- **Bank or risk it at checkpoints.** At levels 5 and 10, offer a choice: bank the coins and continue safely, or risk them for double rewards in the next tier. It’s the “Who Wants to Be a Millionaire” tension, and it fits the existing checkpoint structure perfectly.
+- **Ask the audience — using real data.** Show “62% of players got this right” after answering, and offer one free audience lifeline per run. It adds social proof, makes hard questions feel fair, and gives you difficulty-calibration data.
+- **Modes for different moods.** A full **Daily Ladder** starting at level 1, a **Speed Run** with 10-second questions, a **Hardcore** mode with no lifelines, and a **Category Roulette** mode. The current checkpoint sprint is efficient, but advanced players only play 5 questions per run; modes add replayability.
+- **Make “almost” moments feel good.** Bonus for answering with under 3 seconds left, “one level from your best,” near-miss feedback, category-specific animations. You already have confetti and sound; add more level-up and close-call juice.
+- **Friend challenges instead of just score cards.** Let a player create a 5-question challenge from the bank and share a link. A friend plays the same questions and sees a head-to-head result. This is much more engaging than sharing a static score, and it feeds the referral loop.
+
+## 2. More educational: make every answer teach something
+
+This is the biggest missing piece, and it doesn’t require turning the game into school.
+
+- **Add a one-line explanation and source after each reveal.** Right now the result screen says “Correct” or “Not quite.” Add “Why: …” and an optional “Learn more” link. Store `explanation` and `source` on `trivia_questions`, update the generator prompt to return them, and backfill the existing bank in batches. **✅ Done — all 1,526 live questions now have an explanation and source, shown in both the Neo and Classic result screens.**
+- **Post-run review.** After a failed run: “You missed 3 questions. Here’s what to remember,” with the correct answers and facts. This turns failure into progress and gives players a reason to care about the questions rather than just the coins.
+- **Spaced repetition.** Resurface missed questions after 1, 3 and 7 days in a small “Review” queue, with a few coins for getting them right. This is the Duolingo/Anki retention loop, and it makes the educational value real rather than cosmetic.
+- **Category mastery.** Track accuracy per category and award tiers/badges: Science Scholar, Football Expert, Naija Culture Historian. It gives long-term goals beyond level 15 and encourages players to explore categories they normally avoid.
+- **Lean into civic and practical literacy.** The parent app is civic-focused, so a **Civic Knowledge** category (constitution, elections, local government, rights), plus **Money** (savings, scams, mobile money) and **Digital Safety**, gives 3Via a social mission and partnership potential with NGOs, schools and sponsors.
+- **Protect quality.** AI-generated questions can be wrong or ambiguous. Add a “Report question” button, track answer distributions, flag questions that are too easy/too hard, and have an admin review queue. Educational credibility is a moat; one viral “this answer is wrong” moment can hurt trust.
+
+## 3. More entertaining: give it personality and shared moments
+
+- **A host voice/personality.** Text or browser speech lines with Nigerian flavour: “Oya, think fast!”, “You try!”, “E choke!” Toggleable, so it never becomes annoying. This makes the game feel like a show rather than a quiz form.
+- **3Via Live — weekly audio quiz nights.** You just added LiveKit infrastructure for FanZone. Reuse it for a live trivia show: a host asks questions, players answer in-app, spectators listen, a live leaderboard runs, and the top players win airtime. This is the biggest differentiator on the list and fits the existing tech.
+- **Story/campaign mode.** Themed chapters — “Naija History Time Machine,” “Lagos vs Abuja,” “Afrobeats Eras,” “AFCON Nights” — with boss questions and collectible badges. It gives solo players a narrative reason to keep playing.
+- **Seasonal events.** AFCON, Detty December, Independence Day, election season, Nollywood awards. Timely categories drive spikes and sharing.
+- **Quiz builder from the existing bank.** Let users pick 5 questions and challenge friends. Low moderation risk because the questions are already curated, and highly viral.
+- **Shareable fact cards.** “I just learned…” cards are more educational and shareable than another score card. They also make the game look smart, not just competitive.
+
+## 4. More addictive — but habit-forming, not exploitative
+
+- **Daily Challenge.** Five questions, same for everyone, one attempt per day, a streak, and a Wordle-style emoji result grid. This is the single strongest habit feature you could add. The current daily bonus rewards opening the app; a daily challenge rewards playing it.
+- **Leagues instead of one global top 20.** Weekly groups of ~30 players with promotion/demotion, plus friend and state/university leaderboards. Most players will never crack the global top 20, so leagues make competition feel achievable.
+- **Quests/missions.** Daily and weekly goals: answer 10 Science questions, get 5 in a row, try a new category, reach level 10. Rewards: coins, lifelines, streak freezes, cosmetics. Quests also nudge educational breadth.
+- **Endgame and prestige.** After level 15, give champions a **Champion League**, prestige stars, or a seasonal ladder. Right now the game effectively ends at 15; top players need a next goal.
+- **Streaks with a freeze/repair option.** Track a play streak, not just a login streak, and let players earn one streak freeze through quests/referrals. This is proven retention mechanics without being punishing.
+- **Smart notifications.** Daily quiz ready, streak about to expire, friend challenge received. Opt-in, frequency-capped, and off by default if you want to be respectful.
+- **Guest mode / better onboarding.** A 3-question free trial before Google sign-in could reduce friction, then “sign in to save your coins and streak.” An interest picker for the first run would also make the experience feel personal.
+
+## What I’d prioritize
+
+**Now — highest impact, lowest effort**
+1. ✅ **Explanations + sources on every question reveal.** Done — stored on every question, shown after each answer, and backfilled across all 1,526 questions.
+2. Daily Challenge with a streak and shareable result grid.
+3. Combo multiplier and “bank or risk it” at checkpoints.
+4. Question report button + answer statistics.
+5. Friend challenge links.
+
+**Next — the retention layer**
+- Post-run review, spaced repetition, category mastery.
+- Leagues, quests, endgame/prestige.
+- Guest mode, notifications, weekly content pipeline.
+
+**Big bets**
+- **3Via Live** audio quiz nights using LiveKit.
+- Sponsored seasonal tournaments.
+- A civic/exam-prep learning track with schools or NGOs.
+
+## One design tension to watch
+
+Your current checkpoint/reward math is very generous: a player who has reached level 10 starts at level 11, and a perfect 5-question sprint earns roughly **1,475 coins** (≈₦295 at 500 coins = ₦100), repeatably. That’s great for early excitement, but it can distort the weekly leaderboard and airtime economics if top players farm it. Consider separating **redeemable coins** from **season/prestige points**, or diminishing champion rewards after the first win.
+
+## My top five
+
+1. **Daily Challenge + streak** — the habit engine.
+2. **Explanations + post-run review** — the educational engine.
+3. **Friend challenge links** — the viral/social engine.
+4. **Category mastery + leagues** — the long-term progression engine.
+5. **3Via Live** — the entertainment differentiator.
+
+If you want, I can turn the top two into a concrete spec and implement them next: the daily challenge reuses the existing run/question tables, and explanations can be added without changing the core question flow.
