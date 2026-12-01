@@ -58,7 +58,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   );
 }
 
-export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, onClose }: {
+export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, onClose }: {
   theme: 'classic' | 'neo';
   onToggleTheme: () => void;
   soundOn: boolean;
@@ -67,6 +67,8 @@ export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, mu
   onToggleMusic: () => void;
   musicVol: number;
   onMusicVol: (v: number) => void;
+  notifyOn: boolean;
+  onToggleNotify: () => void;
   onClose: () => void;
 }) {
   return (
@@ -109,6 +111,15 @@ export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, mu
               <span className="text-xs font-mono text-white/70 w-9 text-right">{Math.round(musicVol * 100)}%</span>
             </div>
           )}
+        </div>
+        <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-sm">Streak & Weekly Alerts</div>
+            <div className="text-xs text-white/50">Reminders for streaks & weekly prizes</div>
+          </div>
+          <button onClick={onToggleNotify} className={`min-h-[40px] px-4 rounded-xl font-bold text-xs ${notifyOn ? 'bg-emerald-500 text-slate-900' : 'bg-white/10 text-white/70'}`}>
+            {notifyOn ? '🔔 On' : '🔕 Off'}
+          </button>
         </div>
       </div>
     </Sheet>

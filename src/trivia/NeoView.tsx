@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
+import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -62,7 +63,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { reportQuestion, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
+  const { reportQuestion, shareMilestoneForLifeline, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -129,6 +130,7 @@ export default function NeoView(P: ViewProps) {
         {/* Home */}
         {user && !q && (
           <section className="pt-4 nv-pop">
+            <LivePulseBar />
             <div className="nv-glass rounded-3xl p-6 text-center">
               <img src={user.avatar} alt="" className="w-16 h-16 rounded-full mx-auto ring-4 ring-amber-400/40 bg-white/10" />
               <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>
@@ -163,6 +165,7 @@ export default function NeoView(P: ViewProps) {
             </div>
             <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
             <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
+            <PwaInstallBanner />
             <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
               {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>
@@ -210,10 +213,15 @@ export default function NeoView(P: ViewProps) {
             </div>
 
             {!result ? (
-              <div className="mt-5 grid grid-cols-3 gap-2">
-                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
-                <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">❄️ +15s<div className="text-amber-300">🪙25</div></button>
-                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
+              <div className="mt-5">
+                {(user.freeLifelines ?? 0) > 0 && (
+                  <p className="mb-2 text-center text-xs font-bold text-emerald-300">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready (next use is free!)</p>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙30'}</div></button>
+                  <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">❄️ +15s<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙25'}</div></button>
+                  <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙60'}</div></button>
+                </div>
               </div>
             ) : (
               <div className="mt-5 text-center nv-pop" ref={resultRef}>
@@ -232,6 +240,12 @@ export default function NeoView(P: ViewProps) {
                 <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
                   share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
                   flash={flash} />
+                {result.milestoneLifeline && (
+                  <div className="mt-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 p-3 text-center">
+                    <p className="text-xs font-black text-emerald-300">⭐ Checkpoint Reached! +1 Free Lifeline earned!</p>
+                    <button onClick={() => shareMilestoneForLifeline(run.level)} className="mt-2 w-full min-h-[42px] rounded-xl bg-emerald-400 text-slate-900 font-black text-xs">📤 Share milestone for +1 Bonus Free Lifeline</button>
+                  </div>
+                )}
                 {result.state.status === 'active' && (
                   <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
                 )}

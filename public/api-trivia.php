@@ -88,7 +88,7 @@ CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -185,6 +185,7 @@ function auth_user($pdo) {
     $s = $pdo->prepare('SELECT * FROM trivia_users WHERE token=?'); $s->execute([$t]);
     $u = $s->fetch();
     if (!$u) fail('Session expired', 401);
+    $pdo->prepare('UPDATE trivia_users SET last_seen=? WHERE id=?')->execute([time(), $u['id']]);
     return $u;
 }
 function ensure_ref_code($pdo, $u) {
@@ -222,7 +223,7 @@ function public_user($pdo, $u) {
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
 }
@@ -276,6 +277,24 @@ if ($action === 'login') {
         $s->execute([$uid]); $u = $s->fetch();
     }
     out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus]);
+}
+
+if ($action === 'pulse') {
+    $since = time() - 900;
+    $online = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen >= $since")->fetch()['c'];
+    $events = [];
+    $rows = $pdo->query("SELECT u.name, u.best_level, u.state, l.reason, l.delta, l.created_at
+        FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        WHERE l.reason IN ('champion','correct_L5','correct_L10','correct_L8','correct_L9','correct_L12','redeem_airtime')
+        ORDER BY l.created_at DESC LIMIT 10")->fetchAll();
+    foreach ($rows as $r) {
+        $first = explode(' ', trim($r['name']))[0] ?: 'A player';
+        if ($r['reason'] === 'champion') $events[] = "👑 $first just conquered Level 15!";
+        elseif ($r['reason'] === 'redeem_airtime') $events[] = "📱 $first just redeemed airtime!";
+        elseif (preg_match('/^correct_L(\d+)$/', $r['reason'], $m)) $events[] = "🔥 $first just reached Level {$m[1]}!";
+    }
+    if (!$events) $events = ['🧠 Climb 15 levels to become a 3Via Legend!', '🎁 Invite friends for 🪙100 each'];
+    out(['online' => max(1, $online), 'events' => array_slice(array_values(array_unique($events)), 0, 6)]);
 }
 
 if ($action === 'leaderboard') {
@@ -577,6 +596,19 @@ function daily_streak_update($pdo, $uid) {
     $pdo->prepare('UPDATE trivia_users SET daily_streak=?, daily_best_streak=?, daily_last_completed=? WHERE id=?')->execute([$streak, $best, $today, $uid]);
 }
 
+if ($action === 'set_notify') {
+    $on = !empty(body()['enabled']) ? 1 : 0;
+    $pdo->prepare('UPDATE trivia_users SET notify_opt_in=? WHERE id=?')->execute([$on, $uid]);
+    out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+if ($action === 'claim_milestone_share') {
+    $today = date('Y-m-d');
+    if (($user['last_share_bonus_day'] ?? '') === $today) out(['alreadyClaimed' => true, 'user' => public_user($pdo, $user)]);
+    $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1, last_share_bonus_day=? WHERE id=?')->execute([$today, $uid]);
+    out(['granted' => true, 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
 if ($action === 'my_rewards') {
     $st = $pdo->prepare('SELECT id, phone, network, coins, naira, status, created_at FROM airtime_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30');
     $st->execute([$uid]);
@@ -813,6 +845,7 @@ if ($action === 'answer') {
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
+        if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }
         if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
         else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid); }
     } else {
@@ -827,7 +860,8 @@ if ($action === 'lifeline') {
     $type = body()['type'] ?? '';
     $cost = $type === 'fifty' ? COST_FIFTY : ($type === 'skip' ? COST_SKIP : ($type === 'freeze' ? COST_FREEZE : 0));
     if (!$cost) fail('Unknown lifeline');
-    if (balance($pdo, $uid) < $cost) fail('Not enough coins', 402);
+    $useFree = (int)($user['free_lifelines'] ?? 0) > 0;
+    if (!$useFree && balance($pdo, $uid) < $cost) fail('Not enough coins', 402);
     if ($type === 'fifty') {
         $removed = json_decode($run['cur_removed'] ?: '[]', true);
         if ($removed) fail('Already used on this question');
@@ -841,7 +875,7 @@ if ($action === 'lifeline') {
         $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $run['id']]);
         $run['cur_extra_sec'] = FREEZE_EXTRA_SEC;
     } else { next_question($pdo, $run, $uid); }
-    credit($pdo, $uid, -$cost, "lifeline_$type");
+    if ($useFree) { $pdo->prepare("UPDATE trivia_users SET free_lifelines=MAX(0,free_lifelines-1) WHERE id=?")->execute([$uid]); } else { credit($pdo, $uid, -$cost, "lifeline_$type"); }
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
 }
 

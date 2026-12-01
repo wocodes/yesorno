@@ -1,0 +1,13 @@
+{
+  "name": "3Via — Nigeria's Trivia Challenge",
+  "short_name": "3Via",
+  "description": "Climb 15 levels of trivia, earn coins, and win airtime.",
+  "start_url": "/trivia/",
+  "scope": "/trivia/",
+  "display": "standalone",
+  "background_color": "#0b0820",
+  "theme_color": "#1e1b4b",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
