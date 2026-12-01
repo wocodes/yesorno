@@ -61,7 +61,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
-  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -140,6 +140,13 @@ export default function NeoView(P: ViewProps) {
               <button disabled={busy} onClick={start} className="mt-6 w-full min-h-[60px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-xl font-black shadow-xl shadow-orange-500/30 active:scale-95 transition nv-glow disabled:opacity-50">
                 {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
               </button>
+              <button onClick={openDaily} className="mt-3 flex w-full min-h-[60px] items-center justify-between rounded-2xl nv-glass px-4 text-left active:scale-[.99] transition">
+                <span>
+                  <span className="block font-black">📅 Daily Challenge</span>
+                  <span className="block text-[11px] text-white/55">5 questions · same for everyone</span>
+                </span>
+                <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">🔥 {user.dailyStreak ?? 0}</span>
+              </button>
             </div>
             <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
             <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
@@ -199,7 +206,9 @@ export default function NeoView(P: ViewProps) {
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
                   {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>
-                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl} />
+                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
+                  share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
+                  flash={flash} />
                 {result.state.status === 'active' && (
                   <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
                 )}

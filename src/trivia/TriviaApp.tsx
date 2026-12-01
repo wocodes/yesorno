@@ -1,5 +1,7 @@
 import NeoView from './NeoView';
-import { LeaderboardSheet, InviteSheet, RewardCardSheet, shareScore } from './Social';
+import DailyChallenge from './DailyChallenge';
+import { LeaderboardSheet, InviteSheet, RewardCardSheet, shareScore, QuestionShareButton } from './Social';
+import type { AnswerShareData } from './Social';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +15,7 @@ try {
 } catch { /* ignore */ }
 const getRef = () => localStorage.getItem('3via_ref') || '';
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number }
 interface Opt { text: string; removed: boolean }
 interface Question { category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
@@ -48,6 +50,7 @@ export default function TriviaApp() {
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
   const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward'>(null);
+  const [dailyOpen, setDailyOpen] = useState(false);
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
@@ -150,8 +153,14 @@ export default function TriviaApp() {
   useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
-  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
-  return theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />;
+  const openDaily = () => setDailyOpen(true);
+  const P: ViewProps = { shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  return (
+    <>
+      {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
+      {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
+    </>
+  );
 }
 
 export type { ViewProps };
@@ -161,20 +170,23 @@ function Stat({ label, value }: { label: string; value: string }) {
   return <div className="rounded-2xl bg-white/10 py-3"><div className="text-xl font-black">{value}</div><div className="text-xs text-white/60">{label}</div></div>;
 }
 
-function ExplanationCard({ explanation, source, sourceUrl }: { explanation?: string; source?: string; sourceUrl?: string }) {
+function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { explanation?: string; source?: string; sourceUrl?: string; share?: AnswerShareData; flash?: (m: string) => void }) {
   if (!explanation && !source) return null;
   const href = sourceUrl && /^https?:\/\//i.test(sourceUrl) ? sourceUrl : undefined;
   return (
-    <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left" role="note">
-      {explanation && <p className="text-sm leading-relaxed text-white/80"><span className="font-black text-amber-300">💡 </span>{explanation}</p>}
-      {source && (
-        <p className="mt-2 text-[11px] text-white/45">
-          Source:{' '}
-          {href ? (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-white/75">{source}</a>
-          ) : source}
-        </p>
-      )}
+    <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left" role="note">
+      {share && flash && <div className="absolute right-2 top-2"><QuestionShareButton data={share} flash={flash} /></div>}
+      <div className={share && flash ? 'pr-10' : ''}>
+        {explanation && <p className="text-sm leading-relaxed text-white/80"><span className="font-black text-amber-300">💡 </span>{explanation}</p>}
+        {source && (
+          <p className="mt-2 text-[11px] text-white/45">
+            Source:{' '}
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-white/75">{source}</a>
+            ) : source}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -227,7 +239,7 @@ interface ViewProps {
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip') => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; openDaily: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -309,7 +321,7 @@ function MusicControl() {
 }
 
 function ClassicView(P: ViewProps) {
-  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, shareRun, signOut, start, answer, lifeline, next, setRun, setResult } = P;
+  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -357,6 +369,13 @@ function ClassicView(P: ViewProps) {
             <button disabled={busy} onClick={start} className="mt-8 w-full min-h-[56px] rounded-2xl bg-amber-400 text-slate-900 text-xl font-black active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : 'Play'}
             </button>
+            <button onClick={openDaily} className="mt-3 flex w-full min-h-[60px] items-center justify-between rounded-2xl border border-white/15 bg-white/5 px-4 text-left active:scale-[.99] transition">
+              <span>
+                <span className="block text-base font-black">📅 Daily Challenge</span>
+                <span className="block text-xs text-white/55">5 questions · same for everyone</span>
+              </span>
+              <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">🔥 {user.dailyStreak ?? 0}</span>
+            </button>
             <p className="mt-4 text-xs text-white/50">Wrong answer ends the run — your next run restarts from your last checkpoint (levels 5 and 10). Coins you earn are always yours.</p>
           </section>
         )}
@@ -398,7 +417,9 @@ function ClassicView(P: ViewProps) {
             ) : (
               <div className="mt-5 text-center" ref={resultRef}>
                 <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
-                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl} />
+                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
+                  share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
+                  flash={flash} />
                 {result.state.status === 'active' && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
                 {result.state.status !== 'active' && (
                   <div className="mt-3">

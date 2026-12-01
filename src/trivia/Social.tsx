@@ -107,6 +107,174 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
   if (r === 'copied') flash('Score copied, paste it anywhere!');
 }
 
+// ---------- Answer / question share cards ----------
+export interface AnswerShareData {
+  user: TUser;
+  category: string;
+  text: string;
+  options: { text: string; removed?: boolean }[];
+  correctIndex: number;
+  picked: number | null;
+  correct: boolean;
+  timedOut?: boolean;
+  explanation?: string;
+  source?: string;
+  sourceUrl?: string;
+  context?: string;
+}
+
+function wrapText(g: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (line && g.measureText(test).width > maxWidth) { lines.push(line); line = word; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+function clippedLines(g: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  const all = wrapText(g, text, maxWidth);
+  if (all.length <= maxLines) return all;
+  const out = all.slice(0, maxLines);
+  let last = out[maxLines - 1];
+  while (last.length > 1 && g.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+  out[maxLines - 1] = `${last.trimEnd()}…`;
+  return out;
+}
+
+/** Creates a 1080x1700 learning card: question, answer reveal, explanation and source. */
+export async function drawQuestionCard(data: AnswerShareData): Promise<Blob | null> {
+  const W = 1080, H = 1700;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b0820'); bg.addColorStop(0.5, '#3b0764'); bg.addColorStop(1, '#7c2d12');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const blob = (x: number, y: number, r: number, col: string) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
+  blob(920, 180, 550, 'rgba(251,191,36,.28)'); blob(80, 1500, 620, 'rgba(236,72,153,.24)'); blob(540, 850, 500, 'rgba(52,211,153,.10)');
+
+  g.textAlign = 'left';
+  g.fillStyle = '#fbbf24'; g.font = '900 76px system-ui, sans-serif'; g.fillText('3Via', 80, 120);
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 25px system-ui, sans-serif'; g.fillText("NIGERIA'S TRIVIA CHALLENGE", 80, 160);
+
+  const badge = data.correct ? '✓ GOT IT RIGHT' : data.timedOut ? '⏰ TIME UP' : '✕ MISSED IT';
+  g.textAlign = 'right'; g.font = '800 27px system-ui, sans-serif';
+  g.fillStyle = data.correct ? '#6ee7b7' : data.timedOut ? '#fcd34d' : '#fca5a5'; g.fillText(badge, 1000, 118);
+
+  g.font = '700 27px system-ui, sans-serif';
+  const catText = clippedLines(g, `${data.category}${data.context ? ` · ${data.context}` : ''}`, 860, 1)[0];
+  const cw = Math.min(900, g.measureText(catText).width + 56);
+  rr(g, 80, 192, cw, 54, 27); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.18)'; g.stroke();
+  g.textAlign = 'left'; g.fillStyle = '#fbbf24'; g.fillText(catText, 108, 228);
+
+  g.fillStyle = '#fff'; g.font = '800 50px system-ui, sans-serif';
+  const qLines = clippedLines(g, data.text, 920, 4);
+  let y = 320;
+  for (const line of qLines) { g.fillText(line, 80, y); y += 61; }
+  y += 24;
+
+  data.options.slice(0, 4).forEach((o, i) => {
+    const isCorrect = i === data.correctIndex;
+    const isPicked = i === data.picked && !isCorrect;
+    const fill = isCorrect ? 'rgba(52,211,153,.22)' : isPicked ? 'rgba(248,113,113,.20)' : 'rgba(255,255,255,.06)';
+    const stroke = isCorrect ? '#34d399' : isPicked ? '#f87171' : 'rgba(255,255,255,.16)';
+    rr(g, 70, y, 940, 96, 28); g.fillStyle = fill; g.fill(); g.lineWidth = isCorrect || isPicked ? 3 : 2; g.strokeStyle = stroke; g.stroke();
+    g.beginPath(); g.arc(122, y + 48, 25, 0, Math.PI * 2); g.fillStyle = isCorrect ? '#34d399' : isPicked ? '#f87171' : 'rgba(255,255,255,.12)'; g.fill();
+    g.textAlign = 'center'; g.fillStyle = isCorrect || isPicked ? '#0b0820' : '#fff'; g.font = '900 24px system-ui, sans-serif'; g.fillText(String.fromCharCode(65 + i), 122, y + 57);
+    g.textAlign = 'left'; g.fillStyle = isCorrect ? '#ecfdf5' : isPicked ? '#fef2f2' : 'rgba(255,255,255,.84)'; g.font = '600 30px system-ui, sans-serif';
+    const optLines = clippedLines(g, o.text || '—', 730, 2);
+    const startY = y + (optLines.length === 1 ? 57 : 38);
+    optLines.forEach((line, li) => g.fillText(line, 170, startY + li * 35));
+    if (isCorrect) { g.textAlign = 'right'; g.fillStyle = '#34d399'; g.font = '900 34px system-ui, sans-serif'; g.fillText('✓', 988, y + 60); }
+    else if (isPicked) { g.textAlign = 'right'; g.fillStyle = '#f87171'; g.font = '900 34px system-ui, sans-serif'; g.fillText('✕', 988, y + 60); }
+    y += 112;
+  });
+
+  const panelY = y + 30;
+  const panelH = 330;
+  rr(g, 70, panelY, 940, panelH, 34); g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.14)'; g.stroke();
+  g.textAlign = 'left'; g.fillStyle = '#fbbf24'; g.font = '800 24px system-ui, sans-serif'; g.fillText('WHY THIS IS THE ANSWER', 110, panelY + 50);
+  g.fillStyle = 'rgba(255,255,255,.88)'; g.font = '500 29px system-ui, sans-serif';
+  const why = clippedLines(g, data.explanation || 'The correct answer is highlighted above.', 860, 5);
+  why.forEach((line, i) => g.fillText(line, 110, panelY + 96 + i * 38));
+  if (data.source) {
+    g.fillStyle = 'rgba(255,255,255,.42)'; g.font = '500 22px system-ui, sans-serif';
+    const source = clippedLines(g, `Source: ${data.source}`, 850, 1)[0];
+    g.fillText(source, 110, panelY + panelH - 28);
+  }
+
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 34px system-ui, sans-serif'; g.fillText('Learn something new every day.', 540, 1570);
+  rr(g, 290, 1602, 500, 62, 31); g.fillStyle = '#fbbf24'; g.fill();
+  g.fillStyle = '#1e1b4b'; g.font = '800 27px system-ui, sans-serif'; g.fillText('yesorno.chillon.top/trivia', 540, 1643);
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+export function QuestionShareButton({ data, flash }: { data: AnswerShareData; flash: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Share this question" title="Share this question"
+        className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white/60 transition-colors hover:bg-white/20 hover:text-white">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" /><path d="M12 16V3" /><path d="m8 7 4-4 4 4" />
+        </svg>
+      </button>
+      {open && <QuestionShareSheet data={data} onClose={() => setOpen(false)} flash={flash} />}
+    </>
+  );
+}
+
+function QuestionShareSheet({ data, onClose, flash }: { data: AnswerShareData; onClose: () => void; flash: (m: string) => void }) {
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [url, setUrl] = useState('');
+  const cardKey = JSON.stringify(data);
+  const link = inviteLink(data.user);
+  const text = data.correct
+    ? 'I got this 3Via question right! 🧠 Can you? I just learned something new.'
+    : data.timedOut
+      ? 'This 3Via question stumped me — can you get it? 🧠 I just learned something new.'
+      : 'I missed this one on 3Via — can you get it? 🧠 I just learned something new.';
+
+  useEffect(() => {
+    let u = '';
+    setBlob(null); setUrl('');
+    drawQuestionCard(data)
+      .then(b => { if (b) { setBlob(b); u = URL.createObjectURL(b); setUrl(u); } else flash('Could not create the card'); })
+      .catch(e => { console.error('Question card generation failed', e); flash('Could not create the card'); });
+    return () => { if (u) URL.revokeObjectURL(u); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey]);
+
+  const file = blob ? new File([blob], '3via-question.png', { type: 'image/png' }) : undefined;
+  const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
+  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = '3via-question.png'; a.click(); };
+  const copyImage = async () => {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); }
+    catch { await navigator.clipboard.writeText(`${text} ${link}`).catch(() => undefined); flash('Image copy unsupported, link copied instead'); }
+  };
+  const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`, '_blank');
+  const fb = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text)}`, '_blank');
+
+  return (
+    <Sheet title="Share & learn 🧠" onClose={onClose}>
+      <div className="flex justify-center">
+        {url ? <img src={url} alt="Question card" className="rounded-2xl max-h-[46vh] w-auto shadow-xl" /> : <div className="h-64 grid place-items-center text-white/50 text-sm">Making your card…</div>}
+      </div>
+      <button disabled={!blob} onClick={share} className="mt-4 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-40">📤 Share card</button>
+      <div className="mt-3 grid grid-cols-2 gap-3 text-sm font-bold">
+        <button onClick={wa} className="min-h-[48px] rounded-xl bg-emerald-600">WhatsApp</button>
+        <button onClick={fb} className="min-h-[48px] rounded-xl bg-blue-600">Facebook</button>
+        <button disabled={!blob} onClick={download} className="min-h-[48px] rounded-xl bg-white/10 disabled:opacity-40">⬇️ Download</button>
+        <button disabled={!blob} onClick={copyImage} className="min-h-[48px] rounded-xl bg-white/10 disabled:opacity-40">📋 Copy image</button>
+      </div>
+      <p className="mt-3 text-[11px] text-white/40">The card shows the question, the correct answer and the explanation. Share it so others can learn too.</p>
+    </Sheet>
+  );
+}
+
 // ---------- Reward cards ----------
 export interface RewardInfo { naira: number; network: string }
 

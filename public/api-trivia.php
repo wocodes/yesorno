@@ -23,6 +23,9 @@ const STREAK_MAX_BONUS = 75;
 const REFERRAL_COINS = 100;
 const REFERRAL_DAILY_CAP = 20;
 const REFERRAL_MIN_CORRECT = 3;
+const DAILY_QUESTIONS = 5;
+const DAILY_CORRECT_COINS = 10;
+const DAILY_COMPLETE_BONUS = 25;
 const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports'];
 const SUBTOPICS = [
   'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
@@ -67,11 +70,18 @@ CREATE INDEX IF NOT EXISTS idx_ts_u ON trivia_seen(user_id, seen_at);
 CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, delta INTEGER, reason TEXT, created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS daily_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, day TEXT, qids TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER, status TEXT DEFAULT 'in_progress', correct_count INTEGER DEFAULT 0, earned INTEGER DEFAULT 0, completed_at INTEGER, created_at INTEGER, UNIQUE(user_id, day));
+CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0'] as $def) {
-    if (!in_array(explode(' ', $def)[0], $cols)) $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def");
+foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+    'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $cols)) {
+        try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
+        catch (Throwable $e) { /* another concurrent request already added it */ }
+    }
 }
 $runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
@@ -180,7 +190,13 @@ function public_user($pdo, $u) {
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
+        'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
+}
+function daily_effective_streak($u) {
+    $last = $u['daily_last_completed'] ?? '';
+    if ($last === date('Y-m-d') || $last === date('Y-m-d', strtotime('-1 day'))) return (int)($u['daily_streak'] ?? 0);
+    return 0;
 }
 function pay_referral_if_due($pdo, $uid) {
     $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); $u = $s->fetch();
@@ -399,6 +415,90 @@ function end_run($pdo, &$run, $uid, $status) {
 }
 function reload_user($pdo, $uid) { $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); return $s->fetch(); }
 
+function daily_set($pdo) {
+    $day = date('Y-m-d');
+    $st = $pdo->prepare('SELECT qids FROM daily_sets WHERE day=?'); $st->execute([$day]); $row = $st->fetch();
+    if ($row) return json_decode($row['qids'], true) ?: [];
+    $rows = $pdo->query('SELECT id,category,difficulty FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3')->fetchAll();
+    if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query('SELECT id,category,difficulty FROM trivia_questions')->fetchAll();
+    if (count($rows) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
+    $byCat = [];
+    foreach ($rows as $r) $byCat[$r['category']][] = $r;
+    $cats = array_keys($byCat); shuffle($cats);
+    // Keep one Nigerian-flavoured question in each daily set when possible.
+    $naija = array_values(array_intersect($cats, ['Naija Culture', 'Football', 'Music', 'Movies']));
+    $first = $naija ? $naija[array_rand($naija)] : (array_shift($cats) ?: '');
+    $chosen = $first !== '' ? [$first] : [];
+    foreach ($cats as $cat) {
+        if (count($chosen) >= DAILY_QUESTIONS) break;
+        if (!in_array($cat, $chosen, true)) $chosen[] = $cat;
+    }
+    $picked = [];
+    foreach ($chosen as $cat) {
+        $cands = $byCat[$cat] ?? [];
+        if (!$cands) continue;
+        $r = $cands[array_rand($cands)];
+        $picked[] = (int)$r['id'];
+    }
+    if (count($picked) < DAILY_QUESTIONS) {
+        $all = array_map(fn($r) => (int)$r['id'], $rows); shuffle($all);
+        foreach ($all as $id) {
+            if (count($picked) >= DAILY_QUESTIONS) break;
+            if (!in_array($id, $picked, true)) $picked[] = $id;
+        }
+    }
+    $picked = array_slice($picked, 0, DAILY_QUESTIONS);
+    if (count($picked) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
+    $ins = $pdo->prepare('INSERT OR IGNORE INTO daily_sets (day,qids,created_at) VALUES (?,?,?)');
+    $ins->execute([$day, json_encode($picked), time()]);
+    $st->execute([$day]); $row = $st->fetch();
+    return json_decode($row['qids'] ?? '[]', true) ?: $picked;
+}
+
+function daily_attempt($pdo, $uid) {
+    $day = date('Y-m-d');
+    $st = $pdo->prepare('SELECT * FROM daily_attempts WHERE user_id=? AND day=?');
+    $st->execute([$uid, $day]);
+    return $st->fetch();
+}
+
+function daily_state($pdo, $attempt, $user) {
+    $out = ['day' => date('Y-m-d'), 'status' => $attempt['status'] ?? 'available',
+        'streak' => daily_effective_streak($user), 'bestStreak' => (int)($user['daily_best_streak'] ?? 0),
+        'seconds' => QUESTION_SECONDS, 'total' => DAILY_QUESTIONS, 'user' => public_user($pdo, $user)];
+    if (!$attempt) return $out;
+    $out['correctCount'] = (int)$attempt['correct_count'];
+    $out['earned'] = (int)$attempt['earned'];
+    if ($attempt['status'] === 'completed') {
+        $answers = json_decode($attempt['answers'] ?: '[]', true) ?: [];
+        $out['result'] = ['grid' => array_map(fn($a) => !empty($a['correct']), $answers),
+            'correctCount' => (int)$attempt['correct_count'], 'earned' => (int)$attempt['earned'],
+            'completedAt' => (int)$attempt['completed_at']];
+        return $out;
+    }
+    $qids = json_decode($attempt['qids'], true) ?: [];
+    $idx = max(0, min(DAILY_QUESTIONS - 1, (int)$attempt['current_index']));
+    $qid = (int)($qids[$idx] ?? 0);
+    if (!$qid) { $out['status'] = 'completed'; return $out; }
+    $st = $pdo->prepare('SELECT id,category,question,options,answer FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
+    if (!$q) fail('Daily Challenge question unavailable', 503);
+    $opts = json_decode($q['options'], true) ?: [];
+    $out['question'] = ['index' => $idx, 'category' => $q['category'], 'text' => $q['question'],
+        'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
+        'secondsLeft' => max(0, QUESTION_SECONDS - (time() - (int)$attempt['cur_started']))];
+    return $out;
+}
+
+function daily_streak_update($pdo, $uid) {
+    $s = $pdo->prepare('SELECT daily_last_completed,daily_streak,daily_best_streak FROM trivia_users WHERE id=?'); $s->execute([$uid]); $u = $s->fetch();
+    if (!$u) return;
+    $today = date('Y-m-d'); $yesterday = date('Y-m-d', strtotime('-1 day'));
+    if (($u['daily_last_completed'] ?? '') === $today) return;
+    $streak = (($u['daily_last_completed'] ?? '') === $yesterday) ? ((int)$u['daily_streak'] + 1) : 1;
+    $best = max((int)($u['daily_best_streak'] ?? 0), $streak);
+    $pdo->prepare('UPDATE trivia_users SET daily_streak=?, daily_best_streak=?, daily_last_completed=? WHERE id=?')->execute([$streak, $best, $today, $uid]);
+}
+
 if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
 
 if ($action === 'redeem') {
@@ -423,6 +523,72 @@ if ($action === 'start') {
     }
     if (!$run['cur_qid']) next_question($pdo, $run, $uid);
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
+
+if ($action === 'daily_status') {
+    out(daily_state($pdo, daily_attempt($pdo, $uid), reload_user($pdo, $uid)));
+}
+
+if ($action === 'daily_start') {
+    $day = date('Y-m-d');
+    $attempt = daily_attempt($pdo, $uid);
+    if (!$attempt) {
+        $qids = daily_set($pdo);
+        $ins = $pdo->prepare('INSERT OR IGNORE INTO daily_attempts (user_id,day,qids,answers,current_index,cur_started,status,correct_count,earned,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $ins->execute([$uid, $day, json_encode($qids), '[]', 0, time(), 'in_progress', 0, 0, time()]);
+        $attempt = daily_attempt($pdo, $uid);
+        if (!$attempt) fail('Could not start the Daily Challenge', 500);
+    } elseif ($attempt['status'] === 'in_progress' && empty($attempt['cur_started'])) {
+        $pdo->prepare('UPDATE daily_attempts SET cur_started=? WHERE id=?')->execute([time(), $attempt['id']]);
+        $attempt['cur_started'] = time();
+    }
+    out(daily_state($pdo, $attempt, reload_user($pdo, $uid)));
+}
+
+if ($action === 'daily_answer') {
+    $attempt = daily_attempt($pdo, $uid);
+    if (!$attempt) fail('Start the Daily Challenge first', 409);
+    if ($attempt['status'] === 'completed') fail('Daily Challenge already completed today', 409);
+    $b = body(); $choice = $b['choice'] ?? null;
+    if (!is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
+    $qids = json_decode($attempt['qids'], true) ?: [];
+    $idx = (int)$attempt['current_index'];
+    if (isset($b['index']) && (int)$b['index'] !== $idx) fail('This question was already answered', 409);
+    $qid = (int)($qids[$idx] ?? 0);
+    $st = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
+    if (!$q) fail('Daily Challenge question unavailable', 503);
+    $correctPos = (int)$q['answer'];
+    $timedOut = !empty($b['timeout']) || (time() - (int)$attempt['cur_started']) > QUESTION_SECONDS + 3;
+    $right = !$timedOut && $choice === $correctPos;
+    $earned = $right ? DAILY_CORRECT_COINS : 0;
+    $answers = json_decode($attempt['answers'] ?: '[]', true) ?: [];
+    $answers[] = ['qid' => $qid, 'choice' => $choice, 'correct' => $right, 'timedOut' => $timedOut];
+    $newIndex = $idx + 1;
+    $completed = $newIndex >= DAILY_QUESTIONS;
+    $bonus = $completed ? DAILY_COMPLETE_BONUS : 0;
+    $newEarned = (int)$attempt['earned'] + $earned + $bonus;
+    // The current_index guard makes duplicate/concurrent submissions harmless.
+    $upd = $pdo->prepare('UPDATE daily_attempts SET answers=?, current_index=?, cur_started=?, status=?, correct_count=correct_count+?, earned=?, completed_at=? WHERE id=? AND current_index=?');
+    $upd->execute([json_encode($answers), $newIndex, time(), $completed ? 'completed' : 'in_progress',
+        $right ? 1 : 0, $newEarned, $completed ? time() : null, $attempt['id'], $idx]);
+    if ($upd->rowCount() !== 1) fail('This question was already answered', 409);
+    if ($earned > 0) credit($pdo, $uid, $earned, 'daily_correct');
+    if ($completed) {
+        credit($pdo, $uid, DAILY_COMPLETE_BONUS, 'daily_complete');
+        daily_streak_update($pdo, $uid);
+    }
+    $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => $earned + $bonus];
+    $opts = json_decode($q['options'], true) ?: [];
+    $correctAnswer = $opts[$correctPos] ?? '';
+    $res['explanation'] = trim((string)($q['explanation'] ?? ''));
+    if ($res['explanation'] === '') $res['explanation'] = $correctAnswer !== '' ? "The correct answer is: $correctAnswer" : '';
+    $res['source'] = trim((string)($q['source'] ?? ''));
+    $res['sourceUrl'] = trim((string)($q['source_url'] ?? ''));
+    if ($res['sourceUrl'] !== '' && !preg_match('#^https?://#i', $res['sourceUrl'])) $res['sourceUrl'] = '';
+    if ($completed) $res['completed'] = true;
+    $attempt = daily_attempt($pdo, $uid);
+    $res['state'] = daily_state($pdo, $attempt, reload_user($pdo, $uid));
+    out($res);
 }
 
 $run = active_run($pdo, $uid);

@@ -37,11 +37,11 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 - **Story/campaign mode.** Themed chapters — “Naija History Time Machine,” “Lagos vs Abuja,” “Afrobeats Eras,” “AFCON Nights” — with boss questions and collectible badges. It gives solo players a narrative reason to keep playing.
 - **Seasonal events.** AFCON, Detty December, Independence Day, election season, Nollywood awards. Timely categories drive spikes and sharing.
 - **Quiz builder from the existing bank.** Let users pick 5 questions and challenge friends. Low moderation risk because the questions are already curated, and highly viral.
-- **Shareable fact cards.** “I just learned…” cards are more educational and shareable than another score card. They also make the game look smart, not just competitive.
+- ✅ **Shareable fact cards.** Done — every answer reveal has a small share icon that creates a learning card with the question, answer reveal, explanation and source.
 
 ## 4. More addictive — but habit-forming, not exploitative
 
-- **Daily Challenge.** Five questions, same for everyone, one attempt per day, a streak, and a Wordle-style emoji result grid. This is the single strongest habit feature you could add. The current daily bonus rewards opening the app; a daily challenge rewards playing it.
+- ✅ **Daily Challenge.** Five questions, same for everyone, one attempt per day, a separate streak, and a Wordle-style emoji result grid. Shipped with 30 seconds per question, 10 coins per correct answer + a 25-coin completion bonus, and a shareable result. The current daily bonus rewards opening the app; the daily challenge rewards playing it.
 - **Leagues instead of one global top 20.** Weekly groups of ~30 players with promotion/demotion, plus friend and state/university leaderboards. Most players will never crack the global top 20, so leagues make competition feel achievable.
 - **Quests/missions.** Daily and weekly goals: answer 10 Science questions, get 5 in a row, try a new category, reach level 10. Rewards: coins, lifelines, streak freezes, cosmetics. Quests also nudge educational breadth.
 - **Endgame and prestige.** After level 15, give champions a **Champion League**, prestige stars, or a seasonal ladder. Right now the game effectively ends at 15; top players need a next goal.
@@ -53,7 +53,7 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 
 **Now — highest impact, lowest effort**
 1. ✅ **Explanations + sources on every question reveal.** Done — stored on every question, shown after each answer, and backfilled across all 1,526 questions.
-2. Daily Challenge with a streak and shareable result grid.
+2. ✅ **Daily Challenge with a streak and shareable result grid.** Done — five questions, same for everyone, 30 seconds each, one attempt per day, a separate daily streak, 10 coins per correct answer + a 25-coin completion bonus, and a Wordle-style result share.
 3. Combo multiplier and “bank or risk it” at checkpoints.
 4. Question report button + answer statistics.
 5. Friend challenge links.
@@ -80,4 +80,4 @@ Your current checkpoint/reward math is very generous: a player who has reached l
 4. **Category mastery + leagues** — the long-term progression engine.
 5. **3Via Live** — the entertainment differentiator.
 
-If you want, I can turn the top two into a concrete spec and implement them next: the daily challenge reuses the existing run/question tables, and explanations can be added without changing the core question flow.
+Daily Challenge and explanations are now shipped. Next up: combo multiplier / bank-or-risk, question report + stats, then friend challenge links.
