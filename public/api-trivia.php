@@ -106,6 +106,10 @@ foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
     }
 }
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
+$trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
+foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $trcols)) $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def");
+}
 $acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
 if (!in_array('notified', $acols)) $pdo->exec('ALTER TABLE airtime_requests ADD COLUMN notified INTEGER DEFAULT 0');
 
