@@ -262,7 +262,7 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
     if ($action === 'admin_explain') {
         if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
         $limit = max(1, min(30, (int)($_GET['limit'] ?? 20)));
-        $where = "(explanation IS NULL OR explanation='')";
+        $where = "((explanation IS NULL OR explanation='') OR (source IS NULL OR source=''))";
         $params = [];
         $cat = $_GET['category'] ?? '';
         if ($cat !== '') { if (!in_array($cat, CATEGORIES)) fail('Bad category'); $where .= ' AND category=?'; $params[] = $cat; }
@@ -270,7 +270,7 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
         if ($diff > 0) { if ($diff > 5) fail('Bad difficulty'); $where .= ' AND difficulty=?'; $params[] = $diff; }
         $countSt = $pdo->prepare("SELECT COUNT(*) c FROM trivia_questions WHERE $where"); $countSt->execute($params);
         $remaining = (int)$countSt->fetch()['c'];
-        if ($remaining === 0) out(['updated' => 0, 'received' => 0, 'remaining' => 0, 'message' => 'All questions have explanations']);
+        if ($remaining === 0) out(['updated' => 0, 'received' => 0, 'remaining' => 0, 'message' => 'All questions have explanations and sources']);
         $st = $pdo->prepare("SELECT id,category,difficulty,question,options,answer FROM trivia_questions WHERE $where ORDER BY RANDOM() LIMIT $limit");
         $st->execute($params);
         $rows = $st->fetchAll();
@@ -283,7 +283,7 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
             $idSet[(int)$r['id']] = true;
         }
         $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
-        $prompt = "You are a careful fact-checker for a Nigerian trivia game. For each question in the JSON array below, write a concise, accurate explanation (1-2 sentences) of why the marked correct answer is right. Also give a short source citation and a direct https URL to a reputable source (Wikipedia, Britannica, BBC, National Geographic, or an official organisation/government site). Do not invent URLs: if you are not confident of a direct URL, leave sourceUrl as an empty string. Return ONLY a JSON array of objects: {\"id\":number,\"why\":string,\"source\":string,\"sourceUrl\":string}. Do not change or repeat the questions. Questions:\n" . json_encode($items, JSON_UNESCAPED_UNICODE);
+        $prompt = "You are a careful fact-checker for a Nigerian trivia game. For each question in the JSON array below, write a concise, accurate explanation (1-2 sentences) of why the marked correct answer is right. Also give a short source citation and a direct https URL to a reputable source (Wikipedia, Britannica, BBC, National Geographic, or an official organisation/government site). The source field must be a non-empty citation; if you are not confident of a direct URL, leave sourceUrl as an empty string. Do not invent URLs. Return ONLY a JSON array of objects: {\"id\":number,\"why\":string,\"source\":string,\"sourceUrl\":string}. Do not change or repeat the questions. Questions:\n" . json_encode($items, JSON_UNESCAPED_UNICODE);
         $list = gemini_json($cfg, $model, $prompt, 0.2);
         $upd = $pdo->prepare('UPDATE trivia_questions SET explanation=?, source=?, source_url=? WHERE id=?');
         $n = 0; $seen = [];

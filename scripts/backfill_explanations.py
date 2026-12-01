@@ -2,9 +2,9 @@
 """Backfill explanations and sources for existing 3Via questions.
 
 Calls api-trivia.php?action=admin_explain in batches until every question has an
-explanation. The endpoint selects questions with a blank explanation, asks Gemini
-for a one-line why + source, and stores the result. Re-run safely if a model hits
-a quota: already-explained questions are skipped.
+explanation and a source. The endpoint selects questions missing either field,
+asks Gemini for a one-line why + source, and stores the result. Re-run safely if a
+model hits a quota: already-complete questions are skipped.
 
 Usage:
   python3 scripts/backfill_explanations.py --key ADMIN_KEY
@@ -135,7 +135,7 @@ def main():
         print(f'Models marked unavailable this run: {", ".join(sorted(blocked))}', flush=True)
     print(f'Done. Added explanations for {total} questions.', flush=True)
     if remaining > 0:
-        print(f'{remaining} question(s) still need explanations. Re-run the script to continue.', flush=True)
+        print(f'{remaining} question(s) still need explanations/sources. Re-run the script to continue.', flush=True)
         return 1
     return 0
 
