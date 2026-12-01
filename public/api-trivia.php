@@ -483,9 +483,10 @@ function daily_state($pdo, $attempt, $user) {
     $st = $pdo->prepare('SELECT id,category,question,options,answer FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
     if (!$q) fail('Daily Challenge question unavailable', 503);
     $opts = json_decode($q['options'], true) ?: [];
+    $started = (int)$attempt['cur_started'];
     $out['question'] = ['index' => $idx, 'category' => $q['category'], 'text' => $q['question'],
         'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
-        'secondsLeft' => max(0, QUESTION_SECONDS - (time() - (int)$attempt['cur_started']))];
+        'secondsLeft' => $started > 0 ? max(0, QUESTION_SECONDS - (time() - $started)) : QUESTION_SECONDS];
     return $out;
 }
 
@@ -531,6 +532,7 @@ if ($action === 'daily_status') {
 
 if ($action === 'daily_start') {
     $day = date('Y-m-d');
+    $b = body(); $expected = $b['index'] ?? null;
     $attempt = daily_attempt($pdo, $uid);
     if (!$attempt) {
         $qids = daily_set($pdo);
@@ -538,9 +540,13 @@ if ($action === 'daily_start') {
         $ins->execute([$uid, $day, json_encode($qids), '[]', 0, time(), 'in_progress', 0, 0, time()]);
         $attempt = daily_attempt($pdo, $uid);
         if (!$attempt) fail('Could not start the Daily Challenge', 500);
-    } elseif ($attempt['status'] === 'in_progress' && empty($attempt['cur_started'])) {
-        $pdo->prepare('UPDATE daily_attempts SET cur_started=? WHERE id=?')->execute([time(), $attempt['id']]);
-        $attempt['cur_started'] = time();
+    } else {
+        if ($expected !== null && (int)$expected !== (int)$attempt['current_index']) fail('This question was already answered', 409);
+        if ($attempt['status'] === 'in_progress' && empty($attempt['cur_started'])) {
+            $now = time();
+            $pdo->prepare('UPDATE daily_attempts SET cur_started=? WHERE id=?')->execute([$now, $attempt['id']]);
+            $attempt['cur_started'] = $now;
+        }
     }
     out(daily_state($pdo, $attempt, reload_user($pdo, $uid)));
 }
@@ -558,7 +564,8 @@ if ($action === 'daily_answer') {
     $st = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
     if (!$q) fail('Daily Challenge question unavailable', 503);
     $correctPos = (int)$q['answer'];
-    $timedOut = !empty($b['timeout']) || (time() - (int)$attempt['cur_started']) > QUESTION_SECONDS + 3;
+    $started = (int)$attempt['cur_started'];
+    $timedOut = !empty($b['timeout']) || $started <= 0 || (time() - $started) > QUESTION_SECONDS + 3;
     $right = !$timedOut && $choice === $correctPos;
     $earned = $right ? DAILY_CORRECT_COINS : 0;
     $answers = json_decode($attempt['answers'] ?: '[]', true) ?: [];
@@ -569,7 +576,7 @@ if ($action === 'daily_answer') {
     $newEarned = (int)$attempt['earned'] + $earned + $bonus;
     // The current_index guard makes duplicate/concurrent submissions harmless.
     $upd = $pdo->prepare('UPDATE daily_attempts SET answers=?, current_index=?, cur_started=?, status=?, correct_count=correct_count+?, earned=?, completed_at=? WHERE id=? AND current_index=?');
-    $upd->execute([json_encode($answers), $newIndex, time(), $completed ? 'completed' : 'in_progress',
+    $upd->execute([json_encode($answers), $newIndex, $completed ? time() : 0, $completed ? 'completed' : 'in_progress',
         $right ? 1 : 0, $newEarned, $completed ? time() : null, $attempt['id'], $idx]);
     if ($upd->rowCount() !== 1) fail('This question was already answered', 409);
     if ($earned > 0) credit($pdo, $uid, $earned, 'daily_correct');

@@ -252,8 +252,10 @@ function QuestionShareSheet({ data, onClose, flash }: { data: AnswerShareData; o
   const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
   const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = '3via-question.png'; a.click(); };
   const copyImage = async () => {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); }
-    catch { await navigator.clipboard.writeText(`${text} ${link}`).catch(() => undefined); flash('Image copy unsupported, link copied instead'); }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); return; }
+    catch { /* try the text fallback below */ }
+    try { await navigator.clipboard.writeText(`${text} ${link}`); flash('Image copy unsupported, link copied instead'); }
+    catch { flash('Copy not supported in this browser'); }
   };
   const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`, '_blank');
   const fb = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text)}`, '_blank');
@@ -336,8 +338,10 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
   const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
   const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = `3via-${reward.naira}-airtime.png`; a.click(); };
   const copyImage = async () => {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); }
-    catch { await navigator.clipboard.writeText(`${text} ${link}`).catch(() => undefined); flash('Image copy unsupported, link copied instead'); }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); return; }
+    catch { /* try the text fallback below */ }
+    try { await navigator.clipboard.writeText(`${text} ${link}`); flash('Image copy unsupported, link copied instead'); }
+    catch { flash('Copy not supported in this browser'); }
   };
   const wa = () => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`, '_blank');
   const fb = () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}&quote=${encodeURIComponent(text)}`, '_blank');

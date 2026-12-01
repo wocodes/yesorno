@@ -61,6 +61,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const answeringRef = useRef(false);
+  const nextRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
   useEffect(() => {
     if (left === 0 && q && !result && !answeringRef.current) void answer(-1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left]);
+  }, [left, q, result]);
 
   useEffect(() => {
     if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -118,14 +119,31 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
     setBusy(false);
   }
 
-  const next = () => {
-    if (!result) return;
-    const s = result.state;
-    setResult(null);
-    setPicked(null);
-    setState(s);
-    setQ(s.question);
-    setLeft(s.question?.secondsLeft ?? s.seconds);
+  const next = async () => {
+    if (!result || nextRef.current) return;
+    if (result.state.status === 'completed') {
+      setResult(null);
+      setPicked(null);
+      setState(result.state);
+      setQ(undefined);
+      return;
+    }
+    const nextIndex = result.state.question?.index;
+    if (nextIndex === undefined) return;
+    nextRef.current = true;
+    setBusy(true);
+    try {
+      const s = await api<DailyState>('daily_start', { token, body: { index: nextIndex } });
+      setResult(null);
+      setPicked(null);
+      setState(s);
+      setQ(s.question);
+      setLeft(s.question?.secondsLeft ?? s.seconds);
+    } catch (e: any) {
+      flash(e.message);
+    }
+    nextRef.current = false;
+    setBusy(false);
   };
 
   const shareResult = async () => {
@@ -243,7 +261,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
 
         <div className="mt-4 flex items-center justify-between">
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">{q.category}</span>
-          <span className={`text-lg font-black ${left <= 5 ? 'text-red-300' : 'text-white/80'}`}>⏱ {left}s</span>
+          <span className={`text-lg font-black ${!result && left <= 5 ? 'text-red-300' : 'text-white/80'}`}>{result ? 'Answer reveal' : `⏱ ${left}s`}</span>
         </div>
 
         <div className="mt-4 rounded-3xl border border-white/10 bg-gradient-to-br from-white/10 to-white/[.03] p-5">
@@ -280,8 +298,8 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
               share={{ user: state.user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: 'Daily Challenge' }}
               flash={flash} />
-            <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">
-              {result.state.status === 'completed' ? 'See daily result ▶' : 'Next question ▶'}
+            <button disabled={busy} onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition disabled:opacity-50">
+              {busy ? 'Loading…' : result.state.status === 'completed' ? 'See daily result ▶' : 'Next question ▶'}
             </button>
           </div>
         )}
