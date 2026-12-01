@@ -1,6 +1,7 @@
 import NeoView from './NeoView';
 import DailyChallenge from './DailyChallenge';
 import { AdminPanel } from './AdminPanel';
+import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { FriendChallenge } from './FriendChallenge';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
@@ -18,7 +19,7 @@ try {
 const getRef = () => localStorage.getItem('3via_ref') || '';
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1' }; } catch { return { challenge: '', admin: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; state?: string; rank?: { title: string; badge: string } }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; state?: string; rank?: { title: string; badge: string } }
 interface Opt { text: string; removed: boolean }
 interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
@@ -42,6 +43,10 @@ export default function TriviaApp() {
   const [theme, setTheme] = useState<'classic' | 'neo'>(() => (localStorage.getItem('3via_theme') === 'classic' ? 'classic' : 'neo'));
   const [soundOn, setSoundState] = useState(isSoundOn());
   const toggleSound = () => { const n = !soundOn; setSoundOn(n); setSoundState(n); };
+  const [musicOn, setMusicState] = useState(isMusicOn());
+  const [musicVol, setMusicVolState] = useState(getMusicVolume());
+  const toggleMusic = () => { const n = !musicOn; setMusicOn(n); setMusicState(n); };
+  const changeMusicVol = (v: number) => { setMusicVolume(v); setMusicVolState(v); };
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
@@ -52,7 +57,7 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); }, [token]);
@@ -247,10 +252,10 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin') => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; openDaily: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -352,7 +357,7 @@ function ClassicView(P: ViewProps) {
             <button onClick={() => setPanel('invite')} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm" aria-label="Invite friends">🎁</button>
             <button onClick={openLeaders} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm">🏆</button>
             <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-3 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
-            <button onClick={signOut} title="Sign out"><img src={user.avatar} alt="" className="w-9 h-9 rounded-full bg-white/20" /></button>
+            <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
           </div>
         )}
       </header>
@@ -446,7 +451,6 @@ function ClassicView(P: ViewProps) {
       </main>
 
       <Overlays P={P} />
-      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} soundOn={P.soundOn} onSound={P.toggleSound} />
     </div>
   );
 }
@@ -462,7 +466,8 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
-      {panel === 'admin' && <AdminPanel onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} onClose={() => setPanel(null)} />}
       {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
     </>
   );

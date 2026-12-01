@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from './TriviaApp';
+import type { TUser } from './TriviaApp';
 
 const API = '/api-trivia.php';
-const KEY_STORAGE = '3via_admin_key';
 
 interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
 interface Report { id: number; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
 interface Winner { id: string; email: string; name: string; score: number }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
 
-async function adminApi<T>(action: string, key: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API}?action=${action}&key=${encodeURIComponent(key)}`, {
+async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${API}?action=${action}`, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({ error: 'Network error' }));
@@ -20,9 +20,7 @@ async function adminApi<T>(action: string, key: string, body?: unknown): Promise
   return data;
 }
 
-export function AdminPanel({ onClose, flash }: { onClose: () => void; flash: (m: string) => void }) {
-  const [key, setKey] = useState(() => sessionStorage.getItem(KEY_STORAGE) || '');
-  const [authed, setAuthed] = useState(false);
+export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null; token: string | null; onClose: () => void; flash: (m: string) => void }) {
   const [tab, setTab] = useState<'payouts' | 'reports' | 'winners' | 'stats'>('payouts');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -31,52 +29,52 @@ export function AdminPanel({ onClose, flash }: { onClose: () => void; flash: (m:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  const loadTab = async (k: string, t: typeof tab) => {
+  const isAdmin = Boolean(user?.isAdmin && token);
+
+  const loadTab = async (t: typeof tab) => {
+    if (!token || !user?.isAdmin) return;
     setBusy(true); setErr('');
     try {
-      if (t === 'payouts') setPayouts((await adminApi<{ payouts: Payout[] }>('admin_payouts', k)).payouts);
-      if (t === 'reports') setReports((await adminApi<{ reports: Report[] }>('admin_reports', k)).reports);
-      if (t === 'winners') setWinners(await adminApi('admin_weekly', k));
-      if (t === 'stats') setStats(await adminApi('admin_stats', k));
-      sessionStorage.setItem(KEY_STORAGE, k);
-      setAuthed(true);
+      if (t === 'payouts') setPayouts((await adminApi<{ payouts: Payout[] }>('admin_payouts', token)).payouts);
+      if (t === 'reports') setReports((await adminApi<{ reports: Report[] }>('admin_reports', token)).reports);
+      if (t === 'winners') setWinners(await adminApi('admin_weekly', token));
+      if (t === 'stats') setStats(await adminApi('admin_stats', token));
     } catch (e: any) {
       setErr(e.message);
-      if (e.message === 'Forbidden') { sessionStorage.removeItem(KEY_STORAGE); setAuthed(false); }
     }
     setBusy(false);
   };
 
-  useEffect(() => { if (key) void loadTab(key, tab); /* eslint-disable-next-line */ }, [tab]);
+  useEffect(() => { if (isAdmin) void loadTab(tab); /* eslint-disable-next-line */ }, [tab, isAdmin]);
 
   const updatePayout = async (id: number, status: 'paid' | 'rejected') => {
+    if (!token) return;
     setBusy(true);
     try {
-      await adminApi('admin_payout_update', key, { id, status });
+      await adminApi('admin_payout_update', token, { id, status });
       flash(status === 'paid' ? 'Marked as paid' : 'Rejected & coins refunded');
-      await loadTab(key, 'payouts');
+      await loadTab('payouts');
     } catch (e: any) { flash(e.message); }
     setBusy(false);
   };
 
   const handleReport = async (id: number, action: 'dismiss' | 'delete_question') => {
+    if (!token) return;
     setBusy(true);
     try {
-      await adminApi('admin_report_action', key, { id, action });
+      await adminApi('admin_report_action', token, { id, action });
       flash(action === 'delete_question' ? 'Question deleted' : 'Report dismissed');
-      await loadTab(key, 'reports');
+      await loadTab('reports');
     } catch (e: any) { flash(e.message); }
     setBusy(false);
   };
 
   return (
-    <Sheet title="3Via Admin" onClose={onClose}>
-      {!authed ? (
-        <div className="grid gap-3">
-          <p className="text-sm text-white/70">Enter your <code>adminKey</code> from <code>trivia_config.json</code>.</p>
-          <input type="password" value={key} onChange={e => setKey(e.target.value)} placeholder="Admin key" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
-          {err && <p className="text-red-400 text-sm">{err}</p>}
-          <button disabled={busy || !key} onClick={() => loadTab(key, tab)} className="min-h-[48px] rounded-xl bg-amber-400 text-slate-900 font-black disabled:opacity-40">Unlock</button>
+    <Sheet title="🛡️ 3Via Admin" onClose={onClose}>
+      {!isAdmin ? (
+        <div className="py-4 text-center">
+          <p className="text-sm text-white/75">Admin access is restricted to the authorized administrator account.</p>
+          <p className="mt-2 text-xs text-white/45">Sign in with the admin Google account to manage payouts, reports, and winners.</p>
         </div>
       ) : (
         <div>

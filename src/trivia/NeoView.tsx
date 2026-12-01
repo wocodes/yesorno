@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
-import { Overlays, ThemeToggle, ExplanationCard, LETTERS } from './TriviaApp';
+import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
+import { AvatarMenu } from './UserMenu';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -96,7 +97,7 @@ export default function NeoView(P: ViewProps) {
               <button onClick={() => setPanel('invite')} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Invite friends">🎁</button>
               <button onClick={openLeaders} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Leaderboard">🏆</button>
               <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">🪙 {user.coins.toLocaleString()}</button>
-              <button onClick={signOut} title="Sign out" className="rounded-full ring-2 ring-white/20"><img src={user.avatar} alt="" className="w-10 h-10 rounded-full bg-white/10" /></button>
+              <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
             </div>
           )}
         </header>
@@ -249,7 +250,6 @@ export default function NeoView(P: ViewProps) {
       </div>
 
       <Overlays P={P} />
-      <ThemeToggle theme={P.theme} onToggle={P.toggleTheme} soundOn={P.soundOn} onSound={P.toggleSound} />
     </div>
   );
 }

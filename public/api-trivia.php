@@ -22,6 +22,7 @@ const SPEED_BONUS_SEC = 5;
 const SPEED_BONUS_COINS = 5;
 const COMBO_BONUS_COINS = 10;
 const CHALLENGE_QUESTIONS = 5;
+const ADMIN_EMAILS = ['william.odiomonafe@gmail.com'];
 const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
 date_default_timezone_set('Africa/Lagos');
 const DAILY_BONUS = 25;
@@ -203,13 +204,25 @@ function rank_for($bestLevel, $totalCorrect) {
     if ($bestLevel >= 3 || $totalCorrect >= 5) return ['title' => 'Street Smart', 'badge' => '🔥'];
     return ['title' => 'JJC', 'badge' => '🌱'];
 }
+function is_admin_email($email) { return in_array(strtolower(trim((string)$email)), ADMIN_EMAILS, true); }
+function is_admin_request($pdo, $cfg) {
+    $key = $_GET['key'] ?? '';
+    if (!empty($cfg['adminKey']) && $key !== '' && hash_equals($cfg['adminKey'], $key)) return true;
+    $h = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    $t = preg_match('/Bearer\s+(\S+)/', $h, $m) ? $m[1] : ($_GET['token'] ?? '');
+    if ($t) {
+        $st = $pdo->prepare('SELECT email FROM trivia_users WHERE token=?'); $st->execute([$t]); $row = $st->fetch();
+        if ($row && is_admin_email($row['email'])) return true;
+    }
+    return false;
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS)];
 }
@@ -289,7 +302,7 @@ if ($action === 'leaderboard') {
 }
 
 if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action'], true)) {
-    if (empty($cfg['adminKey']) || !hash_equals($cfg['adminKey'], $_GET['key'] ?? '')) fail('Forbidden', 403);
+    if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
         out(['payouts' => $rows]);
