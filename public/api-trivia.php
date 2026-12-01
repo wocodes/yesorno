@@ -75,15 +75,22 @@ foreach (['ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'st
 }
 $runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
+$qCols = array_column($pdo->query('PRAGMA table_info(trivia_questions)')->fetchAll(), 'name');
+foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $qCols)) {
+        try { $pdo->exec("ALTER TABLE trivia_questions ADD COLUMN $def"); }
+        catch (Throwable $e) { /* another concurrent request already added it */ }
+    }
+}
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 
 
 function seed_questions($pdo, $file) {
     if (!file_exists($file)) return 0;
-    define('TRIVIA_SEED', 1);
+    if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
     $rows = include $file;
     if (!is_array($rows)) return 0;
-    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer) VALUES (?,?,?,?,?,?)');
+    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)');
     $n = 0;
     foreach ($rows as $r) { $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4]); }
     return $n;
@@ -101,10 +108,46 @@ function too_similar($words, $pool) {
     }
     return false;
 }
-function add_question($st, $cat, $diff, $q, $opts, $ans) {
+function add_question($st, $cat, $diff, $q, $opts, $ans, $explanation = '', $source = '', $sourceUrl = '') {
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5 || count($opts) !== 4 || $ans < 0 || $ans > 3) return 0;
-    $st->execute([md5(strtolower(trim($q))), $cat, $diff, trim($q), json_encode(array_values($opts), JSON_UNESCAPED_UNICODE), $ans]);
+    $explanation = substr(trim((string)$explanation), 0, 600);
+    $source = substr(trim((string)$source), 0, 200);
+    $sourceUrl = trim((string)$sourceUrl);
+    if ($sourceUrl !== '' && (!filter_var($sourceUrl, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $sourceUrl))) $sourceUrl = '';
+    if ($source === '' && $sourceUrl !== '') $source = parse_url($sourceUrl, PHP_URL_HOST) ?: 'Source';
+    $st->execute([md5(strtolower(trim($q))), $cat, $diff, trim($q), json_encode(array_values($opts), JSON_UNESCAPED_UNICODE), $ans, $explanation, $source, substr($sourceUrl, 0, 500)]);
     return $st->rowCount();
+}
+function parse_json_list($text) {
+    $text = trim((string)$text);
+    if ($text === '') return null;
+    if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $text, $m)) $text = trim($m[1]);
+    $data = json_decode($text, true);
+    if (!is_array($data)) {
+        $start = strpos($text, '['); $end = strrpos($text, ']');
+        if ($start !== false && $end !== false && $end > $start) {
+            $data = json_decode(substr($text, $start, $end - $start + 1), true);
+        }
+    }
+    if (!is_array($data)) return null;
+    if (isset($data['questions']) && is_array($data['questions'])) return $data['questions'];
+    if (isset($data['results']) && is_array($data['results'])) return $data['results'];
+    return $data;
+}
+function gemini_json($cfg, $model, $prompt, $temperature = 0.7) {
+    if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
+    if (!preg_match('/^gemini-[a-z0-9.\-]+$/i', $model)) fail('Bad model');
+    $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 120, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => $temperature, 'responseMimeType' => 'application/json']])]);
+    $raw = curl_exec($ch);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+    if ($raw === false) fail('Generation failed: ' . ($curlError ?: 'network error'), 502);
+    $res = json_decode($raw, true);
+    $list = parse_json_list($res['candidates'][0]['content']['parts'][0]['text'] ?? '');
+    if (!is_array($list)) fail('Generation failed: ' . ($res['error']['message'] ?? 'bad response'), 502);
+    return array_values($list);
 }
 if ((int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'] === 0) seed_questions($pdo, __DIR__ . '/trivia-seed.php');
 
@@ -199,7 +242,7 @@ if ($action === 'leaderboard') {
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats' || $action === 'admin_weekly') {
+if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'admin_stats' || $action === 'admin_weekly' || $action === 'admin_explain') {
     if (empty($cfg['adminKey']) || !hash_equals($cfg['adminKey'], $_GET['key'] ?? '')) fail('Forbidden', 403);
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
@@ -208,8 +251,58 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
         $st->execute([$ws, $ws + 7 * 86400]);
         out(['weekStart' => date('Y-m-d', $ws), 'prizes' => $cfg['weeklyPrizes'] ?? [1000, 500, 300], 'winners' => $st->fetchAll()]);
     }
-    if ($action === 'admin_stats') out(['questions' => $pdo->query('SELECT category, difficulty, COUNT(*) n FROM trivia_questions GROUP BY 1,2')->fetchAll()]);
+    if ($action === 'admin_stats') {
+        $total = (int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'];
+        $withWhy = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_questions WHERE explanation IS NOT NULL AND explanation<>''")->fetch()['c'];
+        $withSource = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_questions WHERE source IS NOT NULL AND source<>''")->fetch()['c'];
+        out(['questions' => $pdo->query('SELECT category, difficulty, COUNT(*) n FROM trivia_questions GROUP BY 1,2')->fetchAll(),
+            'coverage' => ['total' => $total, 'withExplanation' => $withWhy, 'withSource' => $withSource]]);
+    }
     if ($action === 'admin_seed') out(['added' => seed_questions($pdo, __DIR__ . '/trivia-seed.php')]);
+    if ($action === 'admin_explain') {
+        if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
+        $limit = max(1, min(30, (int)($_GET['limit'] ?? 20)));
+        $where = "(explanation IS NULL OR explanation='')";
+        $params = [];
+        $cat = $_GET['category'] ?? '';
+        if ($cat !== '') { if (!in_array($cat, CATEGORIES)) fail('Bad category'); $where .= ' AND category=?'; $params[] = $cat; }
+        $diff = (int)($_GET['difficulty'] ?? 0);
+        if ($diff > 0) { if ($diff > 5) fail('Bad difficulty'); $where .= ' AND difficulty=?'; $params[] = $diff; }
+        $countSt = $pdo->prepare("SELECT COUNT(*) c FROM trivia_questions WHERE $where"); $countSt->execute($params);
+        $remaining = (int)$countSt->fetch()['c'];
+        if ($remaining === 0) out(['updated' => 0, 'received' => 0, 'remaining' => 0, 'message' => 'All questions have explanations']);
+        $st = $pdo->prepare("SELECT id,category,difficulty,question,options,answer FROM trivia_questions WHERE $where ORDER BY RANDOM() LIMIT $limit");
+        $st->execute($params);
+        $rows = $st->fetchAll();
+        $items = []; $idSet = [];
+        foreach ($rows as $r) {
+            $opts = json_decode($r['options'], true) ?: [];
+            $ans = (int)$r['answer'];
+            $items[] = ['id' => (int)$r['id'], 'category' => $r['category'], 'difficulty' => (int)$r['difficulty'],
+                'question' => $r['question'], 'options' => $opts, 'correctIndex' => $ans, 'correctAnswer' => $opts[$ans] ?? ''];
+            $idSet[(int)$r['id']] = true;
+        }
+        $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
+        $prompt = "You are a careful fact-checker for a Nigerian trivia game. For each question in the JSON array below, write a concise, accurate explanation (1-2 sentences) of why the marked correct answer is right. Also give a short source citation and a direct https URL to a reputable source (Wikipedia, Britannica, BBC, National Geographic, or an official organisation/government site). Do not invent URLs: if you are not confident of a direct URL, leave sourceUrl as an empty string. Return ONLY a JSON array of objects: {\"id\":number,\"why\":string,\"source\":string,\"sourceUrl\":string}. Do not change or repeat the questions. Questions:\n" . json_encode($items, JSON_UNESCAPED_UNICODE);
+        $list = gemini_json($cfg, $model, $prompt, 0.2);
+        $upd = $pdo->prepare('UPDATE trivia_questions SET explanation=?, source=?, source_url=? WHERE id=?');
+        $n = 0; $seen = [];
+        foreach ($list as $r) {
+            $id = (int)($r['id'] ?? 0);
+            if (!$id || !isset($idSet[$id]) || isset($seen[$id])) continue;
+            $why = trim((string)($r['why'] ?? $r['explanation'] ?? ''));
+            if ($why === '') continue;
+            $source = trim((string)($r['source'] ?? ''));
+            $sourceUrl = trim((string)($r['sourceUrl'] ?? $r['source_url'] ?? ''));
+            if ($sourceUrl !== '' && (!filter_var($sourceUrl, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $sourceUrl))) $sourceUrl = '';
+            if ($sourceUrl === '' && preg_match('#^https?://#i', $source)) { $sourceUrl = $source; $source = parse_url($source, PHP_URL_HOST) ?: 'Source'; }
+            if ($source === '' && $sourceUrl !== '') $source = parse_url($sourceUrl, PHP_URL_HOST) ?: 'Source';
+            $upd->execute([substr($why, 0, 600), substr($source, 0, 200), substr($sourceUrl, 0, 500), $id]);
+            $seen[$id] = true; $n++;
+        }
+        $countSt->execute($params); $remaining = (int)$countSt->fetch()['c'];
+        out(['updated' => $n, 'received' => count($list), 'remaining' => $remaining, 'model' => $model]);
+    }
     if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
     $cat = $_GET['category'] ?? ''; $diff = (int)($_GET['difficulty'] ?? 1);
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5) fail('Bad category/difficulty');
@@ -221,24 +314,21 @@ if ($action === 'admin_generate' || $action === 'admin_seed' || $action === 'adm
     $ex = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=? ORDER BY RANDOM() LIMIT 40'); $ex->execute([$cat]);
     $avoid = array_column($ex->fetchAll(), 'question');
     $avoidTxt = $avoid ? "\nDo NOT repeat or paraphrase any of these existing questions, and avoid the same facts:\n- " . implode("\n- ", $avoid) : '';
-    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover 20 DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3}. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
+    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover 20 DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3,\"why\":string,\"source\":string,\"sourceUrl\":string}. \"why\" must be a concise 1-2 sentence explanation of why the correct answer is right. \"source\" is a short citation (e.g. \"Wikipedia — Photosynthesis\"); \"sourceUrl\" is a direct https URL to a reputable source, or an empty string if unsure. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
     $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
-    if (!preg_match('/^gemini-[a-z0-9.\-]+$/i', $model)) fail('Bad model');
-    $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 90, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['contents' => [['parts' => [['text' => $prompt]]]], 'generationConfig' => ['temperature' => 0.9, 'responseMimeType' => 'application/json']])]);
-    $res = json_decode(curl_exec($ch), true); curl_close($ch);
-    $list = json_decode($res['candidates'][0]['content']['parts'][0]['text'] ?? '', true);
-    if (!is_array($list)) fail('Generation failed: ' . ($res['error']['message'] ?? 'bad response'), 502);
+    $list = gemini_json($cfg, $model, $prompt, 0.9);
     $poolQ = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=?'); $poolQ->execute([$cat]);
     $pool = array_map('norm_words', array_column($poolQ->fetchAll(), 'question'));
-    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer) VALUES (?,?,?,?,?,?)');
+    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)');
     $n = 0; $similar = 0;
     foreach ($list as $r) {
         if (!isset($r['q'], $r['options'], $r['answer'])) continue;
         $w = norm_words($r['q']);
         if (too_similar($w, $pool)) { $similar++; continue; }
-        if (add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer'])) { $n++; $pool[] = $w; }
+        $why = trim((string)($r['why'] ?? $r['explanation'] ?? ''));
+        $source = trim((string)($r['source'] ?? ''));
+        $sourceUrl = trim((string)($r['sourceUrl'] ?? $r['source_url'] ?? ''));
+        if (add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer'], $why, $source, $sourceUrl)) { $n++; $pool[] = $w; }
     }
     out(['added' => $n, 'received' => count($list), 'skippedSimilar' => $similar, 'subtopic' => $sub]);
 }
@@ -347,6 +437,13 @@ if ($action === 'answer') {
     $timedOut = !empty(body()['timeout']) || (time() - (int)$run['cur_started']) > QUESTION_SECONDS + 3;
     $right = !$timedOut && $choice === $correctPos;
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0];
+    $qOpts = json_decode($q['options'], true) ?: [];
+    $correctAnswer = $qOpts[(int)$q['answer']] ?? '';
+    $res['explanation'] = trim((string)($q['explanation'] ?? ''));
+    if ($res['explanation'] === '') $res['explanation'] = $correctAnswer !== '' ? "The correct answer is: $correctAnswer" : '';
+    $res['source'] = trim((string)($q['source'] ?? ''));
+    $res['sourceUrl'] = trim((string)($q['source_url'] ?? ''));
+    if ($res['sourceUrl'] !== '' && !preg_match('#^https?://#i', $res['sourceUrl'])) $res['sourceUrl'] = '';
     if ($right) {
         $earn = reward_for((int)$run['level']); credit($pdo, $uid, $earn, 'correct_L' . $run['level']); $res['earned'] = $earn;
         $newBest = max((int)$user['best_level'], (int)$run['level']);

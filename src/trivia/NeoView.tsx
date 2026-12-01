@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
-import { Overlays, ThemeToggle, LETTERS } from './TriviaApp';
+import { Overlays, ThemeToggle, ExplanationCard, LETTERS } from './TriviaApp';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -66,7 +66,7 @@ export default function NeoView(P: ViewProps) {
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (result && result.state.status !== 'active') resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [result]);
 
   useEffect(() => {
@@ -199,6 +199,7 @@ export default function NeoView(P: ViewProps) {
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
                   {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>
+                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl} />
                 {result.state.status === 'active' && (
                   <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
                 )}

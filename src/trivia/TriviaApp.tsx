@@ -17,7 +17,7 @@ export interface TUser { id: string; name: string; avatar: string; bestLevel: nu
 interface Opt { text: string; removed: boolean }
 interface Question { category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
-interface AnswerRes { correct: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; state: RunState }
+interface AnswerRes { correct: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; state: RunState }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -155,10 +155,28 @@ export default function TriviaApp() {
 }
 
 export type { ViewProps };
-export { Sheet, Redeem, Overlays, ThemeToggle, LETTERS };
+export { Sheet, Redeem, Overlays, ThemeToggle, ExplanationCard, LETTERS };
 
 function Stat({ label, value }: { label: string; value: string }) {
   return <div className="rounded-2xl bg-white/10 py-3"><div className="text-xl font-black">{value}</div><div className="text-xs text-white/60">{label}</div></div>;
+}
+
+function ExplanationCard({ explanation, source, sourceUrl }: { explanation?: string; source?: string; sourceUrl?: string }) {
+  if (!explanation && !source) return null;
+  const href = sourceUrl && /^https?:\/\//i.test(sourceUrl) ? sourceUrl : undefined;
+  return (
+    <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left" role="note">
+      {explanation && <p className="text-sm leading-relaxed text-white/80"><span className="font-black text-amber-300">💡 </span>{explanation}</p>}
+      {source && (
+        <p className="mt-2 text-[11px] text-white/45">
+          Source:{' '}
+          {href ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-white/75">{source}</a>
+          ) : source}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -295,7 +313,7 @@ function ClassicView(P: ViewProps) {
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (result && result.state.status !== 'active') resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [result]);
 
   return (
@@ -380,6 +398,7 @@ function ClassicView(P: ViewProps) {
             ) : (
               <div className="mt-5 text-center" ref={resultRef}>
                 <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
+                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl} />
                 {result.state.status === 'active' && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
                 {result.state.status !== 'active' && (
                   <div className="mt-3">
