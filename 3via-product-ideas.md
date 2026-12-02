@@ -81,3 +81,11 @@ Your current checkpoint/reward math is very generous: a player who has reached l
 5. **3Via Live** — the entertainment differentiator.
 
 Daily Challenge, explanations, combo/speed bonuses, freeze lifeline, friend challenges, State Wars, player ranks, reward history, PWA install prompt, live pulse, notifications, and the email-gated Admin Panel are now shipped. Next up: bank-or-risk at checkpoints, post-run review, spaced repetition, category mastery, and 3Via Live.
+
+## 5. Next-Wave Dopamine & Retention Ideas (Saved for Gradual Rollout)
+
+- **Mystery Chest at Checkpoints (L5, L10, L15, L20…):** Tap-to-open chest awarding a random bonus (+25 to +150 coins, +1 Free Lifeline, or +1 Heart) for variable-reward excitement.
+- **Airtime Progress Bar + "So Close!" Near-Miss Callouts:** Show `465 / 500 🪙 → ₦100 airtime` progress bar and near-miss nudges (*"1 question away from your Personal Best!"*).
+- **Escalating Sensory Juice:** Pitch-climbing combo chimes (`C → D → E → G → C`), rolling coin counter animation, and glowing "On Fire" card border at 3+/5+ combos.
+- **"Save Me!" Second-Chance Revival:** 5-second rescue prompt on wrong answers at Level 6+ (spend 50 coins to save the run, once per run).
+- **Random "⚡ 2X Jackpot Question":** ~1 in 8 questions drops in with a gold flash worth double coins.
