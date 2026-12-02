@@ -1123,7 +1123,15 @@ if ($action === 'answer') {
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
         if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }
-        if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
+        if ($run['level'] >= MAX_LEVEL) {
+            $cw = $pdo->prepare("SELECT 1 FROM coin_ledger WHERE user_id=? AND reason='champion' AND created_at>=? LIMIT 1");
+            $cw->execute([$uid, week_start()]);
+            $champBonus = $cw->fetch() ? 150 : 1000;
+            credit($pdo, $uid, $champBonus, $champBonus === 1000 ? 'champion' : 'champion_repeat');
+            $res['earned'] += $champBonus; $res['champion'] = true;
+            if ($champBonus < 1000) $res['championRepeat'] = true;
+            end_run($pdo, $run, $uid, 'won');
+        }
         else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid, true); }
     } else {
         $hs = sync_hearts($pdo, $user);
