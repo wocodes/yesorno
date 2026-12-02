@@ -298,7 +298,10 @@ if ($action === 'login') {
     $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,notify_opt_in) VALUES (?,?,?,?,?,?,1)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token')
         ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, time()]);
+    $guestBonus = 0;
     if ($isNew) {
+        $gb = max(0, min(30, (int)(body()['guestBonus'] ?? 0)));
+        if ($gb > 0) { credit($pdo, $uid, $gb, 'guest_trial_bonus'); $guestBonus = $gb; }
         $ref = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(body()['ref'] ?? '')));
         if ($ref !== '') {
             $r = $pdo->prepare('SELECT id FROM trivia_users WHERE ref_code=?'); $r->execute([$ref]); $rid = $r->fetch();
@@ -314,7 +317,37 @@ if ($action === 'login') {
         $pdo->prepare('UPDATE trivia_users SET last_daily=?, streak=? WHERE id=?')->execute([$today, $streak, $uid]);
         $s->execute([$uid]); $u = $s->fetch();
     }
-    out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus, 'isNewUser' => $isNew]);
+    out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus, 'guestBonus' => $guestBonus, 'isNewUser' => $isNew]);
+}
+
+if ($action === 'guest_trial') {
+    $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url
+        FROM trivia_questions WHERE difficulty BETWEEN 1 AND 2 ORDER BY RANDOM() LIMIT 3")->fetchAll();
+    if (count($rows) < 3) $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url FROM trivia_questions ORDER BY RANDOM() LIMIT 3")->fetchAll();
+    $qs = [];
+    foreach ($rows as $q) {
+        $opts = json_decode($q['options'], true) ?: [];
+        $qs[] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'],
+            'options' => $opts, 'answer' => (int)$q['answer'],
+            'explanation' => trim((string)($q['explanation'] ?? '')), 'source' => trim((string)($q['source'] ?? ''))];
+    }
+    out(['questions' => $qs]);
+}
+
+if ($action === 'recent_payouts') {
+    $rows = $pdo->query("SELECT a.id, a.naira, a.network, a.created_at, u.name, u.state
+        FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id
+        WHERE a.status='paid' ORDER BY a.id DESC LIMIT 12")->fetchAll();
+    $list = array_map(fn($r) => [
+        'id' => (int)$r['id'],
+        'firstName' => explode(' ', trim((string)($r['name'] ?: 'A player')))[0],
+        'state' => (string)($r['state'] ?? ''),
+        'naira' => (int)$r['naira'],
+        'network' => (string)$r['network'],
+        'createdAt' => (int)$r['created_at']
+    ], $rows);
+    $totalPaid = (int)$pdo->query("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE status='paid'")->fetch()['s'];
+    out(['payouts' => $list, 'totalPaid' => $totalPaid]);
 }
 
 if ($action === 'vapid_key') {
@@ -391,7 +424,7 @@ if ($action === 'leaderboard') {
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -435,6 +468,31 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         if ($id <= 0) fail('Bad feedback id');
         $pdo->prepare("UPDATE trivia_feedback SET status='resolved' WHERE id=?")->execute([$id]);
         out(['ok' => true]);
+    }
+    if ($action === 'admin_analytics') {
+        $now = time(); $d1 = $now - 86400; $d7 = $now - 7 * 86400;
+        $kpis = [
+            'totalUsers' => (int)$pdo->query('SELECT COUNT(*) c FROM trivia_users')->fetch()['c'],
+            'newToday' => (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE created_at>=$d1")->fetch()['c'],
+            'newWeek' => (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE created_at>=$d7")->fetch()['c'],
+            'active24h' => (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen>=$d1")->fetch()['c'],
+            'active7d' => (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen>=$d7")->fetch()['c'],
+            'totalRuns' => (int)$pdo->query('SELECT COUNT(*) c FROM trivia_runs')->fetch()['c'],
+            'dailyCompleted' => (int)$pdo->query("SELECT COUNT(*) c FROM daily_attempts WHERE status='completed'")->fetch()['c'],
+            'friendChallenges' => (int)$pdo->query('SELECT COUNT(*) c FROM trivia_challenges')->fetch()['c'],
+            'pushSubs' => (int)$pdo->query('SELECT COUNT(*) c FROM push_subscriptions')->fetch()['c'],
+            'paidNaira' => (int)$pdo->query("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE status='paid'")->fetch()['s'],
+            'pendingNaira' => (int)$pdo->query("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE status='pending'")->fetch()['s'],
+            'coinsEarned' => (int)$pdo->query('SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE delta>0')->fetch()['s'],
+            'coinsSpent' => (int)$pdo->query('SELECT COALESCE(SUM(-delta),0) s FROM coin_ledger WHERE delta<0')->fetch()['s'],
+        ];
+        $activity = $pdo->query("SELECT l.id, l.delta, l.reason, l.created_at, u.name, u.email
+            FROM coin_ledger l LEFT JOIN trivia_users u ON u.id=l.user_id
+            ORDER BY l.id DESC LIMIT 30")->fetchAll();
+        $users = $pdo->query("SELECT u.id, u.name, u.email, u.state, u.best_level, u.total_correct, u.streak, u.last_seen, u.created_at,
+            COALESCE((SELECT SUM(delta) FROM coin_ledger WHERE user_id=u.id),0) AS coins
+            FROM trivia_users u ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 40")->fetchAll();
+        out(['kpis' => $kpis, 'activity' => $activity, 'users' => $users]);
     }
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week

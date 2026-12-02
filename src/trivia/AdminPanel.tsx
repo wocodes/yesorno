@@ -8,6 +8,11 @@ interface Payout { id: number; user_id: string; name: string; email: string; pho
 interface FeedbackRow { id: number; user_id: string; name: string; email: string; category: string; message: string; status: string; created_at: number }
 interface Report { id: number; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
 interface Winner { id: string; email: string; name: string; score: number }
+interface AnalyticsData {
+  kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number };
+  activity: { id: number; delta: number; reason: string; created_at: number; name: string; email: string }[];
+  users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number }[];
+}
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
 
 async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
@@ -22,12 +27,14 @@ async function adminApi<T>(action: string, token: string, body?: unknown): Promi
 }
 
 export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null; token: string | null; onClose: () => void; flash: (m: string) => void }) {
-  const [tab, setTab] = useState<'payouts' | 'reports' | 'feedback' | 'winners' | 'stats'>('payouts');
+  const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats'>('analytics');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [winners, setWinners] = useState<{ weekStart: string; prizes: number[]; winners: Winner[] } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -42,6 +49,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
       if (t === 'feedback') setFeedback((await adminApi<{ feedback: FeedbackRow[] }>('admin_feedback', token)).feedback);
       if (t === 'winners') setWinners(await adminApi('admin_weekly', token));
       if (t === 'stats') setStats(await adminApi('admin_stats', token));
+      if (t === 'analytics') setAnalytics(await adminApi('admin_analytics', token));
     } catch (e: any) {
       setErr(e.message);
     }
@@ -89,13 +97,60 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
         </div>
       ) : (
         <div>
-          <div className="grid grid-cols-5 gap-1 mb-4 text-[11px] font-bold">
-            {([['payouts', 'Payouts'], ['reports', 'Reports'], ['feedback', 'Feedback'], ['winners', 'Winners'], ['stats', 'Bank']] as const).map(([id, label]) => (
+          <div className="grid grid-cols-3 gap-1.5 mb-4 text-[11px] font-bold">
+            {([['analytics', '📊 Analytics'], ['payouts', '💰 Payouts'], ['reports', '🚩 Reports'], ['feedback', '💬 Feedback'], ['winners', '🏆 Winners'], ['stats', '📚 Bank']] as const).map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-xl ${tab === id ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
             ))}
           </div>
           {busy && <p className="text-xs text-white/50 mb-2">Loading…</p>}
           {err && <p className="text-xs text-red-400 mb-2">{err}</p>}
+
+          {tab === 'analytics' && analytics && (
+            <div className="grid gap-3 text-xs">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.totalUsers}</div><div className="text-[10px] text-white/50">Total Users</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base text-emerald-300">{analytics.kpis.active24h}</div><div className="text-[10px] text-white/50">Active 24h</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base text-amber-300">+{analytics.kpis.newToday}</div><div className="text-[10px] text-white/50">New Today</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.totalRuns}</div><div className="text-[10px] text-white/50">Runs Played</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.dailyCompleted}</div><div className="text-[10px] text-white/50">Daily Done</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.pushSubs}</div><div className="text-[10px] text-white/50">Push Subs</div></div>
+                <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">₦{analytics.kpis.paidNaira.toLocaleString()}</div><div className="text-[10px] text-white/60">Paid Out</div></div>
+                <div className="rounded-xl bg-amber-500/15 py-2.5"><div className="font-black text-base text-amber-300">₦{analytics.kpis.pendingNaira.toLocaleString()}</div><div className="text-[10px] text-white/60">Pending</div></div>
+                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.friendChallenges}</div><div className="text-[10px] text-white/50">Challenges</div></div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button onClick={() => setActView('feed')} className={`min-h-[34px] rounded-xl font-bold ${actView === 'feed' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>Recent Activity</button>
+                <button onClick={() => setActView('users')} className={`min-h-[34px] rounded-xl font-bold ${actView === 'users' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>Users ({analytics.users.length})</button>
+              </div>
+
+              {actView === 'feed' ? (
+                <div className="max-h-60 overflow-y-auto grid gap-1.5">
+                  {analytics.activity.map(a => (
+                    <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold truncate">{a.name || 'Player'} <span className="font-normal text-white/50">· {a.reason}</span></div>
+                        <div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div>
+                      </div>
+                      <span className={`font-black shrink-0 ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="max-h-60 overflow-y-auto grid gap-1.5">
+                  {analytics.users.map(u => (
+                    <div key={u.id} className="rounded-xl bg-white/5 px-3 py-2">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="font-bold truncate">{u.name}{u.state ? ` (${u.state})` : ''}</span>
+                        <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
+                      </div>
+                      <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {tab === 'payouts' && (
             <div className="grid gap-2.5">

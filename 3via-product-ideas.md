@@ -42,7 +42,7 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 ## 4. More addictive — but habit-forming, not exploitative
 
 - ✅ **Daily Challenge.** Five questions, same for everyone, one attempt per day, a separate streak, and a Wordle-style emoji result grid. Shipped with 30 seconds per question, 10 coins per correct answer + a 25-coin completion bonus, and a shareable result. The current daily bonus rewards opening the app; the daily challenge rewards playing it.
-- **Leagues instead of one global top 20.** Weekly groups of ~30 players with promotion/demotion, plus friend and state/university leaderboards. Most players will never crack the global top 20, so leagues make competition feel achievable.
+- **Weekly Leagues (Bronze → Silver → Gold → Diamond → Legend, Top 5 promoted with coin bonuses, Bottom 5 demoted) instead of only one global top 20.** Weekly groups of ~30 players with promotion/demotion, plus friend and state/university leaderboards. Most players will never crack the global top 20, so leagues make competition feel achievable.
 - **Quests/missions.** Daily and weekly goals: answer 10 Science questions, get 5 in a row, try a new category, reach level 10. Rewards: coins, lifelines, streak freezes, cosmetics. Quests also nudge educational breadth.
 - **Endgame and prestige.** After level 15, give champions a **Champion League**, prestige stars, or a seasonal ladder. Right now the game effectively ends at 15; top players need a next goal.
 - **Streaks with a freeze/repair option.** Track a play streak, not just a login streak, and let players earn one streak freeze through quests/referrals. This is proven retention mechanics without being punishing.

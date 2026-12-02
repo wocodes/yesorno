@@ -3,6 +3,7 @@ import DailyChallenge from './DailyChallenge';
 import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { toggleNotifications } from './GrowthWidgets';
+import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
 import { FriendChallenge } from './FriendChallenge';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, HeartsSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
@@ -18,6 +19,7 @@ try {
   if (ref) localStorage.setItem('3via_ref', ref.slice(0, 12));
 } catch { /* ignore */ }
 const getRef = () => localStorage.getItem('3via_ref') || '';
+const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1' }; } catch { return { challenge: '', admin: false }; } })();
 
 export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; paidAlerts?: { id: number; naira: number; network: string; created_at: number }[]; notifyOptIn?: boolean; state?: string; rank?: { title: string; badge: string } }
@@ -84,8 +86,8 @@ export default function TriviaApp() {
     if (token) return;
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
-    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef() } })
-      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); } })
+    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef(), guestBonus: getGuestBonus() } })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); } })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
@@ -101,9 +103,9 @@ export default function TriviaApp() {
         auto_select: true,
         callback: async (resp: { credential: string }) => {
           try {
-            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef() } });
+            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef(), guestBonus: getGuestBonus() } });
             localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
-            if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
+            if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
             if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); }
           } catch (e: any) { flash(e.message); }
         }
@@ -262,6 +264,7 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
   return (
     <Sheet title="Redeem airtime" onClose={onClose}>
       <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500}. You have 🪙 {user.coins}.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+      <RecentPayoutsFeed compact />
       {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
         <div className="mt-4 grid gap-3">
           <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />

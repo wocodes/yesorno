@@ -4,6 +4,7 @@ import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
 import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
+import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { inviteLink, shareText } from './Social';
 
 const CAT_EMOJI: Record<string, string> = {
@@ -64,6 +65,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
+  const [trialOpen, setTrialOpen] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const { reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
@@ -122,7 +124,15 @@ export default function NeoView(P: ViewProps) {
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {Object.keys(CAT_EMOJI).map(c => <span key={c} className="px-3 py-1.5 rounded-full nv-glass text-xs">{CAT_EMOJI[c]} {c}</span>)}
             </div>
-            <div className="mt-8 nv-glass rounded-3xl p-6">
+            {!trialOpen ? (
+              <button onClick={() => setTrialOpen(true)} className="mt-6 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-lg font-black shadow-xl shadow-orange-500/30 active:scale-95 transition">
+                ▶ Try 3 Free Questions
+              </button>
+            ) : (
+              <GuestTrialCard onFinish={() => undefined} />
+            )}
+            <RecentPayoutsFeed />
+            <div className="mt-6 nv-glass rounded-3xl p-6">
               <div className="flex justify-center" ref={btnRef} />
               <p className="mt-3 text-xs text-white/40">Sign in with Google to play · Nigeria only</p>
             </div>
