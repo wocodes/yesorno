@@ -113,3 +113,43 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// 3Via Web Push handler: fetches latest unread rank-drop alert for this subscription
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let title = '🔥 Someone passed you on 3Via!';
+    let body = 'Jump back in and reclaim your spot on this week\'s leaderboard.';
+    let url = '/trivia/';
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      if (sub && sub.endpoint) {
+        const res = await fetch('/api-trivia.php?action=pending_push&endpoint=' + encodeURIComponent(sub.endpoint));
+        const data = await res.json();
+        if (data && data.alert) {
+          title = data.alert.title || title;
+          body = data.alert.body || body;
+          url = data.alert.url || url;
+        }
+      }
+    } catch { /* fallback to default copy */ }
+    await self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon.svg',
+      badge: '/icons/icon.svg',
+      data: { url }
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/trivia/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.includes('/trivia') && 'focus' in c) return c.focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
+});

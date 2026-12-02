@@ -106,8 +106,23 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
       flash('Notification permission was denied.');
       return false;
     }
+    // Subscribe to real Web Push (VAPID) if Service Worker & PushManager are available
     try {
-      new Notification('3Via Reminders Enabled 🔔', { body: "We'll remind you to protect your streak and check weekly winners!", icon: '/icons/icon.svg' });
+      if ('serviceWorker' in navigator && 'PushManager' in window && token) {
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.ready;
+        const { publicKey } = await api<{ publicKey: string }>('vapid_key');
+        if (publicKey) {
+          const pad = '='.repeat((4 - (publicKey.length % 4)) % 4);
+          const raw = atob((publicKey + pad).replace(/-/g, '+').replace(/_/g, '/'));
+          const keyBytes = Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+          const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes }));
+          await api('push_subscribe', { token, body: sub.toJSON() });
+        }
+      }
+    } catch { /* email fallback still works */ }
+    try {
+      new Notification('3Via Alerts Enabled 🔔', { body: "We'll alert you if someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
     } catch { /* ignore */ }
   }
   if (token) {

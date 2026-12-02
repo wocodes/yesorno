@@ -11,6 +11,7 @@ header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(200); exit; }
 
+require_once __DIR__ . '/trivia-push.php';
 const MAX_LEVEL = 15;
 const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 500;
@@ -82,6 +83,9 @@ CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS rank_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, title TEXT, body TEXT, sent_at INTEGER, read_at INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_ra_user ON rank_alerts(user_id, sent_at);
 CREATE TABLE IF NOT EXISTS trivia_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, message TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
@@ -311,6 +315,25 @@ if ($action === 'login') {
         $s->execute([$uid]); $u = $s->fetch();
     }
     out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus]);
+}
+
+if ($action === 'vapid_key') {
+    $k = vapid_keys($dataDir);
+    out(['publicKey' => $k ? $k['publicKey'] : '']);
+}
+
+if ($action === 'pending_push') {
+    $ep = trim((string)($_GET['endpoint'] ?? ''));
+    if ($ep === '') out(['alert' => null]);
+    $st = $pdo->prepare('SELECT user_id FROM push_subscriptions WHERE endpoint=?'); $st->execute([$ep]); $sub = $st->fetch();
+    if (!$sub) out(['alert' => null]);
+    $al = $pdo->prepare('SELECT id, title, body FROM rank_alerts WHERE user_id=? AND read_at=0 ORDER BY id DESC LIMIT 1');
+    $al->execute([$sub['user_id']]); $row = $al->fetch();
+    if ($row) {
+        $pdo->prepare('UPDATE rank_alerts SET read_at=? WHERE id=?')->execute([time(), $row['id']]);
+        out(['alert' => ['title' => $row['title'], 'body' => $row['body'], 'url' => '/trivia/']]);
+    }
+    out(['alert' => null]);
 }
 
 if ($action === 'pulse') {
@@ -655,6 +678,17 @@ function daily_streak_update($pdo, $uid) {
     $pdo->prepare('UPDATE trivia_users SET daily_streak=?, daily_best_streak=?, daily_last_completed=? WHERE id=?')->execute([$streak, $best, $today, $uid]);
 }
 
+if ($action === 'push_subscribe') {
+    $b = body(); $ep = trim((string)($b['endpoint'] ?? ''));
+    $p256 = trim((string)($b['keys']['p256dh'] ?? '')); $auth = trim((string)($b['keys']['auth'] ?? ''));
+    if ($ep === '') fail('Missing push endpoint');
+    $pdo->prepare('INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth,created_at) VALUES (?,?,?,?,?)
+        ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, auth=excluded.auth')
+        ->execute([$uid, $ep, $p256, $auth, time()]);
+    $pdo->prepare('UPDATE trivia_users SET notify_opt_in=1 WHERE id=?')->execute([$uid]);
+    out(['ok' => true]);
+}
+
 if ($action === 'set_notify') {
     $on = !empty(body()['enabled']) ? 1 : 0;
     $pdo->prepare('UPDATE trivia_users SET notify_opt_in=? WHERE id=?')->execute([$on, $uid]);
@@ -918,6 +952,42 @@ if ($action === 'daily_answer') {
 $run = active_run($pdo, $uid);
 if (!$run) fail('No active run', 409);
 
+function weekly_score_for($pdo, $uid) {
+    $st = $pdo->prepare("SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE user_id=? AND (reason LIKE 'correct_L%' OR reason='champion' OR reason='daily_correct') AND created_at>=?");
+    $st->execute([$uid, week_start()]); return (int)$st->fetch()['s'];
+}
+function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
+    if ($newScore <= $prevScore) return;
+    $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score
+        FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=?
+        GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
+    $st->execute([week_start()]); $board = $st->fetchAll();
+    $actorFirst = explode(' ', trim((string)$actor['name']))[0] ?: 'Someone';
+    $cooldown = time() - 21600; // 6 hours
+    foreach ($board as $idx => $row) {
+        if ($row['id'] === $actor['id']) continue;
+        $sc = (int)$row['score'];
+        // Overtaken: their score was >= actor's old score and is now < actor's new score
+        if ($sc >= $prevScore && $sc < $newScore) {
+            $newRank = $idx + 1;
+            $recent = $pdo->prepare('SELECT 1 FROM rank_alerts WHERE user_id=? AND sent_at>=? LIMIT 1');
+            $recent->execute([$row['id'], $cooldown]);
+            if ($recent->fetch()) continue;
+            $diff = $newScore - $sc;
+            $title = "🔥 You dropped to #$newRank on 3Via!";
+            $body = "$actorFirst just passed you on this week's leaderboard! You're only $diff coins behind — jump back in and reclaim your spot.";
+            $pdo->prepare('INSERT INTO rank_alerts (user_id,title,body,sent_at) VALUES (?,?,?,?)')->execute([$row['id'], $title, $body, time()]);
+            $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?'); $subs->execute([$row['id']]); $eps = $subs->fetchAll();
+            $pushed = false;
+            foreach ($eps as $e) { if (send_vapid_ping($e['endpoint'], $dataDir)) $pushed = true; }
+            if (!$pushed && !empty($row['email'])) {
+                @send_rank_email($row['email'], $row['name'], $title, $body, $dataDir);
+            }
+        }
+    }
+}
+
 if ($action === 'answer') {
     $choice = body()['choice'] ?? null;
     if (!is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
@@ -943,7 +1013,9 @@ if ($action === 'answer') {
         $combo = (int)($run['combo'] ?? 0) + 1;
         $comboBonus = ($combo >= 3) ? COMBO_BONUS_COINS : 0;
         $totalEarn = $earn + $speedBonus + $comboBonus;
+        $prevWeekly = weekly_score_for($pdo, $uid);
         credit($pdo, $uid, $totalEarn, 'correct_L' . $run['level']);
+        check_rank_drops($pdo, $user, $prevWeekly, $prevWeekly + $totalEarn, $dataDir);
         $res['earned'] = $totalEarn; $res['speedBonus'] = $speedBonus; $res['combo'] = $combo; $res['comboBonus'] = $comboBonus;
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
