@@ -49,11 +49,11 @@ export default function TriviaApp() {
   const toggleMusic = () => { const n = !musicOn; setMusicOn(n); setMusicState(n); };
   const changeMusicVol = (v: number) => { setMusicVolume(v); setMusicVolState(v); };
   const [notifyOn, setNotifyOn] = useState(() => localStorage.getItem('3via_notify') === 'on');
-  useEffect(() => { if (user?.notifyOptIn) setNotifyOn(true); }, [user?.notifyOptIn]);
   const handleToggleNotify = async () => { const on = await toggleNotifications(notifyOn, token, flash); setNotifyOn(on); };
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
+  useEffect(() => { if (user?.notifyOptIn) setNotifyOn(true); }, [user?.notifyOptIn]);
   const [run, setRun] = useState<RunState | null>(null);
   const [result, setResult] = useState<AnswerRes | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
