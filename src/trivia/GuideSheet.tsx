@@ -2,7 +2,7 @@ import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
 
-export function GuideSheet({ user, onClose, flash }: { user: TUser; onClose: () => void; flash: (m: string) => void }) {
+export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; onFeedback: () => void; onClose: () => void; flash: (m: string) => void }) {
   const shareApp = async () => {
     const link = inviteLink(user);
     const msg = "🧠 Join me on 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
@@ -83,6 +83,14 @@ export function GuideSheet({ user, onClose, flash }: { user: TUser; onClose: () 
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
             <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/rank alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
           </ul>
+        </Section>
+        <Section title="8. Your Feedback Matters to Us 💬">
+          <p>
+            We’re building 3Via for you! Whether you have a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
+          </p>
+          <button onClick={onFeedback} className="mt-3 w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition">
+            💬 Send Feedback Now
+          </button>
         </Section>
       </div>
     </Sheet>

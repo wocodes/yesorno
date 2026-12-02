@@ -508,7 +508,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
       {panel === 'hearts' && user && token && <HeartsSheet token={token} user={user} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'guide' && user && <GuideSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'guide' && user && <GuideSheet user={user} onFeedback={() => setPanel('feedback')} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} onClose={() => setPanel(null)} />}
