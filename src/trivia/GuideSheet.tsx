@@ -1,0 +1,99 @@
+import { Sheet } from './TriviaApp';
+import type { TUser } from './TriviaApp';
+import { inviteLink, shareText } from './Social';
+
+export function GuideSheet({ user, onClose, flash }: { user: TUser; onClose: () => void; flash: (m: string) => void }) {
+  const shareApp = async () => {
+    const link = inviteLink(user);
+    const msg = "🧠 Join me on 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
+    const r = await shareText(msg, link);
+    if (r === 'copied') flash('Invite link copied! Paste it to friends & family.');
+  };
+
+  return (
+    <Sheet title="📖 How to Play 3Via" onClose={onClose}>
+      <div className="grid gap-3.5 text-xs leading-relaxed text-white/80">
+        <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5">
+          <div className="font-black text-sm text-amber-300">Welcome to 3Via! 🧠🇳🇬</div>
+          <p className="mt-1">
+            3Via is Nigeria’s trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.
+            Don’t keep it to yourself — <b>share 3Via with your friends and family</b> so they can learn and earn too!
+          </p>
+        </div>
+
+        <Section title="1. The 15-Level Ladder">
+          <ul className="list-disc pl-4 space-y-1">
+            <li>Answer questions across <b>19 categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science & more).</li>
+            <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
+            <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
+            <li><b>Champion Bonus:</b> Clearing Level 15 awards <b>+1,000 coins</b> on your first clear each week (+150 coins on repeat clears that week).</li>
+          </ul>
+        </Section>
+
+        <Section title="2. Hearts (Lives) ❤️">
+          <ul className="list-disc pl-4 space-y-1">
+            <li>You have <b>5 Hearts</b>. Missing a question ends your run and costs <b>1 Heart</b>.</li>
+            <li>Hearts refill automatically at <b>+1 Heart every 30 minutes</b>.</li>
+            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3Via with a friend for +2 Free Hearts</b>!</li>
+          </ul>
+        </Section>
+
+        <Section title="3. Lifelines & Speed/Combo Bonuses ⚡">
+          <ul className="list-disc pl-4 space-y-1">
+            <li><b>✂️ 50:50 (30 🪙):</b> Removes 2 wrong options.</li>
+            <li><b>❄️ +15s Freeze (25 🪙):</b> Adds 15 extra seconds to the clock.</li>
+            <li><b>⏭️ Skip (60 🪙):</b> Swaps to a fresh question.</li>
+            <li><b>🎁 Free Lifelines:</b> Clearing Level 5 or 10 gives you <b>+1 Free Lifeline</b> — and <b>sharing your milestone</b> with friends unlocks <b>+1 extra Free Lifeline</b>!</li>
+            <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+5 bonus coins</b>.</li>
+            <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+10 bonus coins</b> per question.</li>
+          </ul>
+        </Section>
+
+        <Section title="4. Daily Challenge & Friend Challenges ⚔️">
+          <ul className="list-disc pl-4 space-y-1">
+            <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
+            <li><b>⚔️ Friend Challenge:</b> Create a 5-question challenge link and dare your friends or family to beat your score on the exact same 5 questions.</li>
+          </ul>
+        </Section>
+
+        <Section title="5. Coins, Airtime & Weekly Prizes 📱">
+          <ul className="list-disc pl-4 space-y-1">
+            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>🪙 coin pill</b> at the top to redeem anytime.</li>
+            <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
+            <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦1,000 · 🥈 ₦500 · 🥉 ₦300</b> airtime (resets every Monday, Lagos time).</li>
+            <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3Via really pays!</li>
+          </ul>
+        </Section>
+
+        <Section title="6. Share & Earn Together (🪙100 Each!) 🎁">
+          <p>Every time you share, you help friends & family learn and earn — and you grow your own wallet:</p>
+          <ul className="list-disc pl-4 space-y-1 mt-1">
+            <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn 🪙100 coins</b> once they answer 3 questions right (up to 20 friends/day).</li>
+            <li><b>Share Fact Cards:</b> Tap the share icon on any answer explanation to post cool facts to your WhatsApp Status or socials.</li>
+            <li><b>Share Score & Payout Cards:</b> Flex your Level, Daily Challenge grid, and airtime wins everywhere!</li>
+          </ul>
+          <button onClick={shareApp} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
+            📤 Share 3Via with Friends & Family
+          </button>
+        </Section>
+
+        <Section title="7. Ranks, State Wars & Settings 🇳🇬">
+          <ul className="list-disc pl-4 space-y-1">
+            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3Via Legend.</li>
+            <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
+            <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/rank alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
+          </ul>
+        </Section>
+      </div>
+    </Sheet>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5">
+      <h4 className="font-black text-white text-xs mb-1.5">{title}</h4>
+      {children}
+    </div>
+  );
+}

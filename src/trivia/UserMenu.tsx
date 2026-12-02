@@ -4,7 +4,7 @@ import type { TUser } from './TriviaApp';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
-  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'admin') => void;
+  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin') => void;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -17,7 +17,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'admin') => { setOpen(false); onOpen(p); };
+  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin') => { setOpen(false); onOpen(p); };
 
   return (
     <div className="relative" ref={ref}>
@@ -33,6 +33,9 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
             {user.rank && <div className="text-[11px] text-amber-300">{user.rank.badge} {user.rank.title}</div>}
           </div>
 
+          <button onClick={() => pick('guide')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+            <span>📖</span><span>How to Play & Guide</span>
+          </button>
           <button onClick={() => pick('settings')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
             <span>⚙️</span><span>Settings</span>
           </button>
