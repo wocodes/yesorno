@@ -295,7 +295,7 @@ if ($action === 'login') {
     $uid = 'g-' . $info['sub'];
     $token = bin2hex(random_bytes(24));
     $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
-    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at) VALUES (?,?,?,?,?,?)
+    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,notify_opt_in) VALUES (?,?,?,?,?,?,1)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token')
         ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, time()]);
     if ($isNew) {
@@ -314,7 +314,7 @@ if ($action === 'login') {
         $pdo->prepare('UPDATE trivia_users SET last_daily=?, streak=? WHERE id=?')->execute([$today, $streak, $uid]);
         $s->execute([$uid]); $u = $s->fetch();
     }
-    out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus]);
+    out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus, 'isNewUser' => $isNew]);
 }
 
 if ($action === 'vapid_key') {

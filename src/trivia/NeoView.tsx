@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
@@ -64,6 +64,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 }
 
 export default function NeoView(P: ViewProps) {
+  const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const { reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -132,6 +133,21 @@ export default function NeoView(P: ViewProps) {
         {user && !q && (
           <section className="pt-4 nv-pop">
             <LivePulseBar />
+            {!P.notifyOn && !dismissedNotify && (
+              <div className="mb-3 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3.5 text-left">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black text-amber-300">🔔 Turn on Rank & Streak Alerts?</div>
+                    <p className="mt-0.5 text-[11px] text-white/75">Get notified when someone overtakes your spot, your streak is at risk, or weekly prizes drop.</p>
+                  </div>
+                  <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} aria-label="Dismiss" className="text-white/40 hover:text-white/80 text-xs px-1">✕</button>
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button onClick={() => { void P.handleToggleNotify(); setDismissedNotify(true); }} className="flex-1 min-h-[38px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs">Turn On Alerts</button>
+                  <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} className="px-3 min-h-[38px] rounded-xl bg-white/10 text-white/70 font-bold text-xs">Not now</button>
+                </div>
+              </div>
+            )}
             {user.paidAlerts && user.paidAlerts.length > 0 && (
               <div className="mb-3 grid gap-2">
                 {user.paidAlerts.map(a => (

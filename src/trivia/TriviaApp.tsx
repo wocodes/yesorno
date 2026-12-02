@@ -49,6 +49,7 @@ export default function TriviaApp() {
   const toggleMusic = () => { const n = !musicOn; setMusicOn(n); setMusicState(n); };
   const changeMusicVol = (v: number) => { setMusicVolume(v); setMusicVolState(v); };
   const [notifyOn, setNotifyOn] = useState(() => localStorage.getItem('3via_notify') === 'on');
+  useEffect(() => { if (user?.notifyOptIn) setNotifyOn(true); }, [user?.notifyOptIn]);
   const handleToggleNotify = async () => { const on = await toggleNotifications(notifyOn, token, flash); setNotifyOn(on); };
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
@@ -84,7 +85,7 @@ export default function TriviaApp() {
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
     api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef() } })
-      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); } })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
@@ -103,6 +104,7 @@ export default function TriviaApp() {
             const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef() } });
             localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
             if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
+            if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); }
           } catch (e: any) { flash(e.message); }
         }
       });
