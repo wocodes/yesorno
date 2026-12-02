@@ -13,7 +13,7 @@ const CAT_EMOJI: Record<string, string> = {
   'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
   'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
 };
-const reward = (l: number) => l * 5 + (l % 5 === 0 ? l * 10 : 0);
+const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
 const CSS = `
 @keyframes nv-float { 0%,100% { transform: translate3d(0,0,0) scale(1);} 50% { transform: translate3d(30px,-40px,0) scale(1.15);} }
@@ -195,7 +195,7 @@ export default function NeoView(P: ViewProps) {
                 ))}
               </div>
               <button disabled={busy} onClick={start} className="mt-6 w-full min-h-[60px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-xl font-black shadow-xl shadow-orange-500/30 active:scale-95 transition nv-glow disabled:opacity-50">
-                {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
+                {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 15 ? 16 : user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
               </button>
               <button onClick={openDaily} className="mt-3 flex w-full min-h-[60px] items-center justify-between rounded-2xl nv-glass px-4 text-left active:scale-[.99] transition">
                 <span>

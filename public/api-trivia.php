@@ -288,8 +288,12 @@ function pay_referral_if_due($pdo, $uid) {
     if ((int)$cap->fetch()['c'] < REFERRAL_DAILY_CAP) credit($pdo, $u['referred_by'], REFERRAL_COINS, 'referral_bonus');
 }
 function week_start() { return strtotime('monday this week 00:00'); }
-function checkpoint_floor($level) { return $level > 10 ? 10 : ($level > 5 ? 5 : 0); }
-function reward_for($level) { return $level * 5 + ($level % 5 === 0 ? $level * 10 : 0); }
+function checkpoint_floor($level) { return $level > 15 ? 15 : ($level > 10 ? 10 : ($level > 5 ? 5 : 0)); }
+function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS : ($level <= 20 ? 25 : ($level <= 25 ? 20 : 15)); }
+function reward_for($level) {
+    if ($level > 15) return 35 + ($level % 5 === 0 ? 100 : 0);
+    return $level * 5 + ($level % 5 === 0 ? $level * 10 : 0);
+}
 
 $action = $_GET['action'] ?? '';
 
@@ -632,8 +636,10 @@ function active_run($pdo, $uid) {
     return $s->fetch();
 }
 function run_view($pdo, $run, $user) {
-    $totalSec = QUESTION_SECONDS + (int)($run['cur_extra_sec'] ?? 0);
-    $out = ['level' => (int)$run['level'], 'maxLevel' => MAX_LEVEL, 'status' => $run['status'], 'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0), 'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0, 'user' => public_user($pdo, $user)];
+    $baseSec = question_seconds_for((int)$run['level']);
+    $totalSec = $baseSec + (int)($run['cur_extra_sec'] ?? 0);
+    $dispMax = max(MAX_LEVEL, (int)(ceil((int)$run['level'] / 5) * 5));
+    $out = ['level' => (int)$run['level'], 'maxLevel' => $dispMax, 'status' => $run['status'], 'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0), 'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0, 'user' => public_user($pdo, $user)];
     if ($run['cur_qid']) {
         $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
@@ -972,7 +978,7 @@ if ($action === 'start') {
     if (!$run) {
         $hs = sync_hearts($pdo, $user);
         if ($hs['hearts'] <= 0) fail('Out of hearts! Wait 30 mins or refill now.', 402);
-        $b = (int)$user['best_level']; $startLevel = ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0)) + 1;
+        $b = (int)$user['best_level']; $startLevel = ($b >= 15 ? 15 : ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0))) + 1;
         $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at) VALUES (?,?,?)')->execute([$uid, $startLevel, time()]);
         $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
     }
@@ -1104,7 +1110,7 @@ if ($action === 'answer') {
     $correctPos = array_search((int)$q['answer'], $order);
     $started = (int)$run['cur_started'];
     $elapsed = $started > 0 ? max(0, time() - $started) : 0;
-    $maxSec = QUESTION_SECONDS + (int)($run['cur_extra_sec'] ?? 0);
+    $maxSec = question_seconds_for((int)$run['level']) + (int)($run['cur_extra_sec'] ?? 0);
     $timedOut = !empty(body()['timeout']) || ($started > 0 && $elapsed > $maxSec + 6);
     $right = !$timedOut && $choice === $correctPos;
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0, 'speedBonus' => 0, 'combo' => 0, 'comboBonus' => 0];
@@ -1129,16 +1135,17 @@ if ($action === 'answer') {
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
         if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }
-        if ($run['level'] >= MAX_LEVEL) {
+        if ((int)$run['level'] === MAX_LEVEL) {
             $cw = $pdo->prepare("SELECT 1 FROM coin_ledger WHERE user_id=? AND reason='champion' AND created_at>=? LIMIT 1");
             $cw->execute([$uid, week_start()]);
             $champBonus = $cw->fetch() ? 150 : 1000;
             credit($pdo, $uid, $champBonus, $champBonus === 1000 ? 'champion' : 'champion_repeat');
             $res['earned'] += $champBonus; $res['champion'] = true;
             if ($champBonus < 1000) $res['championRepeat'] = true;
-            end_run($pdo, $run, $uid, 'won');
         }
-        else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid, true); }
+        $run['level']++; $run['combo'] = $combo;
+        $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]);
+        next_question($pdo, $run, $uid, true);
     } else {
         $hs = sync_hearts($pdo, $user);
         $newH = max(0, $hs['hearts'] - 1);
@@ -1170,7 +1177,8 @@ if ($action === 'lifeline') {
         if ((int)($run['cur_extra_sec'] ?? 0) > 0) fail('Already frozen on this question');
         $now = time();
         $curStart = (int)$run['cur_started'];
-        $safeStart = ($curStart <= 0 || ($now - $curStart) > QUESTION_SECONDS) ? ($now - QUESTION_SECONDS) : $curStart;
+        $baseSec = question_seconds_for((int)$run['level']);
+        $safeStart = ($curStart <= 0 || ($now - $curStart) > $baseSec) ? ($now - $baseSec) : $curStart;
         $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=?, cur_started=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $safeStart, $run['id']]);
         $run['cur_extra_sec'] = FREEZE_EXTRA_SEC;
         $run['cur_started'] = $safeStart;
