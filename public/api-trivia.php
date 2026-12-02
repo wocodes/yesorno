@@ -38,7 +38,7 @@ const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
 const DAILY_CORRECT_COINS = 10;
 const DAILY_COMPLETE_BONUS = 25;
-const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports'];
+const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports', 'Food & Drinks', 'Business & Money', 'Maths & Logic', 'Health & Medicine', 'Politics & Civics'];
 const SUBTOPICS = [
   'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
   'Music' => ['Afrobeats','Nigerian legends and highlife','hip-hop and R&B','pop and rock','instruments and theory','Grammy and awards','Nigerian gospel and fuji'],
@@ -53,7 +53,12 @@ const SUBTOPICS = [
   'Technology' => ['computers and internet','smartphones and apps','AI and robotics','social media','gadgets and inventions','programming basics','tech companies and founders'],
   'Literature' => ['African authors','classic novels','poetry','Shakespeare','children books and fantasy','famous characters and quotes','Nobel and book prizes'],
   'Nature & Animals' => ['mammals','birds','ocean life','insects and reptiles','plants and trees','African wildlife','ecosystems and conservation'],
-  'Other Sports' => ['athletics and Olympics','basketball','boxing and wrestling','tennis and golf','cricket and rugby','Nigerian sports heroes','motorsport and others']
+  'Other Sports' => ['athletics and Olympics','basketball','boxing and wrestling','tennis and golf','cricket and rugby','Nigerian sports heroes','motorsport and others'],
+  'Food & Drinks' => ['Nigerian dishes','African cuisine','world dishes','spices and ingredients','drinks and beverages','street food','food origins'],
+  'Business & Money' => ['Nigerian economy and CBN','global brands','entrepreneurs and billionaires','personal finance and savings','fintech and banking','scam awareness','trade and currencies'],
+  'Maths & Logic' => ['quick arithmetic','percentages and ratios','geometry basics','number sequences','classic riddles','probability','time and speed'],
+  'Health & Medicine' => ['human body','nutrition and vitamins','first aid','common illnesses','medical breakthroughs','mental health and sleep','fitness'],
+  'Politics & Civics' => ['Nigerian constitution and governance','Nigerian states and history','African Union and ECOWAS','United Nations','elections and democracy','world leaders','civic rights']
 ];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }

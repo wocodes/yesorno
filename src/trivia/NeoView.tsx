@@ -10,7 +10,8 @@ import { inviteLink, shareText } from './Social';
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
   'Naija Culture': '🇳🇬', 'World Facts': '🌍', 'History': '🏛️', 'Geography': '🗺️', 'Technology': '💻',
-  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅'
+  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
+  'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
 };
 const reward = (l: number) => l * 5 + (l % 5 === 0 ? l * 10 : 0);
 
