@@ -173,7 +173,14 @@ export default function TriviaApp() {
     setBusy(false);
   };
 
-  const next = () => { if (result) applyState(result.state.status === 'active' ? result.state : { ...result.state, question: undefined }); };
+  const next = async () => {
+    if (!result || busy) return;
+    if (result.state.status !== 'active') { applyState({ ...result.state, question: undefined }); return; }
+    setBusy(true);
+    try { applyState(await api<RunState>('start', { token, body: {} })); }
+    catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
   const openLeaders = () => setPanel('leaders');
 
   const q = run?.question;

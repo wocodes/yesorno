@@ -517,7 +517,7 @@ function run_view($pdo, $run, $user) {
         $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
         $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
-        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => max(0, $totalSec - (time() - (int)$run['cur_started']))];
+        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => ((int)$run['cur_started'] > 0) ? max(0, $totalSec - (time() - (int)$run['cur_started'])) : $totalSec];
     }
     return $out;
 }
@@ -539,7 +539,7 @@ function pick_question($pdo, $diffs, $ex, $used) {
     $st->execute([$cat]);
     return $st->fetch() ?: null;
 }
-function next_question($pdo, &$run, $uid) {
+function next_question($pdo, &$run, $uid, $deferStart = false) {
     $diff = max(1, min(5, (int)ceil($run['level'] / 3)));
     $recent = $pdo->prepare('SELECT qid FROM trivia_seen WHERE user_id=? ORDER BY id DESC LIMIT 100'); $recent->execute([$uid]);
     $ids = array_map('intval', array_column($recent->fetchAll(), 'qid'));
@@ -559,9 +559,10 @@ function next_question($pdo, &$run, $uid) {
     $used[] = $q['category'];
     $run['cur_categories'] = json_encode(array_values(array_unique($used)));
     $run['cur_qid'] = $q['id'];
-    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=?, cur_extra_sec=0 WHERE id=?')->execute([$q['id'], json_encode($order), time(), '[]', $run['cur_categories'], $run['id']]);
+    $started = $deferStart ? 0 : time();
+    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=?, cur_extra_sec=0 WHERE id=?')->execute([$q['id'], json_encode($order), $started, '[]', $run['cur_categories'], $run['id']]);
     $pdo->prepare('INSERT INTO trivia_seen (user_id,qid,seen_at) VALUES (?,?,?)')->execute([$uid, $q['id'], time()]);
-    $run['cur_order'] = json_encode($order); $run['cur_started'] = time(); $run['cur_removed'] = '[]'; $run['cur_extra_sec'] = 0;
+    $run['cur_order'] = json_encode($order); $run['cur_started'] = $started; $run['cur_removed'] = '[]'; $run['cur_extra_sec'] = 0;
 }
 function end_run($pdo, &$run, $uid, $status) {
     $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL WHERE id=?')->execute([$status, $run['id']]);
@@ -834,6 +835,11 @@ if ($action === 'start') {
         $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
     }
     if (!$run['cur_qid']) next_question($pdo, $run, $uid);
+    elseif (empty($run['cur_started'])) {
+        $now = time();
+        $pdo->prepare('UPDATE trivia_runs SET cur_started=? WHERE id=?')->execute([$now, $run['id']]);
+        $run['cur_started'] = $now;
+    }
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
 }
 
@@ -918,9 +924,10 @@ if ($action === 'answer') {
     $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
     $order = json_decode($run['cur_order'], true);
     $correctPos = array_search((int)$q['answer'], $order);
-    $elapsed = time() - (int)$run['cur_started'];
+    $started = (int)$run['cur_started'];
+    $elapsed = $started > 0 ? max(0, time() - $started) : 0;
     $maxSec = QUESTION_SECONDS + (int)($run['cur_extra_sec'] ?? 0);
-    $timedOut = !empty(body()['timeout']) || $elapsed > $maxSec + 3;
+    $timedOut = !empty(body()['timeout']) || ($started > 0 && $elapsed > $maxSec + 6);
     $right = !$timedOut && $choice === $correctPos;
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0, 'speedBonus' => 0, 'combo' => 0, 'comboBonus' => 0];
     $qOpts = json_decode($q['options'], true) ?: [];
@@ -943,7 +950,7 @@ if ($action === 'answer') {
         pay_referral_if_due($pdo, $uid);
         if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }
         if ($run['level'] >= MAX_LEVEL) { credit($pdo, $uid, 1000, 'champion'); $res['earned'] += 1000; $res['champion'] = true; end_run($pdo, $run, $uid, 'won'); }
-        else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid); }
+        else { $run['level']++; $run['combo'] = $combo; $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]); next_question($pdo, $run, $uid, true); }
     } else {
         $hs = sync_hearts($pdo, $user);
         $newH = max(0, $hs['hearts'] - 1);
@@ -973,8 +980,12 @@ if ($action === 'lifeline') {
         $run['cur_removed'] = json_encode(array_slice($wrong, 0, 2));
     } elseif ($type === 'freeze') {
         if ((int)($run['cur_extra_sec'] ?? 0) > 0) fail('Already frozen on this question');
-        $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $run['id']]);
+        $now = time();
+        $curStart = (int)$run['cur_started'];
+        $safeStart = ($curStart <= 0 || ($now - $curStart) > QUESTION_SECONDS) ? ($now - QUESTION_SECONDS) : $curStart;
+        $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=?, cur_started=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $safeStart, $run['id']]);
         $run['cur_extra_sec'] = FREEZE_EXTRA_SEC;
+        $run['cur_started'] = $safeStart;
     } else { next_question($pdo, $run, $uid); }
     if ($useFree) { $pdo->prepare("UPDATE trivia_users SET free_lifelines=MAX(0,free_lifelines-1) WHERE id=?")->execute([$uid]); } else { credit($pdo, $uid, -$cost, "lifeline_$type"); }
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
