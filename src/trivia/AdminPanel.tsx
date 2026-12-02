@@ -6,12 +6,21 @@ const API = '/api-trivia.php';
 
 interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
 interface FeedbackRow { id: number; user_id: string; name: string; email: string; category: string; message: string; status: string; created_at: number }
-interface Report { id: number; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
+interface Report { id: number; user_id?: string; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
 interface Winner { id: string; email: string; name: string; score: number }
 interface AnalyticsData {
   kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number };
-  activity: { id: number; delta: number; reason: string; created_at: number; name: string; email: string }[];
+  activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string }[];
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number }[];
+}
+interface UserDetail {
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number };
+  activity: { id: number; delta: number; reason: string; created_at: number }[];
+}
+function fmtDur(sec: number) {
+  if (!sec || sec < 60) return `${sec || 0}s`;
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
 
@@ -35,6 +44,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
   const [stats, setStats] = useState<Stats | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
+  const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -57,6 +67,14 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
   };
 
   useEffect(() => { if (isAdmin) void loadTab(tab); /* eslint-disable-next-line */ }, [tab, isAdmin]);
+
+  const inspectUser = async (uid?: string) => {
+    if (!token || !uid) return;
+    setBusy(true); setErr('');
+    try { setSelectedUser(await adminApi<UserDetail>(`admin_user_detail&uid=${encodeURIComponent(uid)}`, token)); }
+    catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
 
   const updatePayout = async (id: number, status: 'paid' | 'rejected') => {
     if (!token) return;
@@ -95,6 +113,48 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
           <p className="text-sm text-white/75">Admin access is restricted to the authorized administrator account.</p>
           <p className="mt-2 text-xs text-white/45">Sign in with the admin Google account to manage payouts, reports, and winners.</p>
         </div>
+      ) : selectedUser ? (
+        <div className="grid gap-3 text-xs">
+          <button onClick={() => setSelectedUser(null)} className="self-start px-3 py-1.5 rounded-xl bg-white/10 font-bold text-xs">← Back to Admin</button>
+          <div className="rounded-2xl bg-white/5 p-3.5 flex items-center gap-3">
+            <img src={selectedUser.profile.avatar} alt="" className="w-12 h-12 rounded-full bg-white/10 shrink-0" />
+            <div className="min-w-0">
+              <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
+              <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
+              <div className="text-[11px] text-amber-300 mt-0.5">
+                {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · 🇳🇬 ${selectedUser.profile.state}` : ''} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">{fmtDur(selectedUser.profile.timeTodaySec)}</div><div className="text-[10px] text-white/60">⏱️ Time Today</div></div>
+            <div className="rounded-xl bg-indigo-500/20 py-2.5"><div className="font-black text-base text-indigo-200">{fmtDur(selectedUser.profile.timeTotalSec)}</div><div className="text-[10px] text-white/60">🕒 Time Overall</div></div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">L{selectedUser.profile.bestLevel}</div><div className="text-[10px] text-white/50">Best Level</div></div>
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-amber-300">🪙{selectedUser.profile.coins}</div><div className="text-[10px] text-white/50">Coins</div></div>
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">🔥{selectedUser.profile.streak}d</div><div className="text-[10px] text-white/50">Streak</div></div>
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.runsPlayed}</div><div className="text-[10px] text-white/50">Runs</div></div>
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.totalCorrect}</div><div className="text-[10px] text-white/50">Correct</div></div>
+            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-emerald-300">₦{selectedUser.profile.paidNaira}</div><div className="text-[10px] text-white/50">Paid</div></div>
+          </div>
+          <div className="text-[11px] text-white/50 flex justify-between px-1">
+            <span>Joined: {new Date(selectedUser.profile.createdAt * 1000).toLocaleDateString()}</span>
+            <span>Refs: {selectedUser.profile.referrals} · Push: {selectedUser.profile.pushSubs > 0 ? 'On' : 'Off'}</span>
+          </div>
+          <div>
+            <div className="font-bold text-white/70 mb-1.5">Recent Activity ({selectedUser.activity.length})</div>
+            <div className="max-h-52 overflow-y-auto grid gap-1.5">
+              {selectedUser.activity.length === 0 && <p className="text-white/50">No activity recorded yet.</p>}
+              {selectedUser.activity.map(a => (
+                <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                  <div><div className="font-bold">{a.reason}</div><div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div></div>
+                  <span className={`font-black ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       ) : (
         <div>
           <div className="grid grid-cols-3 gap-1.5 mb-4 text-[11px] font-bold">
@@ -129,7 +189,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                   {analytics.activity.map(a => (
                     <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-bold truncate">{a.name || 'Player'} <span className="font-normal text-white/50">· {a.reason}</span></div>
+                        <div className="font-bold truncate"><button onClick={() => inspectUser(a.user_id)} className="underline decoration-white/30 hover:text-amber-300">{a.name || 'Player'}</button> <span className="font-normal text-white/50">· {a.reason}</span></div>
                         <div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div>
                       </div>
                       <span className={`font-black shrink-0 ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
@@ -141,7 +201,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                   {analytics.users.map(u => (
                     <div key={u.id} className="rounded-xl bg-white/5 px-3 py-2">
                       <div className="flex justify-between items-center gap-2">
-                        <span className="font-bold truncate">{u.name}{u.state ? ` (${u.state})` : ''}</span>
+                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name}{u.state ? ` (${u.state})` : ''}</button>
                         <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
                       </div>
                       <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d</div>
@@ -161,7 +221,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                     <span className="font-bold">₦{p.naira} · {p.network} · {p.phone}</span>
                     <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${p.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : p.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{p.status}</span>
                   </div>
-                  <div className="text-xs text-white/50 mt-1">{p.name} ({p.email}) · {p.coins} coins</div>
+                  <div className="text-xs text-white/50 mt-1"><button onClick={() => inspectUser(p.user_id)} className="underline decoration-white/30 hover:text-amber-300 text-white/80 font-semibold">{p.name}</button> ({p.email}) · {p.coins} coins</div>
                   {p.status === 'pending' && (
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
                       <button disabled={busy} onClick={() => updatePayout(p.id, 'paid')} className="min-h-[38px] rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Paid</button>
@@ -178,7 +238,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {reports.length === 0 && <p className="text-sm text-white/60">No open question reports.</p>}
               {reports.map(r => (
                 <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-sm">
-                  <div className="text-xs text-amber-300 font-bold">{r.category} · D{r.difficulty} · reported by {r.reporter || 'player'}</div>
+                  <div className="text-xs text-amber-300 font-bold">{r.category} · D{r.difficulty} · reported by <button onClick={() => inspectUser(r.user_id)} className="underline hover:text-white">{r.reporter || 'player'}</button></div>
                   <p className="mt-1 font-semibold">{r.question || '(Question deleted)'}</p>
                   <p className="text-xs text-red-300 mt-1">Reason: {r.reason}</p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -196,7 +256,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {feedback.map(f => (
                 <div key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-xs font-bold text-amber-300">{f.category} · {f.name || 'Player'}</span>
+                    <span className="text-xs font-bold text-amber-300">{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}</button></span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${f.status === 'resolved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}`}>{f.status}</span>
                   </div>
                   <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
@@ -215,7 +275,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {winners.winners.length === 0 && <p className="text-sm text-white/60">No players last week.</p>}
               {winners.winners.map((w, i) => (
                 <div key={w.id} className="flex items-center justify-between py-2 border-b border-white/10 text-sm">
-                  <div><span className="font-bold">{i + 1}. {w.name}</span><div className="text-xs text-white/50">{w.email}</div></div>
+                  <div><button onClick={() => inspectUser(w.id)} className="font-bold underline decoration-white/30 hover:text-amber-300">{i + 1}. {w.name}</button><div className="text-xs text-white/50">{w.email}</div></div>
                   <span className="font-black text-amber-400">🪙{w.score}</span>
                 </div>
               ))}

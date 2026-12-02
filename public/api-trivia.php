@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_
 CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS rank_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, title TEXT, body TEXT, sent_at INTEGER, read_at INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_ra_user ON rank_alerts(user_id, sent_at);
+CREATE TABLE IF NOT EXISTS user_daily_time (user_id TEXT, day TEXT, seconds INTEGER DEFAULT 0, PRIMARY KEY(user_id, day));
 CREATE TABLE IF NOT EXISTS trivia_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, message TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
@@ -101,7 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -429,7 +430,7 @@ if ($action === 'leaderboard') {
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -446,7 +447,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         out(['ok' => true, 'id' => $id, 'status' => $st]);
     }
     if ($action === 'admin_reports') {
-        $rows = $pdo->query("SELECT r.id, r.qid, r.reason, r.created_at, u.name AS reporter, q.category, q.difficulty, q.question, q.options, q.answer
+        $rows = $pdo->query("SELECT r.id, r.user_id, r.qid, r.reason, r.created_at, u.name AS reporter, q.category, q.difficulty, q.question, q.options, q.answer
             FROM question_reports r LEFT JOIN trivia_users u ON u.id=r.user_id LEFT JOIN trivia_questions q ON q.id=r.qid
             WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 50")->fetchAll();
         out(['reports' => $rows]);
@@ -491,13 +492,43 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
             'coinsEarned' => (int)$pdo->query('SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE delta>0')->fetch()['s'],
             'coinsSpent' => (int)$pdo->query('SELECT COALESCE(SUM(-delta),0) s FROM coin_ledger WHERE delta<0')->fetch()['s'],
         ];
-        $activity = $pdo->query("SELECT l.id, l.delta, l.reason, l.created_at, u.name, u.email
+        $activity = $pdo->query("SELECT l.id, l.user_id, l.delta, l.reason, l.created_at, u.name, u.email
             FROM coin_ledger l LEFT JOIN trivia_users u ON u.id=l.user_id
             ORDER BY l.id DESC LIMIT 30")->fetchAll();
         $users = $pdo->query("SELECT u.id, u.name, u.email, u.state, u.best_level, u.total_correct, u.streak, u.last_seen, u.created_at,
             COALESCE((SELECT SUM(delta) FROM coin_ledger WHERE user_id=u.id),0) AS coins
             FROM trivia_users u ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 40")->fetchAll();
         out(['kpis' => $kpis, 'activity' => $activity, 'users' => $users]);
+    }
+    if ($action === 'admin_user_detail') {
+        $targetId = trim((string)($_GET['uid'] ?? ''));
+        if ($targetId === '') fail('Missing uid');
+        $st = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $st->execute([$targetId]); $tu = $st->fetch();
+        if (!$tu) fail('User not found', 404);
+        $today = date('Y-m-d');
+        $dt = $pdo->prepare('SELECT COALESCE(seconds,0) s FROM user_daily_time WHERE user_id=? AND day=?'); $dt->execute([$targetId, $today]); $tRow = $dt->fetch();
+        $timeToday = $tRow ? (int)$tRow['s'] : 0;
+        $runs = $pdo->prepare('SELECT COUNT(*) c FROM trivia_runs WHERE user_id=?'); $runs->execute([$targetId]); $runCount = (int)$runs->fetch()['c'];
+        $dailies = $pdo->prepare("SELECT COUNT(*) c FROM daily_attempts WHERE user_id=? AND status='completed'"); $dailies->execute([$targetId]); $dailyCount = (int)$dailies->fetch()['c'];
+        $paid = $pdo->prepare("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE user_id=? AND status='paid'"); $paid->execute([$targetId]); $paidNaira = (int)$paid->fetch()['s'];
+        $pend = $pdo->prepare("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE user_id=? AND status='pending'"); $pend->execute([$targetId]); $pendNaira = (int)$pend->fetch()['s'];
+        $ps = $pdo->prepare('SELECT COUNT(*) c FROM push_subscriptions WHERE user_id=?'); $ps->execute([$targetId]); $pushCount = (int)$ps->fetch()['c'];
+        $act = $pdo->prepare('SELECT id, delta, reason, created_at FROM coin_ledger WHERE user_id=? ORDER BY id DESC LIMIT 30'); $act->execute([$targetId]);
+        out([
+            'profile' => public_user($pdo, $tu) + [
+                'email' => $tu['email'],
+                'createdAt' => (int)$tu['created_at'],
+                'lastSeen' => (int)($tu['last_seen'] ?? 0),
+                'timeTodaySec' => $timeToday,
+                'timeTotalSec' => (int)($tu['total_seconds'] ?? 0),
+                'runsPlayed' => $runCount,
+                'dailyCompleted' => $dailyCount,
+                'paidNaira' => $paidNaira,
+                'pendingNaira' => $pendNaira,
+                'pushSubs' => $pushCount
+            ],
+            'activity' => $act->fetchAll()
+        ]);
     }
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
@@ -749,6 +780,14 @@ if ($action === 'push_subscribe') {
         ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, auth=excluded.auth')
         ->execute([$uid, $ep, $p256, $auth, time()]);
     $pdo->prepare('UPDATE trivia_users SET notify_opt_in=1 WHERE id=?')->execute([$uid]);
+    out(['ok' => true]);
+}
+
+if ($action === 'heartbeat') {
+    $sec = max(5, min(90, (int)(body()['seconds'] ?? 60)));
+    $today = date('Y-m-d');
+    $pdo->prepare('INSERT INTO user_daily_time (user_id,day,seconds) VALUES (?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET seconds=seconds+excluded.seconds')->execute([$uid, $today, $sec]);
+    $pdo->prepare('UPDATE trivia_users SET total_seconds=COALESCE(total_seconds,0)+? WHERE id=?')->execute([$sec, $uid]);
     out(['ok' => true]);
 }
 

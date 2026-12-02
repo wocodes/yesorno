@@ -75,6 +75,15 @@ export default function TriviaApp() {
   // Start the ambient loop as soon as the app opens (browsers start it on first tap if autoplay is blocked).
   useEffect(() => { startMusic(); }, []);
 
+  // Active time heartbeat (every 60s while tab is visible)
+  useEffect(() => {
+    if (!token) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void api('heartbeat', { token, body: { seconds: 60 } }).catch(() => undefined);
+    }, 60000);
+    return () => clearInterval(t);
+  }, [token]);
+
   // Restore session
   useEffect(() => {
     if (!token) return;
