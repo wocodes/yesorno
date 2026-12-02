@@ -86,7 +86,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         </Section>
         <Section title="8. Your Feedback Matters to Us 💬">
           <p>
-            We’re building 3Via for you! Whether you have a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
+            We’re building 3Via for you! Whether you want to <b>rate 3Via (1–5 stars)</b> or share a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
           </p>
           <button onClick={onFeedback} className="mt-3 w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition">
             💬 Send Feedback Now

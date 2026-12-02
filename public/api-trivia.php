@@ -102,7 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -123,6 +123,8 @@ $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll()
 foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $trcols)) $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def");
 }
+$fcols = array_column($pdo->query('PRAGMA table_info(trivia_feedback)')->fetchAll(), 'name');
+if (!in_array('rating', $fcols)) $pdo->exec('ALTER TABLE trivia_feedback ADD COLUMN rating INTEGER DEFAULT 0');
 $acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
 if (!in_array('notified', $acols)) $pdo->exec('ALTER TABLE airtime_requests ADD COLUMN notified INTEGER DEFAULT 0');
 
@@ -263,7 +265,7 @@ function public_user($pdo, $u) {
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'paidAlerts' => (function() use ($pdo, $u) {
@@ -491,6 +493,8 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
             'pendingNaira' => (int)$pdo->query("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE status='pending'")->fetch()['s'],
             'coinsEarned' => (int)$pdo->query('SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE delta>0')->fetch()['s'],
             'coinsSpent' => (int)$pdo->query('SELECT COALESCE(SUM(-delta),0) s FROM coin_ledger WHERE delta<0')->fetch()['s'],
+            'avgRating' => round((float)($pdo->query('SELECT COALESCE(AVG(app_rating),0) a FROM trivia_users WHERE app_rating>0')->fetch()['a'] ?? 0), 1),
+            'ratingCount' => (int)$pdo->query('SELECT COUNT(*) c FROM trivia_users WHERE app_rating>0')->fetch()['c'],
         ];
         $activity = $pdo->query("SELECT l.id, l.user_id, l.delta, l.reason, l.created_at, u.name, u.email
             FROM coin_ledger l LEFT JOIN trivia_users u ON u.id=l.user_id
@@ -838,12 +842,14 @@ if ($action === 'my_rewards') {
 if ($action === 'submit_feedback') {
     $b = body();
     $cat = trim((string)($b['category'] ?? 'Suggestion'));
-    if (!in_array($cat, ['Suggestion', 'Commendation', 'Complaint', 'Enquiry'], true)) $cat = 'Suggestion';
+    if (!in_array($cat, ['Suggestion', 'Commendation', 'Complaint', 'Enquiry', 'Rating'], true)) $cat = 'Suggestion';
+    $rating = max(0, min(5, (int)($b['rating'] ?? 0)));
     $msg = trim((string)($b['message'] ?? ''));
-    if (strlen($msg) < 3) fail('Please write a short message');
+    if ($rating === 0 && strlen($msg) < 3) fail('Please select a star rating or write a short message');
     if (strlen($msg) > 1000) $msg = substr($msg, 0, 1000);
-    $pdo->prepare('INSERT INTO trivia_feedback (user_id,category,message,created_at) VALUES (?,?,?,?)')->execute([$uid, $cat, $msg, time()]);
-    out(['ok' => true]);
+    if ($rating > 0) $pdo->prepare('UPDATE trivia_users SET app_rating=? WHERE id=?')->execute([$rating, $uid]);
+    $pdo->prepare('INSERT INTO trivia_feedback (user_id,category,message,rating,created_at) VALUES (?,?,?,?,?)')->execute([$uid, $cat, $msg ?: ($rating . '-star rating'), $rating, time()]);
+    out(['ok' => true, 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'report_question') {

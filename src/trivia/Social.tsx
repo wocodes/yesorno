@@ -432,30 +432,74 @@ const FB_CATS = [
   { id: 'Enquiry', label: '❓ Enquiry' }
 ] as const;
 
-export function FeedbackSheet({ token, onClose, flash }: { token: string; onClose: () => void; flash: (m: string) => void }) {
-  const [category, setCategory] = useState<string>('Suggestion');
+export function FeedbackSheet({ token, user, initialRating = 0, onUser, onClose, flash }: {
+  token: string; user: TUser; initialRating?: number; onUser: (u: TUser) => void; onClose: () => void; flash: (m: string) => void;
+}) {
+  const [rating, setRating] = useState<number>(initialRating || user.appRating || 0);
+  const [category, setCategory] = useState<string>(initialRating >= 4 ? 'Commendation' : 'Suggestion');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [doneHigh, setDoneHigh] = useState(false);
 
   const submit = async () => {
-    if (message.trim().length < 3) { setErr('Please write a short message.'); return; }
+    if (rating === 0 && message.trim().length < 3) { setErr('Tap a star rating or write a short message.'); return; }
     setBusy(true); setErr('');
     try {
-      await api('submit_feedback', { token, body: { category, message: message.trim() } });
-      flash('Thank you! Your feedback has been received 💜');
-      onClose();
+      const r = await api<{ user: TUser }>('submit_feedback', { token, body: { category: message.trim() ? category : 'Rating', message: message.trim(), rating } });
+      onUser(r.user);
+      if (rating >= 4) { setDoneHigh(true); }
+      else { flash('Thank you! Your feedback has been received 💜'); onClose(); }
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
 
+  if (doneHigh) {
+    return (
+      <Sheet title="Thank you! 💜" onClose={onClose}>
+        <div className="text-center py-2">
+          <div className="text-3xl">{'⭐'.repeat(rating)}</div>
+          <p className="mt-2 text-sm font-bold">We’re glad you’re loving 3Via!</p>
+          <p className="mt-1 text-xs text-white/70">Help your friends & family learn and win airtime too — you both earn 🪙100 coins!</p>
+          <button
+            onClick={() => {
+              const link = inviteLink(user);
+              const msg = "🧠 I'm loving 3Via — Nigeria's trivia game where you learn and win real airtime! Join with my link and we both get 100 coins:";
+              void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
+              onClose();
+            }}
+            className="mt-4 w-full min-h-[48px] rounded-2xl bg-amber-400 text-slate-900 font-black text-sm"
+          >
+            📤 Share 3Via with Friends & Family
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
-    <Sheet title="💬 Send Feedback" onClose={onClose}>
-      <p className="text-sm text-white/70 mb-3">Complaints, enquiries, commendations, or suggestions — we read every message!</p>
+    <Sheet title="⭐ Rate & Feedback" onClose={onClose}>
+      <div className="text-center mb-3">
+        <p className="text-xs text-white/70 mb-1.5">How are you enjoying 3Via?</p>
+        <div className="flex justify-center gap-2">
+          {[1, 2, 3, 4, 5].map(n => (
+            <button key={n} type="button" onClick={() => setRating(n)} aria-label={`Rate ${n} stars`}
+              className={`text-3xl transition active:scale-90 ${n <= rating ? 'text-amber-400' : 'text-white/20 hover:text-white/50'}`}>
+              ★
+            </button>
+          ))}
+        </div>
+        {rating > 0 && (
+          <p className="mt-1 text-[11px] text-amber-300 font-bold">
+            {rating >= 4 ? 'Awesome! Tell us what you love (optional)' : 'Sorry to hear that — tell us what we can improve!'}
+          </p>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 gap-2 mb-3">
         {FB_CATS.map(c => (
           <button key={c.id} type="button" onClick={() => setCategory(c.id)}
-            className={`min-h-[42px] rounded-xl text-xs font-bold ${category === c.id ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+            className={`min-h-[40px] rounded-xl text-xs font-bold ${category === c.id ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
             {c.label}
           </button>
         ))}
@@ -463,14 +507,14 @@ export function FeedbackSheet({ token, onClose, flash }: { token: string; onClos
       <textarea
         value={message}
         onChange={e => setMessage(e.target.value)}
-        rows={4}
+        rows={3}
         maxLength={1000}
-        placeholder="Tell us what you love, what we can improve, or any issue you noticed…"
+        placeholder="Complaints, enquiries, commendations, or suggestions…"
         className="w-full rounded-xl bg-white/10 p-3 text-sm outline-none placeholder:text-white/40 resize-none"
       />
       {err && <p className="mt-2 text-xs text-red-400">{err}</p>}
-      <button disabled={busy} onClick={submit} className="mt-3 w-full min-h-[50px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">
-        {busy ? 'Sending…' : 'Submit Feedback'}
+      <button disabled={busy} onClick={submit} className="mt-3 w-full min-h-[48px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">
+        {busy ? 'Sending…' : rating > 0 && !message.trim() ? `Submit ${rating}-Star Rating` : 'Submit Feedback'}
       </button>
     </Sheet>
   );

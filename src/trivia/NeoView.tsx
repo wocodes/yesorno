@@ -220,6 +220,16 @@ export default function NeoView(P: ViewProps) {
               <p className="mt-1 text-xs leading-relaxed text-white/75">
                 Help us spread the fun! Share 3Via with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
               </p>
+              {!user.appRating && (
+                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/20 px-3 py-2">
+                  <span className="text-[11px] text-white/70 font-semibold">Rate 3Via:</span>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(n => (
+                      <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-amber-400 active:scale-90 transition">★</button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button
                   onClick={() => {

@@ -5,11 +5,11 @@ import type { TUser } from './TriviaApp';
 const API = '/api-trivia.php';
 
 interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
-interface FeedbackRow { id: number; user_id: string; name: string; email: string; category: string; message: string; status: string; created_at: number }
+interface FeedbackRow { id: number; user_id: string; rating?: number; name: string; email: string; category: string; message: string; status: string; created_at: number }
 interface Report { id: number; user_id?: string; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
 interface Winner { id: string; email: string; name: string; score: number }
 interface AnalyticsData {
-  kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number };
+  kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number; avgRating?: number; ratingCount?: number };
   activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string }[];
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number }[];
 }
@@ -176,7 +176,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                 <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.pushSubs}</div><div className="text-[10px] text-white/50">Push Subs</div></div>
                 <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">₦{analytics.kpis.paidNaira.toLocaleString()}</div><div className="text-[10px] text-white/60">Paid Out</div></div>
                 <div className="rounded-xl bg-amber-500/15 py-2.5"><div className="font-black text-base text-amber-300">₦{analytics.kpis.pendingNaira.toLocaleString()}</div><div className="text-[10px] text-white/60">Pending</div></div>
-                <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.friendChallenges}</div><div className="text-[10px] text-white/50">Challenges</div></div>
+                <div className="rounded-xl bg-amber-400/15 py-2.5"><div className="font-black text-base text-amber-300">⭐ {analytics.kpis.avgRating || '—'}</div><div className="text-[10px] text-white/60">Rating ({analytics.kpis.ratingCount || 0})</div></div>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5 pt-1">
@@ -256,7 +256,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {feedback.map(f => (
                 <div key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-xs font-bold text-amber-300">{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}</button></span>
+                    <span className="text-xs font-bold text-amber-300">{f.rating ? `⭐${f.rating} · ` : ''}{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}</button></span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${f.status === 'resolved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}`}>{f.status}</span>
                   </div>
                   <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
