@@ -8,6 +8,11 @@ import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
 import { FriendChallenge } from './FriendChallenge';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, HeartsSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
+import { CategoryMastery } from './CategoryMastery';
+import { AirtimeProgress } from './AirtimeProgress';
+import { MasteryUpCard } from './MasteryBadge';
+import { CATEGORIES, masteryUpMessage } from './categories';
+import type { MasteryUp } from './categories';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,7 +32,7 @@ export interface TUser { id: string; name: string; avatar: string; bestLevel: nu
 interface Opt { text: string; removed: boolean }
 interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
 interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
-interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; state: RunState }
+interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -64,7 +69,7 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [initRating, setInitRating] = useState(0);
@@ -154,6 +159,7 @@ export default function TriviaApp() {
     try {
       const r = await api<AnswerRes>('answer', { token, body: { choice: choice < 0 ? 0 : choice, ...(choice < 0 ? { timeout: true } : {}) } });
       setResult(r); setUser(r.state.user);
+      if (r.masteryUp) flash(masteryUpMessage(r.masteryUp));
     } catch (e: any) { flash(e.message); }
     answeringRef.current = false; setBusy(false);
   };
@@ -275,9 +281,10 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
   };
   return (
     <Sheet title="Redeem airtime" onClose={onClose}>
-      <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500}. You have 🪙 {user.coins}.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+      <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+      <AirtimeProgress coins={user.coins} className="mt-2" />
       <RecentPayoutsFeed compact />
-      {maxPacks < 1 ? <p className="mt-4 text-amber-300">Earn {500 - user.coins} more coins to redeem.</p> : (
+      {maxPacks < 1 ? null : (
         <div className="mt-4 grid gap-3">
           <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
           <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
@@ -295,7 +302,7 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide') => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery') => void;
   openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
@@ -391,7 +398,7 @@ function ClassicView(P: ViewProps) {
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
         <div className="flex items-center gap-3">
-          <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">Via</span></a>
+          <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">VIA</span></a>
           <a href="/" className="text-xs px-2.5 py-1 rounded-full bg-white/10">← YesOrNo</a>
           <a href="/fanzone" className="text-xs px-2.5 py-1 rounded-full bg-white/10">⚽ FanZone</a>
         </div>
@@ -425,6 +432,7 @@ function ClassicView(P: ViewProps) {
               <Stat label="Day streak" value={`🔥${user.streak}`} />
               <Stat label="Invited" value={String(user.referrals)} />
             </div>
+            <AirtimeProgress coins={user.coins} className="mt-4" />
             <button disabled={busy} onClick={start} className="mt-8 w-full min-h-[56px] rounded-2xl bg-amber-400 text-slate-900 text-xl font-black active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : 'Play'}
             </button>
@@ -434,6 +442,13 @@ function ClassicView(P: ViewProps) {
                 <span className="block text-xs text-white/55">5 questions · same for everyone</span>
               </span>
               <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300">🔥 {user.dailyStreak ?? 0}</span>
+            </button>
+            <button onClick={() => setPanel('mastery')} className="mt-3 flex w-full min-h-[60px] items-center justify-between rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 text-left active:scale-[.99] transition">
+              <span>
+                <span className="block text-base font-black">🎓 Category Mastery</span>
+                <span className="block text-xs text-white/55">Track your badges across {CATEGORIES.length} categories</span>
+              </span>
+              <span className="text-xs font-bold text-amber-300">View →</span>
             </button>
             <p className="mt-4 text-xs text-white/50">Wrong answer ends the run — your next run restarts from your last checkpoint (levels 5 and 10). Coins you earn are always yours.</p>
           </section>
@@ -476,6 +491,8 @@ function ClassicView(P: ViewProps) {
             ) : (
               <div className="mt-5 text-center" ref={resultRef}>
                 <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
+                {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
+                <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
                 <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
                   share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
                   flash={flash} />
@@ -508,9 +525,10 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'challenge' && user && token && <FriendChallenge token={token} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
+      {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
       {panel === 'hearts' && user && token && <HeartsSheet token={token} user={user} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'guide' && user && <GuideSheet user={user} onFeedback={() => setPanel('feedback')} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} onClose={() => setPanel(null)} />}

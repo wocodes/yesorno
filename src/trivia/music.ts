@@ -1,4 +1,4 @@
-// Subtle musical groove for 3Via:
+// Subtle musical groove for 3VIA:
 // - If /trivia-bgm.mp3 exists on the server, streams & loops it seamlessly.
 // - Otherwise plays a warm 96-BPM lo-fi / Afrobeats-inspired groove (Rhodes chords, soft shaker, sub-bass, kalimba plucks).
 import { getAudioContext } from './sound';

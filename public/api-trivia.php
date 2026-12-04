@@ -1,6 +1,6 @@
 <?php
 /**
- * 3Via — trivia game API (SQLite, server-authoritative).
+ * 3VIA — trivia game API (SQLite, server-authoritative).
  * Config (optional) in data/trivia_config.json:
  *   { "googleClientId": "...", "adminKey": "...", "geminiApiKey": "...", "model": "gemini-1.5-flash" }
  */
@@ -15,6 +15,14 @@ require_once __DIR__ . '/trivia-push.php';
 const MAX_LEVEL = 15;
 const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 500;
+const WEEKLY_PRIZES = [2000, 1000, 500];
+const MASTERY_TIERS = [
+  ['name' => 'Bronze', 'badge' => '🥉', 'attempts' => 5, 'accuracy' => 60],
+  ['name' => 'Silver', 'badge' => '🥈', 'attempts' => 15, 'accuracy' => 70],
+  ['name' => 'Gold', 'badge' => '🥇', 'attempts' => 30, 'accuracy' => 80],
+  ['name' => 'Platinum', 'badge' => '💎', 'attempts' => 60, 'accuracy' => 85],
+  ['name' => 'Master', 'badge' => '👑', 'attempts' => 100, 'accuracy' => 90],
+];
 const COST_FIFTY = 30;
 const COST_SKIP = 60;
 const COST_FREEZE = 25;
@@ -95,6 +103,8 @@ CREATE TABLE IF NOT EXISTS user_daily_time (user_id TEXT, day TEXT, seconds INTE
 CREATE TABLE IF NOT EXISTS trivia_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, message TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, qid INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
+CREATE TABLE IF NOT EXISTS trivia_category_stats (user_id TEXT NOT NULL, category TEXT NOT NULL, attempts INTEGER DEFAULT 0, correct INTEGER DEFAULT 0, tier INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0, PRIMARY KEY(user_id, category));
+CREATE INDEX IF NOT EXISTS idx_tcs_user ON trivia_category_stats(user_id);
 CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id TEXT, qids TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS challenge_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, user_id TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER DEFAULT 0, score INTEGER DEFAULT 0, status TEXT DEFAULT 'in_progress', completed_at INTEGER, created_at INTEGER, UNIQUE(code, user_id));
 CREATE TABLE IF NOT EXISTS daily_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, day TEXT, qids TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER, status TEXT DEFAULT 'in_progress', correct_count INTEGER DEFAULT 0, earned INTEGER DEFAULT 0, completed_at INTEGER, created_at INTEGER, UNIQUE(user_id, day));
@@ -220,12 +230,68 @@ function ensure_ref_code($pdo, $u) {
     return '';
 }
 function rank_for($bestLevel, $totalCorrect) {
-    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3Via Legend', 'badge' => '👑'];
+    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3VIA Legend', 'badge' => '👑'];
     if ($bestLevel >= 12 || $totalCorrect >= 100) return ['title' => 'Professor', 'badge' => '🎓'];
     if ($bestLevel >= 9 || $totalCorrect >= 50) return ['title' => 'Chief', 'badge' => '🦁'];
     if ($bestLevel >= 6 || $totalCorrect >= 20) return ['title' => 'Sharp Guy', 'badge' => '⚡'];
     if ($bestLevel >= 3 || $totalCorrect >= 5) return ['title' => 'Street Smart', 'badge' => '🔥'];
     return ['title' => 'JJC', 'badge' => '🌱'];
+}
+function mastery_accuracy($attempts, $correct) {
+    return $attempts > 0 ? round(($correct * 100.0) / $attempts, 1) : 0.0;
+}
+function mastery_accuracy_met($attempts, $correct, $gate) {
+    return $attempts > 0 && ($correct * 100) >= ($gate * $attempts);
+}
+function mastery_tier_index($attempts, $correct) {
+    $tier = 0;
+    foreach (MASTERY_TIERS as $i => $def) {
+        if ($attempts >= $def['attempts'] && mastery_accuracy_met($attempts, $correct, $def['accuracy'])) $tier = $i + 1;
+    }
+    return $tier;
+}
+function mastery_tier_payload($tier) {
+    if ($tier < 1 || $tier > count(MASTERY_TIERS)) return null;
+    $def = MASTERY_TIERS[$tier - 1];
+    return ['name' => $def['name'], 'badge' => $def['badge'], 'index' => $tier];
+}
+function mastery_next_payload($tier, $attempts, $correct) {
+    $next = $tier + 1;
+    if ($next > count(MASTERY_TIERS)) return null;
+    $def = MASTERY_TIERS[$next - 1];
+    $accuracy = mastery_accuracy($attempts, $correct);
+    return [
+        'name' => $def['name'],
+        'badge' => $def['badge'],
+        'attemptsRequired' => $def['attempts'],
+        'accuracyRequired' => $def['accuracy'],
+        'attemptsRemaining' => max(0, $def['attempts'] - $attempts),
+        'accuracyMet' => mastery_accuracy_met($attempts, $correct, $def['accuracy']),
+        'accuracyRemaining' => max(0, round($def['accuracy'] - $accuracy, 1)),
+        'progress' => min(1, $attempts / $def['attempts']),
+    ];
+}
+function update_category_mastery($pdo, $uid, $category, $right) {
+    if (!in_array($category, CATEGORIES, true)) return null;
+    $st = $pdo->prepare('SELECT attempts, correct, tier FROM trivia_category_stats WHERE user_id=? AND category=?');
+    $st->execute([$uid, $category]);
+    $row = $st->fetch() ?: ['attempts' => 0, 'correct' => 0, 'tier' => 0];
+    $attempts = (int)$row['attempts'] + 1;
+    $correct = (int)$row['correct'] + ($right ? 1 : 0);
+    $oldTier = (int)$row['tier'];
+    $newTier = max($oldTier, mastery_tier_index($attempts, $correct));
+    $up = $pdo->prepare('INSERT INTO trivia_category_stats (user_id,category,attempts,correct,tier,updated_at) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(user_id,category) DO UPDATE SET attempts=excluded.attempts, correct=excluded.correct, tier=MAX(trivia_category_stats.tier,excluded.tier), updated_at=excluded.updated_at');
+    $up->execute([$uid, $category, $attempts, $correct, $newTier, time()]);
+    if ($newTier <= $oldTier) return null;
+    return [
+        'category' => $category,
+        'attempts' => $attempts,
+        'correct' => $correct,
+        'accuracy' => mastery_accuracy($attempts, $correct),
+        'tier' => mastery_tier_payload($newTier),
+        'previousTier' => mastery_tier_payload($oldTier),
+    ];
 }
 function is_admin_email($email) { return in_array(strtolower(trim((string)$email)), ADMIN_EMAILS, true); }
 function is_admin_request($pdo, $cfg) {
@@ -407,7 +473,7 @@ if ($action === 'pulse') {
             '🔥 Tolu just reached Level 9!',
             '📱 Chidi just redeemed ₦100 airtime!',
             '⚡ Amina hit a 5x combo in Naija Culture!',
-            '🧠 Climb 15 levels to become a 3Via Legend!'
+            '🧠 Climb 15 levels to become a 3VIA Legend!'
         ]);
     }
     out(['online' => $online, 'events' => array_slice(array_values(array_unique($events)), 0, 6)]);
@@ -428,8 +494,7 @@ if ($action === 'leaderboard') {
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
         $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $st->fetchAll());
-        $prizes = $cfg['weeklyPrizes'] ?? [1000, 500, 300];
-        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => $prizes]);
+        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
     $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
     $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $rows);
@@ -543,7 +608,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? AND l.created_at<? GROUP BY l.user_id ORDER BY score DESC LIMIT 10");
         $st->execute([$ws, $ws + 7 * 86400]);
-        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => $cfg['weeklyPrizes'] ?? [1000, 500, 300], 'winners' => $st->fetchAll()]);
+        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => WEEKLY_PRIZES, 'winners' => $st->fetchAll()]);
     }
     if ($action === 'admin_stats') {
         $total = (int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'];
@@ -958,6 +1023,34 @@ if ($action === 'challenge_answer') {
         'state' => challenge_view($pdo, $code, $uid), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
+if ($action === 'category_mastery') {
+    $st = $pdo->prepare('SELECT category, attempts, correct, tier, updated_at FROM trivia_category_stats WHERE user_id=?');
+    $st->execute([$uid]);
+    $byCategory = [];
+    foreach ($st->fetchAll() as $row) $byCategory[$row['category']] = $row;
+    $categories = [];
+    foreach (CATEGORIES as $category) {
+        $row = $byCategory[$category] ?? ['attempts' => 0, 'correct' => 0, 'tier' => 0, 'updated_at' => 0];
+        $attempts = (int)$row['attempts'];
+        $correct = (int)$row['correct'];
+        $storedTier = (int)$row['tier'];
+        $tier = max($storedTier, mastery_tier_index($attempts, $correct));
+        if ($tier > $storedTier) {
+            $pdo->prepare('UPDATE trivia_category_stats SET tier=? WHERE user_id=? AND category=?')->execute([$tier, $uid, $category]);
+        }
+        $categories[] = [
+            'category' => $category,
+            'attempts' => $attempts,
+            'correct' => $correct,
+            'accuracy' => mastery_accuracy($attempts, $correct),
+            'tier' => mastery_tier_payload($tier),
+            'next' => mastery_next_payload($tier, $attempts, $correct),
+            'updatedAt' => (int)$row['updated_at'],
+        ];
+    }
+    out(['categories' => $categories]);
+}
+
 if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
 
 if ($action === 'redeem') {
@@ -1049,7 +1142,9 @@ if ($action === 'daily_answer') {
         credit($pdo, $uid, DAILY_COMPLETE_BONUS, 'daily_complete');
         daily_streak_update($pdo, $uid);
     }
+    $masteryUp = update_category_mastery($pdo, $uid, (string)$q['category'], $right);
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => $earned + $bonus];
+    if ($masteryUp) $res['masteryUp'] = $masteryUp;
     $opts = json_decode($q['options'], true) ?: [];
     $correctAnswer = $opts[$correctPos] ?? '';
     $res['explanation'] = trim((string)($q['explanation'] ?? ''));
@@ -1089,7 +1184,7 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             $recent->execute([$row['id'], $cooldown]);
             if ($recent->fetch()) continue;
             $diff = $newScore - $sc;
-            $title = "🔥 You dropped to #$newRank on 3Via!";
+            $title = "🔥 You dropped to #$newRank on 3VIA!";
             $body = "$actorFirst just passed you on this week's leaderboard! You're only $diff coins behind — jump back in and reclaim your spot.";
             $pdo->prepare('INSERT INTO rank_alerts (user_id,title,body,sent_at) VALUES (?,?,?,?)')->execute([$row['id'], $title, $body, time()]);
             $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?'); $subs->execute([$row['id']]); $eps = $subs->fetchAll();
@@ -1155,6 +1250,7 @@ if ($action === 'answer') {
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
         end_run($pdo, $run, $uid, 'lost');
     }
+    $res['masteryUp'] = update_category_mastery($pdo, $uid, (string)$q['category'], $right);
     $res['state'] = run_view($pdo, $run, reload_user($pdo, $uid));
     out($res);
 }

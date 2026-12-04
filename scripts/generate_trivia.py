@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fill the 3Via question bank by calling api-trivia.php?action=admin_generate.
+"""Fill the 3VIA question bank by calling api-trivia.php?action=admin_generate.
 
 Usage:
   python3 scripts/generate_trivia.py --key ADMIN_KEY [--rounds 1] [--target 20]

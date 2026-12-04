@@ -3,6 +3,10 @@ import { api, ExplanationCard } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
 import { play } from './sound';
+import { AirtimeProgress } from './AirtimeProgress';
+import { MasteryUpCard } from './MasteryBadge';
+import { masteryUpMessage } from './categories';
+import type { MasteryUp } from './categories';
 
 interface DailyQuestion {
   index: number;
@@ -42,6 +46,7 @@ interface DailyAnswer {
   source?: string;
   sourceUrl?: string;
   completed?: boolean;
+  masteryUp?: MasteryUp | null;
   state: DailyState;
 }
 
@@ -110,6 +115,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
       setResult(r);
       setState(r.state);
       onUser(r.state.user);
+      if (r.masteryUp) flash(masteryUpMessage(r.masteryUp));
       if (r.correct) play('correct'); else play('wrong');
     } catch (e: any) {
       flash(e.message);
@@ -150,7 +156,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
     if (!state) return;
     const correct = state.result?.correctCount ?? state.correctCount ?? 0;
     const grid = Array.from({ length: state.total }, (_, i) => state.result && state.result.grid[i] ? '🟩' : '🟥').join('');
-    const text = `3Via Daily Challenge — ${correct}/${state.total}\n${grid}\n🔥 ${state.streak}-day streak\nCan you beat me?`;
+    const text = `3VIA Daily Challenge — ${correct}/${state.total}\n${grid}\n🔥 ${state.streak}-day streak\nCan you beat me?`;
     const r = await shareText(text, inviteLink(state.user ?? user));
     if (r === 'copied') flash('Daily result copied!');
   };
@@ -217,6 +223,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
                 <div className="text-xs text-white/50">Coins earned</div>
               </div>
             </div>
+            <AirtimeProgress coins={state.user.coins} className="mt-4" />
 
             <button onClick={shareResult} className="mt-6 w-full min-h-[56px] rounded-2xl bg-emerald-500 text-slate-900 font-black active:scale-95 transition">📤 Share my result</button>
             <button onClick={onClose} className="mt-3 w-full min-h-[52px] rounded-2xl bg-white/10 font-bold active:scale-95 transition">Back to home</button>
@@ -295,6 +302,8 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             <p className={`text-xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
               {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
             </p>
+            {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
+            <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
             <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
               share={{ user: state.user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: 'Daily Challenge' }}
               flash={flash} />

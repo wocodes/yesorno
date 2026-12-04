@@ -143,10 +143,10 @@ export const Navbar: React.FC<Props> = ({
             <a
               href="/trivia/"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-500/25"
-              title="Play 3Via trivia and win airtime"
+              title="Play 3VIA trivia and win airtime"
             >
               <span>🧠</span>
-              <span>3Via</span>
+              <span>3VIA</span>
             </a>
           </div>
 

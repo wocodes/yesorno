@@ -5,19 +5,19 @@ import { inviteLink, shareText } from './Social';
 export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; onFeedback: () => void; onClose: () => void; flash: (m: string) => void }) {
   const shareApp = async () => {
     const link = inviteLink(user);
-    const msg = "🧠 Join me on 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
+    const msg = "🧠 Join me on 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
     const r = await shareText(msg, link);
     if (r === 'copied') flash('Invite link copied! Paste it to friends & family.');
   };
 
   return (
-    <Sheet title="📖 How to Play 3Via" onClose={onClose}>
+    <Sheet title="📖 How to Play 3VIA" onClose={onClose}>
       <div className="grid gap-3.5 text-xs leading-relaxed text-white/80">
         <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5">
-          <div className="font-black text-sm text-amber-300">Welcome to 3Via! 🧠🇳🇬</div>
+          <div className="font-black text-sm text-amber-300">Welcome to 3VIA! 🧠🇳🇬</div>
           <p className="mt-1">
-            3Via is Nigeria’s trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.
-            Don’t keep it to yourself — <b>share 3Via with your friends and family</b> so they can learn and earn too!
+            3VIA is Nigeria’s trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.
+            Don’t keep it to yourself — <b>share 3VIA with your friends and family</b> so they can learn and earn too!
           </p>
         </div>
 
@@ -34,7 +34,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li>You have <b>5 Hearts</b>. Missing a question ends your run and costs <b>1 Heart</b>.</li>
             <li>Hearts refill automatically at <b>+1 Heart every 30 minutes</b>.</li>
-            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3Via with a friend for +2 Free Hearts</b>!</li>
+            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3VIA with a friend for +2 Free Hearts</b>!</li>
           </ul>
         </Section>
 
@@ -56,16 +56,25 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           </ul>
         </Section>
 
-        <Section title="5. Coins, Airtime & Weekly Prizes 📱">
+        <Section title="5. Category Mastery 🎓">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>🪙 coin pill</b> at the top to redeem anytime.</li>
-            <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
-            <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦1,000 · 🥈 ₦500 · 🥉 ₦300</b> airtime (resets every Monday, Lagos time).</li>
-            <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3Via really pays!</li>
+            <li>Earn a badge in each of the <b>19 categories</b>: <b>🥉 Bronze</b> (5 answers, 60%), <b>🥈 Silver</b> (15, 70%), <b>🥇 Gold</b> (30, 80%), <b>💎 Platinum</b> (60, 85%), <b>👑 Master</b> (100, 90%).</li>
+            <li>Only <b>main ladder</b> and <b>Daily Challenge</b> answers count. Friend Challenge and Guest Trial don’t count. Timeouts count as attempts; skipped questions don’t.</li>
+            <li>Badges are earned, not bought — no coins are awarded. Gold+ categories unlock titles like <b>Science Scholar</b> and <b>Naija Culture Historian</b>.</li>
           </ul>
         </Section>
 
-        <Section title="6. Share & Earn Together (🪙100 Each!) 🎁">
+        <Section title="6. Coins, Airtime & Weekly Prizes 📱">
+          <ul className="list-disc pl-4 space-y-1">
+            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>🪙 coin pill</b> at the top to redeem anytime.</li>
+            <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next <b>₦100 airtime</b>.</li>
+            <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
+            <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time).</li>
+            <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3VIA really pays!</li>
+          </ul>
+        </Section>
+
+        <Section title="7. Share & Earn Together (🪙100 Each!) 🎁">
           <p>Every time you share, you help friends & family learn and earn — and you grow your own wallet:</p>
           <ul className="list-disc pl-4 space-y-1 mt-1">
             <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn 🪙100 coins</b> once they answer 3 questions right (up to 20 friends/day).</li>
@@ -73,20 +82,20 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>Share Score & Payout Cards:</b> Flex your Level, Daily Challenge grid, and airtime wins everywhere!</li>
           </ul>
           <button onClick={shareApp} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
-            📤 Share 3Via with Friends & Family
+            📤 Share 3VIA with Friends & Family
           </button>
         </Section>
 
-        <Section title="7. Ranks, State Wars & Settings 🇳🇬">
+        <Section title="8. Ranks, State Wars & Settings 🇳🇬">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3Via Legend.</li>
+            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA Legend.</li>
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
             <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/rank alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
           </ul>
         </Section>
-        <Section title="8. Your Feedback Matters to Us 💬">
+        <Section title="9. Your Feedback Matters to Us 💬">
           <p>
-            We’re building 3Via for you! Whether you want to <b>rate 3Via (1–5 stars)</b> or share a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
+            We’re building 3VIA for you! Whether you want to <b>rate 3VIA (1–5 stars)</b> or share a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
           </p>
           <button onClick={onFeedback} className="mt-3 w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition">
             💬 Send Feedback Now

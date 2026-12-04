@@ -6,13 +6,10 @@ import { AvatarMenu } from './UserMenu';
 import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { inviteLink, shareText } from './Social';
+import { CATEGORIES, CATEGORY_EMOJI } from './categories';
+import { AirtimeProgress } from './AirtimeProgress';
+import { MasteryUpCard } from './MasteryBadge';
 
-const CAT_EMOJI: Record<string, string> = {
-  'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
-  'Naija Culture': '🇳🇬', 'World Facts': '🌍', 'History': '🏛️', 'Geography': '🗺️', 'Technology': '💻',
-  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
-  'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
-};
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
 const CSS = `
@@ -94,7 +91,7 @@ export default function NeoView(P: ViewProps) {
         {/* Header */}
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">
-            <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3Via</a>
+            <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3VIA</a>
             <a href="/" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">YesOrNo</a>
             <a href="/fanzone" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
           </div>
@@ -121,9 +118,9 @@ export default function NeoView(P: ViewProps) {
             <h1 className="mt-5 text-5xl sm:text-6xl font-black leading-[1.05]">
               Think fast.<br /><span className="bg-gradient-to-r from-amber-300 to-pink-400 bg-clip-text text-transparent">Win airtime.</span>
             </h1>
-            <p className="mt-4 text-white/70">15 levels from easy to genius across 14 categories. Earn coins on every right answer and cash them out as airtime.</p>
+            <p className="mt-4 text-white/70">15 levels from easy to genius across {CATEGORIES.length} categories. Earn coins on every right answer and cash them out as airtime.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
-              {Object.keys(CAT_EMOJI).map(c => <span key={c} className="px-3 py-1.5 rounded-full nv-glass text-xs">{CAT_EMOJI[c]} {c}</span>)}
+              {Object.keys(CATEGORY_EMOJI).map(c => <span key={c} className="px-3 py-1.5 rounded-full nv-glass text-xs">{CATEGORY_EMOJI[c]} {c}</span>)}
             </div>
             {!trialOpen ? (
               <button onClick={() => setTrialOpen(true)} className="mt-6 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-lg font-black shadow-xl shadow-orange-500/30 active:scale-95 transition">
@@ -194,6 +191,7 @@ export default function NeoView(P: ViewProps) {
                   <div key={lb} className="rounded-2xl bg-white/5 py-3"><div>{ic}</div><div className="font-black text-lg">{v}</div><div className="text-[11px] text-white/50">{lb}</div></div>
                 ))}
               </div>
+              <AirtimeProgress coins={user.coins} className="mt-4" />
               <button disabled={busy} onClick={start} className="mt-6 w-full min-h-[60px] rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-slate-900 text-xl font-black shadow-xl shadow-orange-500/30 active:scale-95 transition nv-glow disabled:opacity-50">
                 {busy ? 'Loading…' : user.bestLevel >= 5 ? `Continue from level ${user.bestLevel >= 15 ? 16 : user.bestLevel >= 10 ? 11 : 6} ▶` : 'Play now ▶'}
               </button>
@@ -211,18 +209,25 @@ export default function NeoView(P: ViewProps) {
                 </span>
                 <span className="text-xs font-bold text-emerald-300">Play →</span>
               </button>
+              <button onClick={() => setPanel('mastery')} className="mt-2.5 flex w-full min-h-[54px] items-center justify-between rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 text-left active:scale-[.99] transition">
+                <span>
+                  <span className="block font-black text-sm">🎓 Category Mastery</span>
+                  <span className="block text-[11px] text-white/55">Track your badges across {CATEGORIES.length} categories</span>
+                </span>
+                <span className="text-xs font-bold text-amber-300">View →</span>
+              </button>
             </div>
             <p className="mt-3 text-center text-xs text-amber-300">🔥 Come back tomorrow for a {user.nextDailyBonus}-coin streak bonus</p>
             <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
             <PwaInstallBanner />
             <div className="mt-4 rounded-3xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/15 via-indigo-500/10 to-amber-500/15 p-5 text-left">
-              <div className="text-sm font-black text-amber-300">💜 Enjoying 3Via so far?</div>
+              <div className="text-sm font-black text-amber-300">💜 Enjoying 3VIA so far?</div>
               <p className="mt-1 text-xs leading-relaxed text-white/75">
-                Help us spread the fun! Share 3Via with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
+                Help us spread the fun! Share 3VIA with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/20 px-3 py-2">
-                  <span className="text-[11px] text-white/70 font-semibold">Rate 3Via:</span>
+                  <span className="text-[11px] text-white/70 font-semibold">Rate 3VIA:</span>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map(n => (
                       <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-amber-400 active:scale-90 transition">★</button>
@@ -234,7 +239,7 @@ export default function NeoView(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = "🧠 I've been playing 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
                     void shareText(msg, link).then(r => { if (r === 'copied') P.flash('Invite link copied!'); });
                   }}
                   className="min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition"
@@ -265,7 +270,7 @@ export default function NeoView(P: ViewProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-black text-sm">Level {run.level}<span className="text-white/40">/{run.maxLevel}</span></span>
-                  <span className="px-2.5 py-1 rounded-full nv-glass">{CAT_EMOJI[q.category] || '❓'} {q.category}</span>
+                  <span className="px-2.5 py-1 rounded-full nv-glass">{CATEGORY_EMOJI[q.category] || '❓'} {q.category}</span>
                 </div>
                 <div className="mt-1 text-[11px] text-amber-300 font-bold">Worth 🪙 {reward(run.level)}</div>
               </div>
@@ -317,6 +322,8 @@ export default function NeoView(P: ViewProps) {
                     {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 {result.combo}x Combo +{result.comboBonus}</span>}
                   </div>
                 )}
+                {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
+                <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
                 {q.id && (
                   <button onClick={() => reportQuestion(q.id!)} className="mt-2 text-[11px] text-white/40 hover:text-white/75 underline">🚩 Report inaccurate question</button>
                 )}

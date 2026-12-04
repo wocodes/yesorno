@@ -107,7 +107,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
   };
 
   return (
-    <Sheet title="🛡️ 3Via Admin" onClose={onClose}>
+    <Sheet title="🛡️ 3VIA Admin" onClose={onClose}>
       {!isAdmin ? (
         <div className="py-4 text-center">
           <p className="text-sm text-white/75">Admin access is restricted to the authorized administrator account.</p>
@@ -271,7 +271,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
           {tab === 'winners' && winners && (
             <div className="grid gap-2">
-              <p className="text-xs text-white/60">Week of {winners.weekStart} · Prizes: {winners.prizes.map(p => `₦${p}`).join(', ')}</p>
+              <p className="text-xs text-white/60">Week of {winners.weekStart} · Prizes: {winners.prizes.map(p => `₦${p.toLocaleString()}`).join(', ')}</p>
               {winners.winners.length === 0 && <p className="text-sm text-white/60">No players last week.</p>}
               {winners.winners.map((w, i) => (
                 <div key={w.id} className="flex items-center justify-between py-2 border-b border-white/10 text-sm">

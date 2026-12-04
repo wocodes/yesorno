@@ -1,4 +1,4 @@
-The short version: **more questions won’t make 3Via more addictive — the moments after the answer and between sessions will.** You already have the hard parts: a fast 15-level ladder, real airtime rewards, lifelines, checkpoints, referrals, weekly leaderboard, share cards, 14 categories and 1,526 questions. The next jump is turning a single-player quiz into a **daily habit + learning loop + social game**.
+The short version: **more questions won’t make 3VIA more addictive — the moments after the answer and between sessions will.** You already have the hard parts: a fast 15-level ladder, real airtime rewards, lifelines, checkpoints, referrals, weekly leaderboard, share cards, 19 categories and 1,526 questions. The next jump is turning a single-player quiz into a **daily habit + learning loop + social game**.
 
 ## What’s already working
 
@@ -26,14 +26,14 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 - **Add a one-line explanation and source after each reveal.** Right now the result screen says “Correct” or “Not quite.” Add “Why: …” and an optional “Learn more” link. Store `explanation` and `source` on `trivia_questions`, update the generator prompt to return them, and backfill the existing bank in batches. **✅ Done — all 1,526 live questions now have an explanation and source, shown in both the Neo and Classic result screens.**
 - **Post-run review.** After a failed run: “You missed 3 questions. Here’s what to remember,” with the correct answers and facts. This turns failure into progress and gives players a reason to care about the questions rather than just the coins.
 - **Spaced repetition.** Resurface missed questions after 1, 3 and 7 days in a small “Review” queue, with a few coins for getting them right. This is the Duolingo/Anki retention loop, and it makes the educational value real rather than cosmetic.
-- **Category mastery.** Track accuracy per category and award tiers/badges: Science Scholar, Football Expert, Naija Culture Historian. It gives long-term goals beyond level 15 and encourages players to explore categories they normally avoid.
-- **Lean into civic and practical literacy.** The parent app is civic-focused, so a **Civic Knowledge** category (constitution, elections, local government, rights), plus **Money** (savings, scams, mobile money) and **Digital Safety**, gives 3Via a social mission and partnership potential with NGOs, schools and sponsors.
+- ✅ **Category mastery.** Shipped — track accuracy per category and award Bronze/Silver/Gold/Platinum/Master badges, with Gold+ titles like Science Scholar, Football Fanatic, and Naija Culture Historian. Only ladder and Daily Challenge answers count, giving long-term goals beyond level 15 and encouraging players to explore categories they normally avoid.
+- **Lean into civic and practical literacy.** The parent app is civic-focused, so a **Civic Knowledge** category (constitution, elections, local government, rights), plus **Money** (savings, scams, mobile money) and **Digital Safety**, gives 3VIA a social mission and partnership potential with NGOs, schools and sponsors.
 - ✅ **Protect quality.** (Shipped: in-game Report Question button + Admin Panel review queue & delete/dismiss actions tied to `william.odiomonafe@gmail.com`.) AI-generated questions can be wrong or ambiguous. Add a “Report question” button, track answer distributions, flag questions that are too easy/too hard, and have an admin review queue. Educational credibility is a moat; one viral “this answer is wrong” moment can hurt trust.
 
 ## 3. More entertaining: give it personality and shared moments
 
 - **A host voice/personality.** Text or browser speech lines with Nigerian flavour: “Oya, think fast!”, “You try!”, “E choke!” Toggleable, so it never becomes annoying. This makes the game feel like a show rather than a quiz form.
-- **3Via Live — weekly audio quiz nights.** You just added LiveKit infrastructure for FanZone. Reuse it for a live trivia show: a host asks questions, players answer in-app, spectators listen, a live leaderboard runs, and the top players win airtime. This is the biggest differentiator on the list and fits the existing tech.
+- **3VIA Live — weekly audio quiz nights.** You just added LiveKit infrastructure for FanZone. Reuse it for a live trivia show: a host asks questions, players answer in-app, spectators listen, a live leaderboard runs, and the top players win airtime. This is the biggest differentiator on the list and fits the existing tech.
 - **Story/campaign mode.** Themed chapters — “Naija History Time Machine,” “Lagos vs Abuja,” “Afrobeats Eras,” “AFCON Nights” — with boss questions and collectible badges. It gives solo players a narrative reason to keep playing.
 - **Seasonal events.** AFCON, Detty December, Independence Day, election season, Nollywood awards. Timely categories drive spikes and sharing.
 - **Quiz builder from the existing bank.** Let users pick 5 questions and challenge friends. Low moderation risk because the questions are already curated, and highly viral.
@@ -57,14 +57,15 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 3. ✅ Combo multiplier + speed bonus (shipped). Still open: “bank or risk it” at checkpoints.
 4. ✅ Question report button + admin review queue (shipped). Still open: per-question answer % statistics.
 5. ✅ Friend challenge links (shipped).
+6. ✅ Category Mastery badges for all 19 categories, with tier-up feedback in the ladder and Daily Challenge (shipped).
 
 **Next — the retention layer**
-- Post-run review, spaced repetition, category mastery.
+- Post-run review and spaced repetition.
 - Leagues, quests, endgame/prestige.
 - Guest mode, notifications, weekly content pipeline.
 
 **Big bets**
-- **3Via Live** audio quiz nights using LiveKit.
+- **3VIA Live** audio quiz nights using LiveKit.
 - Sponsored seasonal tournaments.
 - A civic/exam-prep learning track with schools or NGOs.
 
@@ -77,10 +78,10 @@ Your current checkpoint/reward math is very generous: a player who has reached l
 1. **Daily Challenge + streak** — the habit engine.
 2. **Explanations + post-run review** — the educational engine.
 3. **Friend challenge links** — the viral/social engine.
-4. **Category mastery + leagues** — the long-term progression engine.
-5. **3Via Live** — the entertainment differentiator.
+4. **Category mastery (shipped) + leagues** — the long-term progression engine.
+5. **3VIA Live** — the entertainment differentiator.
 
-Daily Challenge, explanations, combo/speed bonuses, freeze lifeline, friend challenges, State Wars, player ranks, reward history, PWA install prompt, live pulse, notifications, and the email-gated Admin Panel are now shipped. Next up: bank-or-risk at checkpoints, post-run review, spaced repetition, category mastery, and 3Via Live.
+Daily Challenge, explanations, combo/speed bonuses, freeze lifeline, friend challenges, State Wars, player ranks, reward history, PWA install prompt, live pulse, notifications, category mastery, and the email-gated Admin Panel are now shipped. Next up: bank-or-risk at checkpoints, post-run review, spaced repetition, and 3VIA Live.
 
 ## 5. Next-Wave Dopamine & Retention Ideas (Saved for Gradual Rollout)
 

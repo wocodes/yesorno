@@ -114,10 +114,10 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// 3Via Web Push handler: fetches latest unread rank-drop alert for this subscription
+// 3VIA Web Push handler: fetches latest unread rank-drop alert for this subscription
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let title = '🔥 Someone passed you on 3Via!';
+    let title = '🔥 Someone passed you on 3VIA!';
     let body = 'Jump back in and reclaim your spot on this week\'s leaderboard.';
     let url = '/trivia/';
     try {

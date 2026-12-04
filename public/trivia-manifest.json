@@ -1,6 +1,6 @@
 {
-  "name": "3Via — Nigeria's Trivia Challenge",
-  "short_name": "3Via",
+  "name": "3VIA — Nigeria's Trivia Challenge",
+  "short_name": "3VIA",
   "description": "Climb 15 levels of trivia, earn coins, and win airtime.",
   "start_url": "/trivia/",
   "scope": "/trivia/",

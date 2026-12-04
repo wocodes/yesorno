@@ -3,6 +3,7 @@ import { Sheet, api, LETTERS } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { shareText } from './Social';
 import { play } from './sound';
+import { AirtimeProgress } from './AirtimeProgress';
 
 interface ChPlayer { id: string; name: string; avatar: string; score: number; status: string; isMe: boolean }
 interface ChQ { id: number; index: number; category: string; text: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
@@ -11,8 +12,8 @@ interface ChAns { correct: boolean; correctIndex: number; timedOut: boolean; exp
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 
-export function FriendChallenge({ token, initialCode, onUser, onClose, flash }: {
-  token: string; initialCode?: string; onUser: (u: TUser) => void; onClose: () => void; flash: (m: string) => void;
+export function FriendChallenge({ token, user, initialCode, onUser, onClose, flash }: {
+  token: string; user: TUser; initialCode?: string; onUser: (u: TUser) => void; onClose: () => void; flash: (m: string) => void;
 }) {
   const [state, setState] = useState<ChState | null>(null);
   const [q, setQ] = useState<ChQ | undefined>();
@@ -66,7 +67,7 @@ export function FriendChallenge({ token, initialCode, onUser, onClose, flash }: 
   const share = async () => {
     if (!state) return;
     const url = `${SITE}?challenge=${state.code}`;
-    const txt = `⚔️ I scored ${state.score ?? 0}/${state.total} on a 3Via Friend Challenge! Think you can beat me on the exact same 5 questions?`;
+    const txt = `⚔️ I scored ${state.score ?? 0}/${state.total} on a 3VIA Friend Challenge! Think you can beat me on the exact same 5 questions?`;
     const r = await shareText(txt, url);
     if (r === 'copied') flash('Challenge link copied!');
   };
@@ -88,6 +89,7 @@ export function FriendChallenge({ token, initialCode, onUser, onClose, flash }: 
         <div className="grid gap-3 text-center">
           <div className="text-3xl font-black text-amber-400">{state.score ?? 0} / {state.total}</div>
           <p className="text-sm text-white/70">Share this challenge link so friends can try to beat your score on the same 5 questions.</p>
+          <AirtimeProgress coins={user.coins} compact className="mt-2" />
           <button onClick={share} className="min-h-[50px] rounded-2xl bg-emerald-500 text-slate-900 font-black">📤 Share Challenge Link</button>
           <div className="mt-2 text-left">
             <h4 className="text-xs font-bold uppercase text-white/50 mb-2">Scoreboard</h4>
@@ -128,6 +130,7 @@ export function FriendChallenge({ token, initialCode, onUser, onClose, flash }: 
           {res && (
             <div className="mt-3 text-center">
               <p className={`font-bold ${res.correct ? 'text-emerald-300' : 'text-red-300'}`}>{res.correct ? 'Correct! +5 🪙' : res.timedOut ? "Time's up!" : 'Wrong'}</p>
+              <AirtimeProgress coins={res.user.coins} compact className="mt-2" />
               {res.explanation && <p className="text-xs text-white/70 mt-1">{res.explanation}</p>}
               <button onClick={next} className="mt-3 w-full min-h-[46px] rounded-xl bg-amber-400 text-slate-900 font-black text-sm">
                 {res.state.status === 'completed' ? 'See Scoreboard' : 'Next question'}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Backfill explanations and sources for existing 3Via questions.
+"""Backfill explanations and sources for existing 3VIA questions.
 
 Calls api-trivia.php?action=admin_explain in batches until every question has an
 explanation and a source. The endpoint selects questions missing either field,

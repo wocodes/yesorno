@@ -43,7 +43,7 @@ export function PwaInstallBanner() {
     <div className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-left">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-xs text-amber-300">📲 Install 3Via on your phone</div>
+          <div className="font-bold text-xs text-amber-300">📲 Install 3VIA on your phone</div>
           <div className="text-[11px] text-white/65">Instant launch & faster gameplay</div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -122,7 +122,7 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
       }
     } catch { /* email fallback still works */ }
     try {
-      new Notification('3Via Alerts Enabled 🔔', { body: "We'll alert you if someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
+      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you if someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
     } catch { /* ignore */ }
   }
   if (token) {
