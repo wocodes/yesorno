@@ -1,6 +1,10 @@
 const COINS_PER_REWARD = 500;
 const NAIRA_PER_REWARD = 100;
 
+function coinsLabel(n: number) {
+  return `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
+}
+
 export function AirtimeProgress({ coins, compact = false, className = '', onRedeem }: {
   coins: number;
   compact?: boolean;
@@ -14,14 +18,14 @@ export function AirtimeProgress({ coins, compact = false, className = '', onRede
   const toFirst = COINS_PER_REWARD - safeCoins;
   const toNext = COINS_PER_REWARD - remainder;
   const progress = packs > 0 && remainder === 0 ? 1 : remainder / COINS_PER_REWARD;
-  const topRight = packs > 0 ? `₦${readyNaira.toLocaleString()} ready` : `${toFirst.toLocaleString()} coins to ₦${NAIRA_PER_REWARD}`;
-  const sub = packs > 0 ? `${toNext.toLocaleString()} coins to next ₦${NAIRA_PER_REWARD} airtime` : `${COINS_PER_REWARD} coins = ₦${NAIRA_PER_REWARD} airtime`;
+  const topRight = packs > 0 ? `₦${readyNaira.toLocaleString()} ready` : `${coinsLabel(toFirst)} to ₦${NAIRA_PER_REWARD}`;
+  const sub = packs > 0 ? `${coinsLabel(toNext)} to next ₦${NAIRA_PER_REWARD} airtime` : `${coinsLabel(COINS_PER_REWARD)} = ₦${NAIRA_PER_REWARD} airtime`;
   const compactText = packs > 0 ? `₦${readyNaira.toLocaleString()} ready · ${toNext.toLocaleString()} to next` : `${toFirst.toLocaleString()} to ₦${NAIRA_PER_REWARD}`;
 
   return (
     <div className={`rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-400/10 to-orange-400/5 text-left ${compact ? 'px-3 py-2' : 'p-3.5'} ${className}`}>
       <div className={`flex items-center justify-between gap-2 ${compact ? 'text-[11px]' : 'text-xs'}`}>
-        <span className="font-black text-amber-200">🪙 {safeCoins.toLocaleString()}{compact ? '' : ' coins'}</span>
+        <span className="font-black text-amber-200">🪙 {compact ? safeCoins.toLocaleString() : coinsLabel(safeCoins)}</span>
         <span className="font-bold text-white/80">{compact ? compactText : topRight}</span>
       </div>
       <div
