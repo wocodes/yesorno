@@ -17,8 +17,9 @@ export function PwaInstallBanner() {
   const [iosTip, setIosTip] = useState(false);
 
   useEffect(() => {
-    if (isStandalone()) return;
+    // Register for installed PWAs too; push alerts depend on the service worker.
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=4').catch(() => undefined);
+    if (isStandalone()) return;
     const handler = (e: Event) => { e.preventDefault(); setDeferred(e as BeforeInstallEvent); };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
