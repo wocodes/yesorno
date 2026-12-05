@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Sheet, api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
+import { PlayerAvatar } from './Presence';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; rank?: { title: string; badge: string } }
+interface Leader { name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string } }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -47,7 +48,7 @@ export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
       {rows.map((l, i) => (
         <div key={i} className="flex items-center gap-3 py-2 border-b border-white/10">
           <span className="w-6 text-white/50">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
-          {period !== 'states' && <img src={l.avatar} alt="" className="w-8 h-8 rounded-full bg-white/10" />}
+          {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-8 h-8" />}
           <div className="flex-1 min-w-0">
             <div className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</div>
             {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (

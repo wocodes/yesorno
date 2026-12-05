@@ -72,6 +72,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next <b>₦100 airtime</b>.</li>
             <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
             <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time).</li>
+            <li><b>Online status:</b> A green dot on a player’s avatar means they’ve been active in the last 5 minutes.</li>
             <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3VIA really pays!</li>
           </ul>
         </Section>

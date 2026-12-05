@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
+import { PlayerAvatar, PresenceDot } from './Presence';
 
 const API = '/api-trivia.php';
 
-interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
-interface FeedbackRow { id: number; user_id: string; rating?: number; name: string; email: string; category: string; message: string; status: string; created_at: number }
-interface Report { id: number; user_id?: string; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number }
-interface Winner { id: string; email: string; name: string; score: number }
+interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number; online?: boolean }
+interface FeedbackRow { id: number; user_id: string; rating?: number; name: string; email: string; category: string; message: string; status: string; created_at: number; online?: boolean }
+interface Report { id: number; user_id?: string; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number; online?: boolean }
+interface Winner { id: string; email: string; name: string; score: number; online?: boolean }
 interface AnalyticsData {
   kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number; avgRating?: number; ratingCount?: number };
-  activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string }[];
-  users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number }[];
+  activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string; online?: boolean }[];
+  users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
 function fmtDur(sec: number) {
@@ -117,7 +118,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
         <div className="grid gap-3 text-xs">
           <button onClick={() => setSelectedUser(null)} className="self-start px-3 py-1.5 rounded-xl bg-white/10 font-bold text-xs">← Back to Admin</button>
           <div className="rounded-2xl bg-white/5 p-3.5 flex items-center gap-3">
-            <img src={selectedUser.profile.avatar} alt="" className="w-12 h-12 rounded-full bg-white/10 shrink-0" />
+            <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
             <div className="min-w-0">
               <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
               <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
@@ -189,7 +190,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                   {analytics.activity.map(a => (
                     <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-bold truncate"><button onClick={() => inspectUser(a.user_id)} className="underline decoration-white/30 hover:text-amber-300">{a.name || 'Player'}</button> <span className="font-normal text-white/50">· {a.reason}</span></div>
+                        <div className="font-bold truncate"><button onClick={() => inspectUser(a.user_id)} className="underline decoration-white/30 hover:text-amber-300">{a.name || 'Player'}{a.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button> <span className="font-normal text-white/50">· {a.reason}</span></div>
                         <div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div>
                       </div>
                       <span className={`font-black shrink-0 ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
@@ -201,7 +202,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                   {analytics.users.map(u => (
                     <div key={u.id} className="rounded-xl bg-white/5 px-3 py-2">
                       <div className="flex justify-between items-center gap-2">
-                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name}{u.state ? ` (${u.state})` : ''}</button>
+                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name}{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
                         <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
                       </div>
                       <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d</div>
@@ -221,7 +222,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
                     <span className="font-bold">₦{p.naira} · {p.network} · {p.phone}</span>
                     <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${p.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : p.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{p.status}</span>
                   </div>
-                  <div className="text-xs text-white/50 mt-1"><button onClick={() => inspectUser(p.user_id)} className="underline decoration-white/30 hover:text-amber-300 text-white/80 font-semibold">{p.name}</button> ({p.email}) · {p.coins} coins</div>
+                  <div className="text-xs text-white/50 mt-1"><button onClick={() => inspectUser(p.user_id)} className="underline decoration-white/30 hover:text-amber-300 text-white/80 font-semibold">{p.name}{p.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button> ({p.email}) · {p.coins} coins</div>
                   {p.status === 'pending' && (
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
                       <button disabled={busy} onClick={() => updatePayout(p.id, 'paid')} className="min-h-[38px] rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Paid</button>
@@ -238,7 +239,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {reports.length === 0 && <p className="text-sm text-white/60">No open question reports.</p>}
               {reports.map(r => (
                 <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-sm">
-                  <div className="text-xs text-amber-300 font-bold">{r.category} · D{r.difficulty} · reported by <button onClick={() => inspectUser(r.user_id)} className="underline hover:text-white">{r.reporter || 'player'}</button></div>
+                  <div className="text-xs text-amber-300 font-bold">{r.category} · D{r.difficulty} · reported by <button onClick={() => inspectUser(r.user_id)} className="underline hover:text-white">{r.reporter || 'player'}{r.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button></div>
                   <p className="mt-1 font-semibold">{r.question || '(Question deleted)'}</p>
                   <p className="text-xs text-red-300 mt-1">Reason: {r.reason}</p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -256,7 +257,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {feedback.map(f => (
                 <div key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-xs font-bold text-amber-300">{f.rating ? `⭐${f.rating} · ` : ''}{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}</button></span>
+                    <span className="text-xs font-bold text-amber-300">{f.rating ? `⭐${f.rating} · ` : ''}{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}{f.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button></span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${f.status === 'resolved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}`}>{f.status}</span>
                   </div>
                   <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
@@ -275,7 +276,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               {winners.winners.length === 0 && <p className="text-sm text-white/60">No players last week.</p>}
               {winners.winners.map((w, i) => (
                 <div key={w.id} className="flex items-center justify-between py-2 border-b border-white/10 text-sm">
-                  <div><button onClick={() => inspectUser(w.id)} className="font-bold underline decoration-white/30 hover:text-amber-300">{i + 1}. {w.name}</button><div className="text-xs text-white/50">{w.email}</div></div>
+                  <div><button onClick={() => inspectUser(w.id)} className="font-bold underline decoration-white/30 hover:text-amber-300">{i + 1}. {w.name}{w.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button><div className="text-xs text-white/50">{w.email}</div></div>
                   <span className="font-black text-amber-400">🪙{w.score}</span>
                 </div>
               ))}

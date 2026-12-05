@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
+import { PlayerAvatar } from './Presence';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
@@ -23,7 +24,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(v => !v)} aria-label="Account menu" aria-expanded={open}
         className="rounded-full ring-2 ring-white/25 hover:ring-amber-400/60 transition active:scale-95">
-        <img src={user.avatar} alt={user.name} className="w-10 h-10 rounded-full bg-white/10" />
+        <PlayerAvatar src={user.avatar} name={user.name} online={user.online} className="w-10 h-10" />
       </button>
 
       {open && (

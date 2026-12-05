@@ -4,8 +4,9 @@ import type { TUser } from './TriviaApp';
 import { shareText } from './Social';
 import { play } from './sound';
 import { AirtimeProgress } from './AirtimeProgress';
+import { PlayerAvatar } from './Presence';
 
-interface ChPlayer { id: string; name: string; avatar: string; score: number; status: string; isMe: boolean }
+interface ChPlayer { id: string; name: string; avatar: string; online?: boolean; score: number; status: string; isMe: boolean }
 interface ChQ { id: number; index: number; category: string; text: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
 interface ChState { code: string; creatorName: string; total: number; seconds: number; status?: string; score?: number; answers?: number[]; question?: ChQ; players: ChPlayer[] }
 interface ChAns { correct: boolean; correctIndex: number; timedOut: boolean; explanation: string; state: ChState; user: TUser }
@@ -96,7 +97,7 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
             {state.players.map((p, i) => (
               <div key={p.id} className="flex items-center gap-2.5 py-2 border-b border-white/10 text-sm">
                 <span className="w-5 text-white/50">{i + 1}</span>
-                <img src={p.avatar} alt="" className="w-7 h-7 rounded-full bg-white/10" />
+                <PlayerAvatar src={p.avatar} name={p.name} online={p.online} className="w-7 h-7" dotSize="h-2 w-2" />
                 <span className="flex-1 truncate font-semibold">{p.name}{p.isMe ? ' (You)' : ''}</span>
                 <span className="font-black text-amber-400">{p.score}/{state.total}</span>
               </div>

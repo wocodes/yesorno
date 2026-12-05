@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, LETTERS } from './TriviaApp';
 import { play } from './sound';
+import { PresenceDot } from './Presence';
 
 interface GuestQ { id: number; category: string; text: string; options: string[]; answer: number; explanation?: string; source?: string }
-interface PayoutItem { id: number; firstName: string; state: string; naira: number; network: string; createdAt: number }
+interface PayoutItem { id: number; firstName: string; state: string; naira: number; network: string; online?: boolean; createdAt: number }
 
 export const GUEST_BONUS_KEY = '3via_guest_bonus';
 
@@ -29,7 +30,7 @@ export function RecentPayoutsFeed({ compact = false }: { compact?: boolean }) {
         {items.slice(0, compact ? 3 : 5).map(p => (
           <div key={p.id} className="flex items-center justify-between text-xs text-white/85">
             <span className="truncate">
-              <b>{p.firstName}</b>{p.state ? ` (${p.state})` : ''} received <b className="text-amber-300">₦{p.naira.toLocaleString()} {p.network}</b>
+              <b>{p.firstName}</b>{p.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="mx-1 align-middle" />}{p.state ? ` (${p.state})` : ''} received <b className="text-amber-300">₦{p.naira.toLocaleString()} {p.network}</b>
             </span>
             <span className="text-[11px] text-white/45 shrink-0 ml-2">{timeAgo(p.createdAt)}</span>
           </div>

@@ -32,6 +32,7 @@ const HEART_PUSH_COOLDOWN = 43200; // 12 hours
 const HEART_PUSH_OFFLINE_SEC = 900; // 15 minutes
 const RANK_PUSH_COOLDOWN = 21600; // 6 hours
 const RANK_PUSH_OFFLINE_SEC = 300; // 5 minutes
+const ONLINE_WINDOW_SEC = 300; // 5 minutes of inactivity before a player appears offline
 const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
 const SPEED_BONUS_SEC = 5;
@@ -250,6 +251,10 @@ function ensure_ref_code($pdo, $u) {
     }
     return '';
 }
+function user_is_online($lastSeen, $now = null) {
+    $now = $now ?? time();
+    return (int)$lastSeen >= $now - ONLINE_WINDOW_SEC;
+}
 function rank_for($bestLevel, $totalCorrect) {
     if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3VIA Legend', 'badge' => '👑'];
     if ($bestLevel >= 12 || $totalCorrect >= 100) return ['title' => 'Professor', 'badge' => '🎓'];
@@ -424,7 +429,7 @@ function public_user($pdo, $u) {
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'paidAlerts' => (function() use ($pdo, $u) {
@@ -466,9 +471,10 @@ if ($action === 'login') {
     $uid = 'g-' . $info['sub'];
     $token = bin2hex(random_bytes(24));
     $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
-    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,notify_opt_in) VALUES (?,?,?,?,?,?,1)
-        ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token')
-        ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, time()]);
+    $now = time();
+    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in) VALUES (?,?,?,?,?,?,?,1)
+        ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token,last_seen=excluded.last_seen')
+        ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, $now, $now]);
     $guestBonus = 0;
     if ($isNew) {
         $gb = max(0, min(30, (int)(body()['guestBonus'] ?? 0)));
@@ -506,7 +512,7 @@ if ($action === 'guest_trial') {
 }
 
 if ($action === 'recent_payouts') {
-    $rows = $pdo->query("SELECT a.id, a.naira, a.network, a.created_at, u.name, u.state
+    $rows = $pdo->query("SELECT a.id, a.naira, a.network, a.created_at, u.name, u.state, u.last_seen
         FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id
         WHERE a.status='paid' ORDER BY a.id DESC LIMIT 12")->fetchAll();
     $list = array_map(fn($r) => [
@@ -515,6 +521,7 @@ if ($action === 'recent_payouts') {
         'state' => (string)($r['state'] ?? ''),
         'naira' => (int)$r['naira'],
         'network' => (string)$r['network'],
+        'online' => user_is_online((int)($r['last_seen'] ?? 0)),
         'createdAt' => (int)$r['created_at']
     ], $rows);
     $totalPaid = (int)$pdo->query("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE status='paid'")->fetch()['s'];
@@ -547,7 +554,7 @@ if ($action === 'heart_push_tick') {
 
 if ($action === 'pulse') {
     heart_push_tick($pdo, $dataDir);
-    $since = time() - 900;
+    $since = time() - ONLINE_WINDOW_SEC;
     $realOnline = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen >= $since")->fetch()['c'];
     // Smooth time-of-day baseline (Lagos time) so the lobby feels lively early on; drifts gently every 3 mins
     $hour = (int)date('G');
@@ -580,6 +587,7 @@ if ($action === 'pulse') {
 
 if ($action === 'leaderboard') {
     $period = $_GET['period'] ?? 'all';
+    $now = time();
     if ($period === 'states') {
         $st = $pdo->prepare("SELECT u.state AS name, COUNT(DISTINCT u.id) AS players, COALESCE(SUM(l.delta),0) AS score
             FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
@@ -589,21 +597,22 @@ if ($action === 'leaderboard') {
         out(['leaders' => $st->fetchAll(), 'period' => 'states', 'endsAt' => week_start() + 7 * 86400]);
     }
     if ($period === 'week') {
-        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, u.total_correct, u.state, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
-        $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $st->fetchAll());
+        $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $st->fetchAll());
         out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
-    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
-    $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct'])], $rows);
+    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $rows);
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
 if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
-        $rows = $pdo->query("SELECT a.*, u.name, u.email FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
+        $rows = $pdo->query("SELECT a.*, u.name, u.email, u.last_seen FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
+        $rows = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0))], $rows);
         out(['payouts' => $rows]);
     }
     if ($action === 'admin_payout_update') {
@@ -617,9 +626,10 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         out(['ok' => true, 'id' => $id, 'status' => $st]);
     }
     if ($action === 'admin_reports') {
-        $rows = $pdo->query("SELECT r.id, r.user_id, r.qid, r.reason, r.created_at, u.name AS reporter, q.category, q.difficulty, q.question, q.options, q.answer
+        $rows = $pdo->query("SELECT r.id, r.user_id, r.qid, r.reason, r.created_at, u.name AS reporter, u.last_seen AS reporter_last_seen, q.category, q.difficulty, q.question, q.options, q.answer
             FROM question_reports r LEFT JOIN trivia_users u ON u.id=r.user_id LEFT JOIN trivia_questions q ON q.id=r.qid
             WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 50")->fetchAll();
+        $rows = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['reporter_last_seen'] ?? 0))], $rows);
         out(['reports' => $rows]);
     }
     if ($action === 'admin_report_action') {
@@ -636,7 +646,8 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         out(['ok' => true]);
     }
     if ($action === 'admin_feedback') {
-        $rows = $pdo->query("SELECT f.*, u.name, u.email FROM trivia_feedback f LEFT JOIN trivia_users u ON u.id=f.user_id ORDER BY CASE f.status WHEN 'open' THEN 0 ELSE 1 END, f.created_at DESC LIMIT 100")->fetchAll();
+        $rows = $pdo->query("SELECT f.*, u.name, u.email, u.last_seen FROM trivia_feedback f LEFT JOIN trivia_users u ON u.id=f.user_id ORDER BY CASE f.status WHEN 'open' THEN 0 ELSE 1 END, f.created_at DESC LIMIT 100")->fetchAll();
+        $rows = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0))], $rows);
         out(['feedback' => $rows]);
     }
     if ($action === 'admin_feedback_resolve') {
@@ -664,12 +675,14 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
             'avgRating' => round((float)($pdo->query('SELECT COALESCE(AVG(app_rating),0) a FROM trivia_users WHERE app_rating>0')->fetch()['a'] ?? 0), 1),
             'ratingCount' => (int)$pdo->query('SELECT COUNT(*) c FROM trivia_users WHERE app_rating>0')->fetch()['c'],
         ];
-        $activity = $pdo->query("SELECT l.id, l.user_id, l.delta, l.reason, l.created_at, u.name, u.email
+        $activity = $pdo->query("SELECT l.id, l.user_id, l.delta, l.reason, l.created_at, u.name, u.email, u.last_seen
             FROM coin_ledger l LEFT JOIN trivia_users u ON u.id=l.user_id
             ORDER BY l.id DESC LIMIT 30")->fetchAll();
+        $activity = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $activity);
         $users = $pdo->query("SELECT u.id, u.name, u.email, u.state, u.best_level, u.total_correct, u.streak, u.last_seen, u.created_at,
             COALESCE((SELECT SUM(delta) FROM coin_ledger WHERE user_id=u.id),0) AS coins
             FROM trivia_users u ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 40")->fetchAll();
+        $users = array_map(fn($u) => $u + ['online' => user_is_online((int)($u['last_seen'] ?? 0), $now)], $users);
         out(['kpis' => $kpis, 'activity' => $activity, 'users' => $users]);
     }
     if ($action === 'admin_user_detail') {
@@ -704,10 +717,11 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
     }
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
-        $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? AND l.created_at<? GROUP BY l.user_id ORDER BY score DESC LIMIT 10");
         $st->execute([$ws, $ws + 7 * 86400]);
-        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => WEEKLY_PRIZES, 'winners' => $st->fetchAll()]);
+        $winners = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0))], $st->fetchAll());
+        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => WEEKLY_PRIZES, 'winners' => $winners]);
     }
     if ($action === 'admin_stats') {
         $total = (int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'];
@@ -1055,11 +1069,11 @@ function challenge_view($pdo, $code, $uid) {
     $cs->execute([$code]); $ch = $cs->fetch();
     if (!$ch) fail('Challenge not found', 404);
     $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
-    $opps = $pdo->prepare('SELECT a.user_id, u.name, u.avatar, a.score, a.status, a.answers FROM challenge_attempts a LEFT JOIN trivia_users u ON u.id=a.user_id WHERE a.code=? ORDER BY a.score DESC, a.completed_at ASC');
+    $opps = $pdo->prepare('SELECT a.user_id, u.name, u.avatar, u.last_seen, a.score, a.status, a.answers FROM challenge_attempts a LEFT JOIN trivia_users u ON u.id=a.user_id WHERE a.code=? ORDER BY a.score DESC, a.completed_at ASC');
     $opps->execute([$code]); $players = $opps->fetchAll();
     $qids = json_decode($ch['qids'], true) ?: [];
     $out = ['code' => $code, 'creatorName' => $ch['creator_name'] ?: 'A friend', 'total' => count($qids), 'seconds' => QUESTION_SECONDS,
-        'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid], $players)];
+        'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'online' => user_is_online((int)($p['last_seen'] ?? 0)), 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid], $players)];
     if ($mine) {
         $out['status'] = $mine['status'];
         $out['score'] = (int)$mine['score'];
