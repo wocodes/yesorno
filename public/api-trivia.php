@@ -600,11 +600,19 @@ if ($action === 'leaderboard') {
         $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
-        $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $st->fetchAll());
+        $rows = array_map(function($r) use ($now) {
+            $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
+            unset($r['last_seen']);
+            return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online];
+        }, $st->fetchAll());
         out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
     $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
-    $rows = array_map(fn($r) => $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $rows);
+    $rows = array_map(function($r) use ($now) {
+        $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
+        unset($r['last_seen']);
+        return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online];
+    }, $rows);
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
