@@ -18,7 +18,7 @@ export function PwaInstallBanner() {
 
   useEffect(() => {
     if (isStandalone()) return;
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=4').catch(() => undefined);
     const handler = (e: Event) => { e.preventDefault(); setDeferred(e as BeforeInstallEvent); };
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
@@ -109,7 +109,7 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
     // Subscribe to real Web Push (VAPID) if Service Worker & PushManager are available
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window && token) {
-        const reg = await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.register('/sw.js?v=4');
         await navigator.serviceWorker.ready;
         const { publicKey } = await api<{ publicKey: string }>('vapid_key');
         if (publicKey) {
