@@ -1,0 +1,22 @@
+name: 3VIA Heart Refill Push Tick
+
+on:
+  schedule:
+    # Every 15 minutes. The API throttles the actual scan to once every 5 minutes.
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    name: Trigger hearts-full check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask production to send hearts-full pushes
+        run: |
+          curl -fsS --retry 2 --retry-delay 5 --max-time 60 \
+            'https://yesorno.chillon.top/api-trivia.php?action=heart_push_tick' \
+            > /dev/null
+          echo "✅ Heart refill push tick completed."

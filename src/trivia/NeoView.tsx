@@ -145,8 +145,8 @@ export default function NeoView(P: ViewProps) {
               <div className="mb-3 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3.5 text-left">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-black text-amber-300">🔔 Turn on Rank & Streak Alerts?</div>
-                    <p className="mt-0.5 text-[11px] text-white/75">Get notified when someone overtakes your spot, your streak is at risk, or weekly prizes drop.</p>
+                    <div className="text-xs font-black text-amber-300">🔔 Turn on Hearts & Rank Alerts?</div>
+                    <p className="mt-0.5 text-[11px] text-white/75">Get notified when your hearts refill, someone overtakes your spot, or weekly prizes drop.</p>
                   </div>
                   <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} aria-label="Dismiss" className="text-white/40 hover:text-white/80 text-xs px-1">✕</button>
                 </div>

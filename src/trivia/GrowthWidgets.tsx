@@ -122,13 +122,13 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
       }
     } catch { /* email fallback still works */ }
     try {
-      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you if someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
+      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you when your hearts refill or someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
     } catch { /* ignore */ }
   }
   if (token) {
     await api('set_notify', { token, body: { enabled: next } }).catch(() => undefined);
   }
   localStorage.setItem('3via_notify', next ? 'on' : 'off');
-  flash(next ? 'Streak & weekly reminders enabled!' : 'Reminders turned off.');
+  flash(next ? 'Push alerts enabled!' : 'Push alerts turned off.');
   return next;
 }

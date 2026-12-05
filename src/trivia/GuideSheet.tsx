@@ -1,6 +1,7 @@
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
+import { CATEGORIES } from './categories';
 
 export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; onFeedback: () => void; onClose: () => void; flash: (m: string) => void }) {
   const shareApp = async () => {
@@ -23,7 +24,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="1. The 15-Level Ladder">
           <ul className="list-disc pl-4 space-y-1">
-            <li>Answer questions across <b>19 categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science & more).</li>
+            <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more).</li>
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
             <li><b>Champion Bonus:</b> Clearing Level 15 awards <b>+1,000 coins</b> on your first clear each week (+150 coins on repeat clears that week).</li>
@@ -34,6 +35,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li>You have <b>5 Hearts</b>. Missing a question ends your run and costs <b>1 Heart</b>.</li>
             <li>Hearts refill automatically at <b>+1 Heart every 30 minutes</b>.</li>
+            <li>When your hearts refill to full while you’re away, we’ll send a gentle push so you can come back and play.</li>
             <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3VIA with a friend for +2 Free Hearts</b>!</li>
           </ul>
         </Section>
@@ -58,7 +60,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="5. Category Mastery 🎓">
           <ul className="list-disc pl-4 space-y-1">
-            <li>Earn a badge in each of the <b>19 categories</b>: <b>🥉 Bronze</b> (5 answers, 60%), <b>🥈 Silver</b> (15, 70%), <b>🥇 Gold</b> (30, 80%), <b>💎 Platinum</b> (60, 85%), <b>👑 Master</b> (100, 90%).</li>
+            <li>Earn a badge in each of the <b>{CATEGORIES.length} categories</b>: <b>🥉 Bronze</b> (5 answers, 60%), <b>🥈 Silver</b> (15, 70%), <b>🥇 Gold</b> (30, 80%), <b>💎 Platinum</b> (60, 85%), <b>👑 Master</b> (100, 90%).</li>
             <li>Only <b>main ladder</b> and <b>Daily Challenge</b> answers count. Friend Challenge and Guest Trial don’t count. Timeouts count as attempts; skipped questions don’t.</li>
             <li>Badges are earned, not bought — no coins are awarded. Gold+ categories unlock titles like <b>Science Scholar</b> and <b>Naija Culture Historian</b>.</li>
           </ul>
@@ -90,7 +92,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA Legend.</li>
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
-            <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/rank alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
+            <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
           </ul>
         </Section>
         <Section title="9. Your Feedback Matters to Us 💬">

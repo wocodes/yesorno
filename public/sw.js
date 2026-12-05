@@ -1,5 +1,5 @@
-// YesOrNo Service Worker v3
-const CACHE_NAME = 'yesorno-cache-v3';
+// YesOrNo Service Worker v4
+const CACHE_NAME = 'yesorno-cache-v4';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/icons/icon.svg',
@@ -114,11 +114,11 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// 3VIA Web Push handler: fetches latest unread rank-drop alert for this subscription
+// 3VIA Web Push handler: fetches the latest unread alert (hearts full or rank drop)
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let title = '🔥 Someone passed you on 3VIA!';
-    let body = 'Jump back in and reclaim your spot on this week\'s leaderboard.';
+    let title = '🔔 3VIA update';
+    let body = 'Tap to see what\'s waiting for you on 3VIA.';
     let url = '/trivia/';
     try {
       const sub = await self.registration.pushManager.getSubscription();

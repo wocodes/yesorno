@@ -18,6 +18,7 @@ export const CATEGORIES = [
   'Maths & Logic',
   'Health & Medicine',
   'Politics & Civics',
+  'Proverbs & Idioms',
 ] as const;
 
 export type CategoryName = typeof CATEGORIES[number];
@@ -42,6 +43,7 @@ export const CATEGORY_EMOJI: Record<string, string> = {
   'Maths & Logic': '🧮',
   'Health & Medicine': '🩺',
   'Politics & Civics': '🗳️',
+  'Proverbs & Idioms': '🗣️',
 };
 
 export const CATEGORY_TITLES: Record<string, string> = {
@@ -64,6 +66,7 @@ export const CATEGORY_TITLES: Record<string, string> = {
   'Maths & Logic': 'Maths Whiz',
   'Health & Medicine': 'Health Expert',
   'Politics & Civics': 'Civics Champion',
+  'Proverbs & Idioms': 'Proverb Sage',
 };
 
 export interface MasteryTier {

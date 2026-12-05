@@ -28,6 +28,10 @@ const COST_SKIP = 60;
 const COST_FREEZE = 25;
 const MAX_HEARTS = 5;
 const HEART_REGEN_SEC = 1800; // 30 minutes
+const HEART_PUSH_COOLDOWN = 43200; // 12 hours
+const HEART_PUSH_OFFLINE_SEC = 900; // 15 minutes
+const RANK_PUSH_COOLDOWN = 21600; // 6 hours
+const RANK_PUSH_OFFLINE_SEC = 300; // 5 minutes
 const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
 const SPEED_BONUS_SEC = 5;
@@ -46,7 +50,7 @@ const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
 const DAILY_CORRECT_COINS = 10;
 const DAILY_COMPLETE_BONUS = 25;
-const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports', 'Food & Drinks', 'Business & Money', 'Maths & Logic', 'Health & Medicine', 'Politics & Civics'];
+const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports', 'Food & Drinks', 'Business & Money', 'Maths & Logic', 'Health & Medicine', 'Politics & Civics', 'Proverbs & Idioms'];
 const SUBTOPICS = [
   'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
   'Music' => ['Afrobeats','Nigerian legends and highlife','hip-hop and R&B','pop and rock','instruments and theory','Grammy and awards','Nigerian gospel and fuji'],
@@ -66,7 +70,8 @@ const SUBTOPICS = [
   'Business & Money' => ['Nigerian economy and CBN','global brands','entrepreneurs and billionaires','personal finance and savings','fintech and banking','scam awareness','trade and currencies'],
   'Maths & Logic' => ['quick arithmetic','percentages and ratios','geometry basics','number sequences','classic riddles','probability','time and speed'],
   'Health & Medicine' => ['human body','nutrition and vitamins','first aid','common illnesses','medical breakthroughs','mental health and sleep','fitness'],
-  'Politics & Civics' => ['Nigerian constitution and governance','Nigerian states and history','African Union and ECOWAS','United Nations','elections and democracy','world leaders','civic rights']
+  'Politics & Civics' => ['Nigerian constitution and governance','Nigerian states and history','African Union and ECOWAS','United Nations','elections and democracy','world leaders','civic rights'],
+  'Proverbs & Idioms' => ['Nigerian proverbs','Yoruba proverbs','Igbo proverbs','Hausa proverbs','English idioms','idiom meanings','proverb meanings and origins']
 ];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -97,7 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
 CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, created_at INTEGER);
-CREATE TABLE IF NOT EXISTS rank_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, title TEXT, body TEXT, sent_at INTEGER, read_at INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS rank_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, kind TEXT DEFAULT 'rank', title TEXT, body TEXT, sent_at INTEGER, read_at INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_ra_user ON rank_alerts(user_id, sent_at);
 CREATE TABLE IF NOT EXISTS user_daily_time (user_id TEXT, day TEXT, seconds INTEGER DEFAULT 0, PRIMARY KEY(user_id, day));
 CREATE TABLE IF NOT EXISTS trivia_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, category TEXT, message TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
@@ -112,7 +117,7 @@ CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
-foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
+foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'hearts_full_at INTEGER DEFAULT 0', 'last_heart_push_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
@@ -137,6 +142,8 @@ $fcols = array_column($pdo->query('PRAGMA table_info(trivia_feedback)')->fetchAl
 if (!in_array('rating', $fcols)) $pdo->exec('ALTER TABLE trivia_feedback ADD COLUMN rating INTEGER DEFAULT 0');
 $acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
 if (!in_array('notified', $acols)) $pdo->exec('ALTER TABLE airtime_requests ADD COLUMN notified INTEGER DEFAULT 0');
+$racols = array_column($pdo->query('PRAGMA table_info(rank_alerts)')->fetchAll(), 'name');
+if (!in_array('kind', $racols)) $pdo->exec("ALTER TABLE rank_alerts ADD COLUMN kind TEXT DEFAULT 'rank'");
 
 
 function seed_questions($pdo, $file) {
@@ -144,10 +151,23 @@ function seed_questions($pdo, $file) {
     if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
     $rows = include $file;
     if (!is_array($rows)) return 0;
-    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)');
+    $st = $pdo->prepare("INSERT INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(hash) DO UPDATE SET
+            explanation=CASE WHEN trivia_questions.explanation IS NULL OR trivia_questions.explanation='' THEN excluded.explanation ELSE trivia_questions.explanation END,
+            source=CASE WHEN trivia_questions.source IS NULL OR trivia_questions.source='' THEN excluded.source ELSE trivia_questions.source END,
+            source_url=CASE WHEN trivia_questions.source_url IS NULL OR trivia_questions.source_url='' THEN excluded.source_url ELSE trivia_questions.source_url END");
     $n = 0;
-    foreach ($rows as $r) { $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4]); }
+    foreach ($rows as $r) {
+        $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4], (string)($r[5] ?? ''), (string)($r[6] ?? ''), (string)($r[7] ?? ''));
+    }
     return $n;
+}
+function seed_proverb_questions($pdo) {
+    $st = $pdo->prepare("SELECT COUNT(*) total, SUM(CASE WHEN explanation IS NULL OR explanation='' OR source IS NULL OR source='' THEN 1 ELSE 0 END) missing FROM trivia_questions WHERE category=?");
+    $st->execute(['Proverbs & Idioms']);
+    $row = $st->fetch();
+    if ((int)$row['total'] >= 50 && (int)$row['missing'] === 0) return 0;
+    return seed_questions($pdo, __DIR__ . '/trivia-proverbs-seed.php');
 }
 function norm_words($q) {
     static $stop = ['the','a','an','of','in','on','is','was','which','what','who','where','when','how','did','does','do','to','and','for','by','with','at','as','from','that','this','these','are','were','be','has','have','had','it','its','or','name','following','called','known'];
@@ -204,6 +224,7 @@ function gemini_json($cfg, $model, $prompt, $temperature = 0.7) {
     return array_values($list);
 }
 if ((int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'] === 0) seed_questions($pdo, __DIR__ . '/trivia-seed.php');
+seed_proverb_questions($pdo);
 
 function balance($pdo, $uid) { $s = $pdo->prepare('SELECT COALESCE(SUM(delta),0) b FROM coin_ledger WHERE user_id=?'); $s->execute([$uid]); return (int)$s->fetch()['b']; }
 function credit($pdo, $uid, $d, $why) { $pdo->prepare('INSERT INTO coin_ledger (user_id,delta,reason,created_at) VALUES (?,?,?,?)')->execute([$uid, $d, $why, time()]); }
@@ -311,7 +332,7 @@ function sync_hearts($pdo, $u) {
     $now = time();
     if ($h >= MAX_HEARTS) return ['hearts' => MAX_HEARTS, 'nextHeartIn' => 0];
     if ($upd <= 0) {
-        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$h, $now, $u['id']]);
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')->execute([$h, $now, $u['id']]);
         return ['hearts' => $h, 'nextHeartIn' => HEART_REGEN_SEC];
     }
     $elapsed = max(0, $now - $upd);
@@ -319,11 +340,83 @@ function sync_hearts($pdo, $u) {
     if ($gained > 0) {
         $newH = min(MAX_HEARTS, $h + $gained);
         $newUpd = ($newH >= MAX_HEARTS) ? 0 : ($upd + $gained * HEART_REGEN_SEC);
-        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$newH, $newUpd, $u['id']]);
+        $fullAt = ($newH >= MAX_HEARTS) ? $now : 0;
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=? WHERE id=?')->execute([$newH, $newUpd, $fullAt, $u['id']]);
         $h = $newH; $upd = $newUpd;
     }
     $nextIn = ($h >= MAX_HEARTS) ? 0 : max(1, HEART_REGEN_SEC - ($now - $upd));
     return ['hearts' => $h, 'nextHeartIn' => $nextIn];
+}
+function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false, $kind = 'alert') {
+    $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?');
+    $subs->execute([$userId]);
+    $endpoints = $subs->fetchAll();
+    if (!$endpoints && !$allowEmail) return false;
+    $pdo->prepare('INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)')->execute([$userId, $kind, $title, $body, time()]);
+    $pushed = false;
+    foreach ($endpoints as $endpoint) {
+        if (send_vapid_ping($endpoint['endpoint'], $dataDir)) $pushed = true;
+    }
+    if (!$pushed && $allowEmail) {
+        $user = $pdo->prepare('SELECT email,name FROM trivia_users WHERE id=?');
+        $user->execute([$userId]);
+        $row = $user->fetch();
+        if (!empty($row['email'])) {
+            @send_rank_email($row['email'], $row['name'] ?? '', $title, $body, $dataDir);
+            return true;
+        }
+    }
+    return $pushed;
+}
+function maybe_send_hearts_full_push($pdo, $userId, $dataDir, $force = false) {
+    $st = $pdo->prepare('SELECT id,hearts,last_heart_push_at,last_seen,notify_opt_in FROM trivia_users WHERE id=?');
+    $st->execute([$userId]);
+    $u = $st->fetch();
+    if (!$u || (int)$u['hearts'] < MAX_HEARTS || (int)($u['notify_opt_in'] ?? 0) !== 1) return false;
+    $now = time();
+    if (!$force && (int)($u['last_seen'] ?? 0) >= $now - HEART_PUSH_OFFLINE_SEC) return false;
+    if ((int)($u['last_heart_push_at'] ?? 0) > $now - HEART_PUSH_COOLDOWN) return false;
+    $sent = send_push_alert($pdo, $userId, '❤️ Your hearts are full on 3VIA!', 'You have 5 hearts waiting. Jump back in and keep your streak alive.', $dataDir, false, 'hearts');
+    $pdo->prepare('UPDATE trivia_users SET last_heart_push_at=? WHERE id=?')->execute([$now, $userId]);
+    return $sent;
+}
+function heart_push_tick($pdo, $dataDir) {
+    $lockFile = $dataDir . '/heart_push_tick.lock';
+    $existed = file_exists($lockFile);
+    $fp = @fopen($lockFile, 'c');
+    if (!$fp) return;
+    if (!flock($fp, LOCK_EX | LOCK_NB)) { fclose($fp); return; }
+    clearstatcache(true, $lockFile);
+    $now = time();
+    $last = $existed ? (int)@filemtime($lockFile) : 0;
+    if ($last > 0 && $now - $last < 300) { flock($fp, LOCK_UN); fclose($fp); return; }
+    @touch($lockFile);
+    try {
+        $st = $pdo->prepare("SELECT u.id FROM trivia_users u
+            WHERE u.notify_opt_in=1 AND u.hearts < ? AND u.hearts_updated_at > 0
+              AND (u.hearts_updated_at + (? - u.hearts) * ?) <= ?
+              AND u.last_seen < ?
+              AND (u.last_heart_push_at=0 OR u.last_heart_push_at < ?)
+              AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id=u.id)
+            LIMIT 5");
+        $st->execute([MAX_HEARTS, MAX_HEARTS, HEART_REGEN_SEC, $now, $now - HEART_PUSH_OFFLINE_SEC, $now - HEART_PUSH_COOLDOWN]);
+        $ids = array_column($st->fetchAll(), 'id');
+        $up = $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=0, hearts_full_at=? WHERE id=? AND hearts < ? AND hearts_updated_at > 0');
+        foreach ($ids as $id) {
+            try {
+                $up->execute([MAX_HEARTS, $now, $id, MAX_HEARTS]);
+                if ($up->rowCount() !== 1) continue;
+                maybe_send_hearts_full_push($pdo, $id, $dataDir, false);
+            } catch (Throwable $e) {
+                // Best-effort background job; retry on the next tick.
+            }
+        }
+    } catch (Throwable $e) {
+        // Never break the API because a background push tick could not run.
+    } finally {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
 }
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
@@ -447,7 +540,13 @@ if ($action === 'pending_push') {
     out(['alert' => null]);
 }
 
+if ($action === 'heart_push_tick') {
+    heart_push_tick($pdo, $dataDir);
+    out(['ok' => true]);
+}
+
 if ($action === 'pulse') {
+    heart_push_tick($pdo, $dataDir);
     $since = time() - 900;
     $realOnline = (int)$pdo->query("SELECT COUNT(*) c FROM trivia_users WHERE last_seen >= $since")->fetch()['c'];
     // Smooth time-of-day baseline (Lagos time) so the lobby feels lively early on; drifts gently every 3 mins
@@ -773,7 +872,7 @@ function daily_set($pdo) {
     foreach ($rows as $r) $byCat[$r['category']][] = $r;
     $cats = array_keys($byCat); shuffle($cats);
     // Keep one Nigerian-flavoured question in each daily set when possible.
-    $naija = array_values(array_intersect($cats, ['Naija Culture', 'Football', 'Music', 'Movies']));
+    $naija = array_values(array_intersect($cats, ['Naija Culture', 'Football', 'Music', 'Movies', 'Proverbs & Idioms']));
     $first = $naija ? $naija[array_rand($naija)] : (array_shift($cats) ?: '');
     $chosen = $first !== '' ? [$first] : [];
     foreach ($cats as $cat) {
@@ -869,6 +968,10 @@ if ($action === 'heartbeat') {
 if ($action === 'set_notify') {
     $on = !empty(body()['enabled']) ? 1 : 0;
     $pdo->prepare('UPDATE trivia_users SET notify_opt_in=? WHERE id=?')->execute([$on, $uid]);
+    if (!$on) {
+        $pdo->prepare('DELETE FROM push_subscriptions WHERE user_id=?')->execute([$uid]);
+        $pdo->prepare('DELETE FROM rank_alerts WHERE user_id=? AND read_at=0')->execute([$uid]);
+    }
     out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
@@ -880,13 +983,19 @@ if ($action === 'refill_hearts') {
         $today = date('Y-m-d');
         if (($user['last_heart_share_day'] ?? '') === $today) fail('Share refill already used today', 409);
         $newH = min(MAX_HEARTS, $hs['hearts'] + 2);
-        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, last_heart_share_day=? WHERE id=?')
-            ->execute([$newH, $newH >= MAX_HEARTS ? 0 : time(), $today, $uid]);
+        $now = time();
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=?, last_heart_share_day=? WHERE id=?')
+            ->execute([$newH, $newH >= MAX_HEARTS ? 0 : $now, $newH >= MAX_HEARTS ? $now : 0, $today, $uid]);
+        if ($newH >= MAX_HEARTS) {
+            try { maybe_send_hearts_full_push($pdo, $uid, $dataDir, true); } catch (Throwable $e) { /* refill already succeeded */ }
+        }
         out(['ok' => true, 'added' => $newH - $hs['hearts'], 'user' => public_user($pdo, reload_user($pdo, $uid))]);
     } else {
         if (balance($pdo, $uid) < COST_REFILL_HEARTS) fail('Not enough coins (need ' . COST_REFILL_HEARTS . ')', 402);
         credit($pdo, $uid, -COST_REFILL_HEARTS, 'refill_hearts');
-        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=0 WHERE id=?')->execute([MAX_HEARTS, $uid]);
+        $now = time();
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=0, hearts_full_at=? WHERE id=?')->execute([MAX_HEARTS, $now, $uid]);
+        try { maybe_send_hearts_full_push($pdo, $uid, $dataDir, true); } catch (Throwable $e) { /* refill already succeeded */ }
         out(['ok' => true, 'user' => public_user($pdo, reload_user($pdo, $uid))]);
     }
 }
@@ -1137,10 +1246,15 @@ if ($action === 'daily_answer') {
     $upd->execute([json_encode($answers), $newIndex, $completed ? time() : 0, $completed ? 'completed' : 'in_progress',
         $right ? 1 : 0, $newEarned, $completed ? time() : null, $attempt['id'], $idx]);
     if ($upd->rowCount() !== 1) fail('This question was already answered', 409);
+    $prevWeekly = weekly_score_for($pdo, $uid);
     if ($earned > 0) credit($pdo, $uid, $earned, 'daily_correct');
     if ($completed) {
         credit($pdo, $uid, DAILY_COMPLETE_BONUS, 'daily_complete');
         daily_streak_update($pdo, $uid);
+    }
+    if ($earned > 0) {
+        $newWeekly = weekly_score_for($pdo, $uid);
+        try { check_rank_drops($pdo, $user, $prevWeekly, $newWeekly, $dataDir); } catch (Throwable $e) { /* best-effort alert */ }
     }
     $masteryUp = update_category_mastery($pdo, $uid, (string)$q['category'], $right);
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => $earned + $bonus];
@@ -1167,32 +1281,29 @@ function weekly_score_for($pdo, $uid) {
 }
 function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
     if ($newScore <= $prevScore) return;
-    $st = $pdo->prepare("SELECT u.id, u.email, u.name, COALESCE(SUM(l.delta),0) AS score
+    $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.notify_opt_in, u.last_seen, COALESCE(SUM(l.delta),0) AS score
         FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
         WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=?
         GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
     $st->execute([week_start()]); $board = $st->fetchAll();
     $actorFirst = explode(' ', trim((string)$actor['name']))[0] ?: 'Someone';
-    $cooldown = time() - 21600; // 6 hours
+    $now = time();
+    $cooldown = $now - RANK_PUSH_COOLDOWN;
     foreach ($board as $idx => $row) {
         if ($row['id'] === $actor['id']) continue;
+        if ((int)($row['notify_opt_in'] ?? 0) !== 1) continue;
+        if ((int)($row['last_seen'] ?? 0) >= $now - RANK_PUSH_OFFLINE_SEC) continue; // they are online; no push needed
         $sc = (int)$row['score'];
         // Overtaken: their score was >= actor's old score and is now < actor's new score
         if ($sc >= $prevScore && $sc < $newScore) {
             $newRank = $idx + 1;
-            $recent = $pdo->prepare('SELECT 1 FROM rank_alerts WHERE user_id=? AND sent_at>=? LIMIT 1');
+            $recent = $pdo->prepare("SELECT 1 FROM rank_alerts WHERE user_id=? AND kind='rank' AND sent_at>=? LIMIT 1");
             $recent->execute([$row['id'], $cooldown]);
             if ($recent->fetch()) continue;
             $diff = $newScore - $sc;
             $title = "🔥 You dropped to #$newRank on 3VIA!";
-            $body = "$actorFirst just passed you on this week's leaderboard! You're only $diff coins behind — jump back in and reclaim your spot.";
-            $pdo->prepare('INSERT INTO rank_alerts (user_id,title,body,sent_at) VALUES (?,?,?,?)')->execute([$row['id'], $title, $body, time()]);
-            $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?'); $subs->execute([$row['id']]); $eps = $subs->fetchAll();
-            $pushed = false;
-            foreach ($eps as $e) { if (send_vapid_ping($e['endpoint'], $dataDir)) $pushed = true; }
-            if (!$pushed && !empty($row['email'])) {
-                @send_rank_email($row['email'], $row['name'], $title, $body, $dataDir);
-            }
+            $body = "While you were away, $actorFirst passed you on this week's leaderboard. You're only $diff coins behind — jump back in and reclaim your spot.";
+            try { send_push_alert($pdo, $row['id'], $title, $body, $dataDir, true, 'rank'); } catch (Throwable $e) { /* never break the answer flow */ }
         }
     }
 }
@@ -1224,7 +1335,6 @@ if ($action === 'answer') {
         $totalEarn = $earn + $speedBonus + $comboBonus;
         $prevWeekly = weekly_score_for($pdo, $uid);
         credit($pdo, $uid, $totalEarn, 'correct_L' . $run['level']);
-        check_rank_drops($pdo, $user, $prevWeekly, $prevWeekly + $totalEarn, $dataDir);
         $res['earned'] = $totalEarn; $res['speedBonus'] = $speedBonus; $res['combo'] = $combo; $res['comboBonus'] = $comboBonus;
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
@@ -1238,6 +1348,8 @@ if ($action === 'answer') {
             $res['earned'] += $champBonus; $res['champion'] = true;
             if ($champBonus < 1000) $res['championRepeat'] = true;
         }
+        $newWeekly = weekly_score_for($pdo, $uid);
+        try { check_rank_drops($pdo, $user, $prevWeekly, $newWeekly, $dataDir); } catch (Throwable $e) { /* best-effort alert */ }
         $run['level']++; $run['combo'] = $combo;
         $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]);
         next_question($pdo, $run, $uid, true);
@@ -1245,7 +1357,7 @@ if ($action === 'answer') {
         $hs = sync_hearts($pdo, $user);
         $newH = max(0, $hs['hearts'] - 1);
         $newUpd = ($hs['hearts'] >= MAX_HEARTS) ? time() : (int)($user['hearts_updated_at'] ?: time());
-        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$newH, $newUpd, $uid]);
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')->execute([$newH, $newUpd, $uid]);
         $res['heartLost'] = true;
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
         end_run($pdo, $run, $uid, 'lost');

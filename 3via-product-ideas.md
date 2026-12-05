@@ -1,4 +1,4 @@
-The short version: **more questions won’t make 3VIA more addictive — the moments after the answer and between sessions will.** You already have the hard parts: a fast 15-level ladder, real airtime rewards, lifelines, checkpoints, referrals, weekly leaderboard, share cards, 19 categories and 1,526 questions. The next jump is turning a single-player quiz into a **daily habit + learning loop + social game**.
+The short version: **more questions won’t make 3VIA more addictive — the moments after the answer and between sessions will.** You already have the hard parts: a fast 15-level ladder, real airtime rewards, lifelines, checkpoints, referrals, weekly leaderboard, share cards, 20 categories and 1,576 questions. The next jump is turning a single-player quiz into a **daily habit + learning loop + social game**.
 
 ## What’s already working
 
@@ -23,7 +23,7 @@ The gaps are mostly **between runs**: there’s no daily gameplay reason to retu
 
 This is the biggest missing piece, and it doesn’t require turning the game into school.
 
-- **Add a one-line explanation and source after each reveal.** Right now the result screen says “Correct” or “Not quite.” Add “Why: …” and an optional “Learn more” link. Store `explanation` and `source` on `trivia_questions`, update the generator prompt to return them, and backfill the existing bank in batches. **✅ Done — all 1,526 live questions now have an explanation and source, shown in both the Neo and Classic result screens.**
+- **Add a one-line explanation and source after each reveal.** Right now the result screen says “Correct” or “Not quite.” Add “Why: …” and an optional “Learn more” link. Store `explanation` and `source` on `trivia_questions`, update the generator prompt to return them, and backfill the existing bank in batches. **✅ Done — all 1,576 live questions now have an explanation and source, shown in both the Neo and Classic result screens.**
 - **Post-run review.** After a failed run: “You missed 3 questions. Here’s what to remember,” with the correct answers and facts. This turns failure into progress and gives players a reason to care about the questions rather than just the coins.
 - **Spaced repetition.** Resurface missed questions after 1, 3 and 7 days in a small “Review” queue, with a few coins for getting them right. This is the Duolingo/Anki retention loop, and it makes the educational value real rather than cosmetic.
 - ✅ **Category mastery.** Shipped — track accuracy per category and award Bronze/Silver/Gold/Platinum/Master badges, with Gold+ titles like Science Scholar, Football Fanatic, and Naija Culture Historian. Only ladder and Daily Challenge answers count, giving long-term goals beyond level 15 and encouraging players to explore categories they normally avoid.
@@ -46,18 +46,18 @@ This is the biggest missing piece, and it doesn’t require turning the game int
 - **Quests/missions.** Daily and weekly goals: answer 10 Science questions, get 5 in a row, try a new category, reach level 10. Rewards: coins, lifelines, streak freezes, cosmetics. Quests also nudge educational breadth.
 - **Endgame and prestige.** After level 15, give champions a **Champion League**, prestige stars, or a seasonal ladder. Right now the game effectively ends at 15; top players need a next goal.
 - **Streaks with a freeze/repair option.** Track a play streak, not just a login streak, and let players earn one streak freeze through quests/referrals. This is proven retention mechanics without being punishing.
-- ✅ **Smart notifications.** (Shipped: opt-in Streak & Weekly Alerts toggle inside Settings.) Daily quiz ready, streak about to expire, friend challenge received. Opt-in, frequency-capped, and off by default if you want to be respectful.
+- ✅ **Smart notifications.** (Shipped: opt-in Hearts & Rank Alerts toggle inside Settings.) Hearts-full re-engagement pushes and rank-drop pushes when someone overtakes an offline player, both frequency-capped. Next: daily quiz ready, streak about to expire, friend challenge received.
 - **Guest mode / better onboarding.** A 3-question free trial before Google sign-in could reduce friction, then “sign in to save your coins and streak.” An interest picker for the first run would also make the experience feel personal.
 
 ## What I’d prioritize
 
 **Now — highest impact, lowest effort**
-1. ✅ **Explanations + sources on every question reveal.** Done — stored on every question, shown after each answer, and backfilled across all 1,526 questions.
+1. ✅ **Explanations + sources on every question reveal.** Done — stored on every question, shown after each answer, and backfilled across all 1,576 questions.
 2. ✅ **Daily Challenge with a streak and shareable result grid.** Done — five questions, same for everyone, 30 seconds each, one attempt per day, a separate daily streak, 10 coins per correct answer + a 25-coin completion bonus, and a Wordle-style result share.
 3. ✅ Combo multiplier + speed bonus (shipped). Still open: “bank or risk it” at checkpoints.
 4. ✅ Question report button + admin review queue (shipped). Still open: per-question answer % statistics.
 5. ✅ Friend challenge links (shipped).
-6. ✅ Category Mastery badges for all 19 categories, with tier-up feedback in the ladder and Daily Challenge (shipped).
+6. ✅ Category Mastery badges for all 20 categories, with tier-up feedback in the ladder and Daily Challenge (shipped).
 
 **Next — the retention layer**
 - Post-run review and spaced repetition.
