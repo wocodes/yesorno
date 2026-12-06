@@ -5,7 +5,7 @@ import { PlayerAvatar } from './Presence';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
-  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery') => void;
+  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends') => void;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -18,7 +18,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery') => { setOpen(false); onOpen(p); };
+  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends') => { setOpen(false); onOpen(p); };
 
   return (
     <div className="relative" ref={ref}>
@@ -39,6 +39,10 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
           </button>
           <button onClick={() => pick('mastery')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
             <span>🎓</span><span>Category Mastery</span>
+          </button>
+          <button onClick={() => pick('friends')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+            <span>👥</span><span className="flex-1">Friends</span>
+            {(user.friendRequests ?? 0) > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-black text-white">{user.friendRequests}</span>}
           </button>
           <button onClick={() => pick('settings')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
             <span>⚙️</span><span>Settings</span>

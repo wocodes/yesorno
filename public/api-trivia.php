@@ -35,6 +35,10 @@ const RANK_PUSH_OFFLINE_SEC = 300; // 5 minutes
 const ONLINE_WINDOW_SEC = 300; // 5 minutes of inactivity before a player appears offline
 const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
+const FRIEND_HELP_ONLINE_SEC = 5;
+const FRIEND_HELP_OFFLINE_SEC = 10;
+const FRIEND_HELP_COST = 10;
+const FRIEND_SHARE_PAUSE_SEC = 30;
 const SPEED_BONUS_SEC = 5;
 const SPEED_BONUS_COINS = 5;
 const COMBO_BONUS_COINS = 10;
@@ -115,6 +119,12 @@ CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id 
 CREATE TABLE IF NOT EXISTS challenge_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, user_id TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER DEFAULT 0, score INTEGER DEFAULT 0, status TEXT DEFAULT 'in_progress', completed_at INTEGER, created_at INTEGER, UNIQUE(code, user_id));
 CREATE TABLE IF NOT EXISTS daily_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, day TEXT, qids TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER, status TEXT DEFAULT 'in_progress', correct_count INTEGER DEFAULT 0, earned INTEGER DEFAULT 0, completed_at INTEGER, created_at INTEGER, UNIQUE(user_id, day));
 CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
+CREATE TABLE IF NOT EXISTS trivia_friendships (id INTEGER PRIMARY KEY AUTOINCREMENT, user_a TEXT NOT NULL, user_b TEXT NOT NULL, requested_by TEXT NOT NULL, status TEXT DEFAULT 'pending', blocked_by TEXT DEFAULT '', created_at INTEGER, updated_at INTEGER, UNIQUE(user_a, user_b));
+CREATE INDEX IF NOT EXISTS idx_tf_a ON trivia_friendships(user_a, status);
+CREATE INDEX IF NOT EXISTS idx_tf_b ON trivia_friendships(user_b, status);
+CREATE TABLE IF NOT EXISTS friend_help_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, requester_id TEXT NOT NULL, helper_id TEXT, run_id INTEGER NOT NULL, qid INTEGER NOT NULL, mode TEXT NOT NULL, status TEXT DEFAULT 'pending', answer_index INTEGER, seconds_added INTEGER DEFAULT 0, order_json TEXT DEFAULT '[]', removed_json TEXT DEFAULT '[]', created_at INTEGER, expires_at INTEGER, answered_at INTEGER, UNIQUE(run_id, qid));
+CREATE INDEX IF NOT EXISTS idx_fhr_helper ON friend_help_requests(helper_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_fhr_requester ON friend_help_requests(requester_id, status, created_at);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
@@ -136,8 +146,11 @@ foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
 }
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
-foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0'] as $def) {
-    if (!in_array(explode(' ', $def)[0], $trcols)) $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def");
+foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $trcols)) {
+        try { $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def"); }
+        catch (Throwable $e) { /* another concurrent request already added it */ }
+    }
 }
 $fcols = array_column($pdo->query('PRAGMA table_info(trivia_feedback)')->fetchAll(), 'name');
 if (!in_array('rating', $fcols)) $pdo->exec('ALTER TABLE trivia_feedback ADD COLUMN rating INTEGER DEFAULT 0');
@@ -423,13 +436,18 @@ function heart_push_tick($pdo, $dataDir) {
         fclose($fp);
     }
 }
+function friend_request_count($pdo, $uid) {
+    $st = $pdo->prepare("SELECT COUNT(*) c FROM trivia_friendships WHERE status='pending' AND requested_by<>? AND (user_a=? OR user_b=?)");
+    $st->execute([$uid, $uid, $uid]);
+    return (int)$st->fetch()['c'];
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
     $n = (int)$r->fetch()['c'];
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'paidAlerts' => (function() use ($pdo, $u) {
@@ -538,11 +556,13 @@ if ($action === 'pending_push') {
     if ($ep === '') out(['alert' => null]);
     $st = $pdo->prepare('SELECT user_id FROM push_subscriptions WHERE endpoint=?'); $st->execute([$ep]); $sub = $st->fetch();
     if (!$sub) out(['alert' => null]);
-    $al = $pdo->prepare('SELECT id, title, body FROM rank_alerts WHERE user_id=? AND read_at=0 ORDER BY id DESC LIMIT 1');
+    $al = $pdo->prepare('SELECT id, kind, title, body FROM rank_alerts WHERE user_id=? AND read_at=0 ORDER BY id DESC LIMIT 1');
     $al->execute([$sub['user_id']]); $row = $al->fetch();
     if ($row) {
         $pdo->prepare('UPDATE rank_alerts SET read_at=? WHERE id=?')->execute([time(), $row['id']]);
-        out(['alert' => ['title' => $row['title'], 'body' => $row['body'], 'url' => '/trivia/']]);
+        $url = '/trivia/';
+        if (in_array($row['kind'], ['friend_request', 'friend_accept'], true)) $url = '/trivia/?friends=1';
+        out(['alert' => ['title' => $row['title'], 'body' => $row['body'], 'url' => $url]]);
     }
     out(['alert' => null]);
 }
@@ -597,7 +617,7 @@ if ($action === 'leaderboard') {
         out(['leaders' => $st->fetchAll(), 'period' => 'states', 'endsAt' => week_start() + 7 * 86400]);
     }
     if ($period === 'week') {
-        $st = $pdo->prepare("SELECT u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        $st = $pdo->prepare("SELECT u.id, u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
             WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
         $rows = array_map(function($r) use ($now) {
@@ -607,7 +627,7 @@ if ($action === 'leaderboard') {
         }, $st->fetchAll());
         out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
-    $rows = $pdo->query('SELECT name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    $rows = $pdo->query('SELECT id, name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
     $rows = array_map(function($r) use ($now) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         unset($r['last_seen']);
@@ -821,16 +841,94 @@ function active_run($pdo, $uid) {
     $s = $pdo->prepare("SELECT * FROM trivia_runs WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1"); $s->execute([$uid]);
     return $s->fetch();
 }
+function friend_pair($a, $b) {
+    return strcmp((string)$a, (string)$b) < 0 ? [(string)$a, (string)$b] : [(string)$b, (string)$a];
+}
+function friend_user_payload($row) {
+    return [
+        'id' => (string)$row['id'],
+        'name' => (string)$row['name'],
+        'avatar' => (string)($row['avatar'] ?? ''),
+        'online' => user_is_online((int)($row['last_seen'] ?? 0)),
+        'rank' => rank_for((int)($row['best_level'] ?? 0), (int)($row['total_correct'] ?? 0)),
+        'state' => (string)($row['state'] ?? ''),
+    ];
+}
+function run_pause_state($run, $now = null) {
+    $now = $now ?? time();
+    $started = (int)($run['cur_started'] ?? 0);
+    $pausedSec = max(0, (int)($run['cur_paused_sec'] ?? 0));
+    $pauseStarted = (int)($run['cur_pause_started'] ?? 0);
+    $pauseNow = $pauseStarted > 0 ? min(FRIEND_SHARE_PAUSE_SEC, max(0, $now - $pauseStarted)) : 0;
+    $paused = $pauseStarted > 0 && ($now - $pauseStarted) < FRIEND_SHARE_PAUSE_SEC;
+    $effectivePaused = $pausedSec + $pauseNow;
+    $elapsed = $started > 0 ? max(0, $now - $started - $effectivePaused) : 0;
+    return [
+        'elapsed' => $elapsed,
+        'paused' => $paused,
+        'pauseNow' => $pauseNow,
+        'effectivePaused' => $effectivePaused,
+        'pauseRemaining' => $paused ? max(0, FRIEND_SHARE_PAUSE_SEC - ($now - $pauseStarted)) : 0,
+    ];
+}
+function expire_help_requests($pdo, $runId, $qid = null) {
+    if ($qid !== null) {
+        $st = $pdo->prepare("UPDATE friend_help_requests SET status='expired' WHERE run_id=? AND qid=? AND status IN ('pending','shared')");
+        $st->execute([$runId, $qid]);
+    } else {
+        $st = $pdo->prepare("UPDATE friend_help_requests SET status='expired' WHERE run_id=? AND status IN ('pending','shared')");
+        $st->execute([$runId]);
+    }
+}
+function friend_help_payload($pdo, $run) {
+    $qid = (int)($run['cur_qid'] ?? 0);
+    if (!$qid) return null;
+    $st = $pdo->prepare('SELECT h.*, u.name helper_name, u.avatar helper_avatar, u.last_seen helper_last_seen, u.best_level helper_best, u.total_correct helper_total, u.state helper_state
+        FROM friend_help_requests h LEFT JOIN trivia_users u ON u.id=h.helper_id
+        WHERE h.run_id=? AND h.qid=? ORDER BY h.id DESC LIMIT 1');
+    $st->execute([(int)$run['id'], $qid]);
+    $h = $st->fetch();
+    if (!$h) return null;
+    $status = (string)$h['status'];
+    if ($status === 'pending' && (int)$h['expires_at'] > 0 && time() > (int)$h['expires_at']) $status = 'expired';
+    $helper = null;
+    if (!empty($h['helper_id'])) {
+        $helper = friend_user_payload([
+            'id' => $h['helper_id'], 'name' => $h['helper_name'], 'avatar' => $h['helper_avatar'],
+            'last_seen' => $h['helper_last_seen'], 'best_level' => $h['helper_best'],
+            'total_correct' => $h['helper_total'], 'state' => $h['helper_state'],
+        ]);
+    }
+    return [
+        'id' => (int)$h['id'],
+        'mode' => (string)$h['mode'],
+        'status' => $status,
+        'answerIndex' => $h['answer_index'] !== null ? (int)$h['answer_index'] : null,
+        'secondsAdded' => (int)$h['seconds_added'],
+        'helper' => $helper,
+    ];
+}
 function run_view($pdo, $run, $user) {
     $baseSec = question_seconds_for((int)$run['level']);
-    $totalSec = $baseSec + (int)($run['cur_extra_sec'] ?? 0);
+    $totalSec = $baseSec + (int)($run['cur_extra_sec'] ?? 0) + (int)($run['cur_help_sec'] ?? 0);
+    $pause = run_pause_state($run);
+    $hu = $pdo->prepare('SELECT COUNT(*) c FROM friend_help_requests WHERE run_id=?'); $hu->execute([(int)$run['id']]);
+    $helpUsed = (int)$hu->fetch()['c'];
     $dispMax = max(MAX_LEVEL, (int)(ceil((int)$run['level'] / 5) * 5));
-    $out = ['level' => (int)$run['level'], 'maxLevel' => $dispMax, 'status' => $run['status'], 'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0), 'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0, 'user' => public_user($pdo, $user)];
+    $out = [
+        'level' => (int)$run['level'], 'maxLevel' => $dispMax, 'status' => $run['status'],
+        'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0),
+        'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0,
+        'paused' => $pause['paused'], 'pauseRemaining' => $pause['pauseRemaining'],
+        'helpUsed' => $helpUsed, 'helpCost' => $helpUsed > 0 ? FRIEND_HELP_COST : 0,
+        'help' => friend_help_payload($pdo, $run), 'user' => public_user($pdo, $user),
+    ];
     if ($run['cur_qid']) {
         $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
         $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
-        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => ((int)$run['cur_started'] > 0) ? max(0, $totalSec - (time() - (int)$run['cur_started'])) : $totalSec];
+        $secondsLeft = ((int)$run['cur_started'] > 0) ? max(0, $totalSec - $pause['elapsed']) : $totalSec;
+        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => $secondsLeft];
     }
     return $out;
 }
@@ -873,11 +971,14 @@ function next_question($pdo, &$run, $uid, $deferStart = false) {
     $run['cur_categories'] = json_encode(array_values(array_unique($used)));
     $run['cur_qid'] = $q['id'];
     $started = $deferStart ? 0 : time();
-    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=?, cur_extra_sec=0 WHERE id=?')->execute([$q['id'], json_encode($order), $started, '[]', $run['cur_categories'], $run['id']]);
+    expire_help_requests($pdo, (int)$run['id']);
+    $pdo->prepare('UPDATE trivia_runs SET cur_qid=?, cur_order=?, cur_started=?, cur_removed=?, cur_categories=?, cur_extra_sec=0, cur_help_sec=0, cur_pause_started=0, cur_paused_sec=0 WHERE id=?')->execute([$q['id'], json_encode($order), $started, '[]', $run['cur_categories'], $run['id']]);
     $pdo->prepare('INSERT INTO trivia_seen (user_id,qid,seen_at) VALUES (?,?,?)')->execute([$uid, $q['id'], time()]);
     $run['cur_order'] = json_encode($order); $run['cur_started'] = $started; $run['cur_removed'] = '[]'; $run['cur_extra_sec'] = 0;
+    $run['cur_help_sec'] = 0; $run['cur_pause_started'] = 0; $run['cur_paused_sec'] = 0;
 }
 function end_run($pdo, &$run, $uid, $status) {
+    expire_help_requests($pdo, (int)$run['id']);
     $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL WHERE id=?')->execute([$status, $run['id']]);
     $run['status'] = $status; $run['cur_qid'] = null;
 }
@@ -1294,8 +1395,255 @@ if ($action === 'daily_answer') {
     out($res);
 }
 
+if ($action === 'friends_list') {
+    $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
+        FROM trivia_friendships f
+        JOIN trivia_users u ON u.id = CASE WHEN f.user_a=? THEN f.user_b ELSE f.user_a END
+        WHERE (f.user_a=? OR f.user_b=?) AND f.status='accepted'
+        ORDER BY u.last_seen DESC, u.name COLLATE NOCASE LIMIT 200");
+    $st->execute([$uid, $uid, $uid]);
+    $friends = array_map('friend_user_payload', $st->fetchAll());
+
+    $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
+        FROM trivia_friendships f
+        JOIN trivia_users u ON u.id = CASE WHEN f.user_a=? THEN f.user_b ELSE f.user_a END
+        WHERE (f.user_a=? OR f.user_b=?) AND f.status='pending' AND f.requested_by<>?
+        ORDER BY f.id DESC");
+    $st->execute([$uid, $uid, $uid, $uid]);
+    $incoming = array_map(fn($r) => ['requestId' => (int)$r['request_id'], 'user' => friend_user_payload($r), 'createdAt' => (int)$r['requested_at']], $st->fetchAll());
+
+    $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
+        FROM trivia_friendships f
+        JOIN trivia_users u ON u.id = CASE WHEN f.user_a=? THEN f.user_b ELSE f.user_a END
+        WHERE (f.user_a=? OR f.user_b=?) AND f.status='pending' AND f.requested_by=?
+        ORDER BY f.id DESC");
+    $st->execute([$uid, $uid, $uid, $uid]);
+    $outgoing = array_map(fn($r) => ['requestId' => (int)$r['request_id'], 'user' => friend_user_payload($r), 'createdAt' => (int)$r['requested_at']], $st->fetchAll());
+
+    out(['friends' => $friends, 'incoming' => $incoming, 'outgoing' => $outgoing, 'code' => ensure_ref_code($pdo, $user)]);
+}
+
+if ($action === 'friend_request') {
+    $b = body();
+    $target = null;
+    if (!empty($b['userId'])) {
+        $st = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $st->execute([(string)$b['userId']]); $target = $st->fetch();
+    } elseif (!empty($b['code'])) {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$b['code']));
+        if ($code !== '') { $st = $pdo->prepare('SELECT * FROM trivia_users WHERE ref_code=?'); $st->execute([$code]); $target = $st->fetch(); }
+    }
+    if (!$target) fail('Player not found', 404);
+    if ($target['id'] === $uid) fail('That is your own friend code');
+    [$a, $bId] = friend_pair($uid, $target['id']);
+    $st = $pdo->prepare('SELECT * FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1'); $st->execute([$a, $bId]); $existing = $st->fetch();
+    $now = time();
+    if ($existing) {
+        if ($existing['status'] === 'accepted') fail('You are already friends');
+        if ($existing['status'] === 'blocked') fail('Unable to send a friend request');
+        if ($existing['status'] === 'pending') {
+            if ($existing['requested_by'] === $uid) fail('Friend request already sent');
+            $pdo->prepare("UPDATE trivia_friendships SET status='accepted', updated_at=? WHERE id=?")->execute([$now, $existing['id']]);
+            $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
+            try { send_push_alert($pdo, $target['id'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
+            out(['ok' => true, 'status' => 'accepted', 'friendRequests' => friend_request_count($pdo, $uid)]);
+        }
+        $pdo->prepare("UPDATE trivia_friendships SET requested_by=?, status='pending', blocked_by='', updated_at=? WHERE id=?")->execute([$uid, $now, $existing['id']]);
+    } else {
+        $pdo->prepare('INSERT INTO trivia_friendships (user_a,user_b,requested_by,status,blocked_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$a, $bId, $uid, 'pending', '', $now, $now]);
+    }
+    $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
+    try { send_push_alert($pdo, $target['id'], '👥 New friend request', "$myFirst wants to be friends on 3VIA. Open Friends to accept.", $dataDir, false, 'friend_request'); } catch (Throwable $e) { /* best effort */ }
+    out(['ok' => true, 'status' => 'pending', 'friendRequests' => friend_request_count($pdo, $uid)]);
+}
+
+if ($action === 'friend_respond') {
+    $b = body(); $id = (int)($b['id'] ?? 0); $act = strtolower((string)($b['action'] ?? ''));
+    if ($id <= 0 || !in_array($act, ['accept', 'decline', 'block'], true)) fail('Bad request');
+    $st = $pdo->prepare("SELECT * FROM trivia_friendships WHERE id=? AND status='pending'"); $st->execute([$id]); $fr = $st->fetch();
+    if (!$fr) fail('Friend request not found', 404);
+    if ($fr['requested_by'] === $uid) fail('You cannot respond to your own request');
+    if ($fr['user_a'] !== $uid && $fr['user_b'] !== $uid) fail('Friend request not found', 404);
+    $now = time();
+    if ($act === 'accept') {
+        $pdo->prepare("UPDATE trivia_friendships SET status='accepted', updated_at=? WHERE id=?")->execute([$now, $id]);
+        $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
+        try { send_push_alert($pdo, $fr['requested_by'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
+        out(['ok' => true, 'status' => 'accepted', 'friendRequests' => friend_request_count($pdo, $uid)]);
+    }
+    if ($act === 'decline') {
+        $pdo->prepare("UPDATE trivia_friendships SET status='declined', updated_at=? WHERE id=?")->execute([$now, $id]);
+        out(['ok' => true, 'status' => 'declined', 'friendRequests' => friend_request_count($pdo, $uid)]);
+    }
+    $pdo->prepare("UPDATE trivia_friendships SET status='blocked', blocked_by=?, updated_at=? WHERE id=?")->execute([$uid, $now, $id]);
+    out(['ok' => true, 'status' => 'blocked', 'friendRequests' => friend_request_count($pdo, $uid)]);
+}
+
+if ($action === 'friend_remove') {
+    $b = body(); $id = (int)($b['id'] ?? 0); $targetId = (string)($b['userId'] ?? '');
+    if ($id > 0) {
+        $st = $pdo->prepare("SELECT * FROM trivia_friendships WHERE id=? AND status='accepted' AND (user_a=? OR user_b=?)"); $st->execute([$id, $uid, $uid]); $fr = $st->fetch();
+    } elseif ($targetId !== '') {
+        [$a, $bId] = friend_pair($uid, $targetId);
+        $st = $pdo->prepare("SELECT * FROM trivia_friendships WHERE user_a=? AND user_b=? AND status='accepted'"); $st->execute([$a, $bId]); $fr = $st->fetch();
+    } else {
+        fail('Bad request');
+    }
+    if (!$fr) fail('Friend not found', 404);
+    $pdo->prepare('DELETE FROM trivia_friendships WHERE id=?')->execute([$fr['id']]);
+    out(['ok' => true]);
+}
+
+if ($action === 'friend_block') {
+    $b = body(); $targetId = (string)($b['userId'] ?? '');
+    if ($targetId === '' || $targetId === $uid) fail('Bad request');
+    $st = $pdo->prepare('SELECT id FROM trivia_users WHERE id=?'); $st->execute([$targetId]);
+    if (!$st->fetch()) fail('Player not found', 404);
+    [$a, $bId] = friend_pair($uid, $targetId);
+    $now = time();
+    $pdo->prepare("INSERT INTO trivia_friendships (user_a,user_b,requested_by,status,blocked_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)
+        ON CONFLICT(user_a,user_b) DO UPDATE SET status='blocked', blocked_by=excluded.blocked_by, updated_at=excluded.updated_at")
+        ->execute([$a, $bId, $uid, 'blocked', $uid, $now, $now]);
+    out(['ok' => true]);
+}
+
+if ($action === 'friend_help_inbox') {
+    $now = time();
+    $pdo->prepare("UPDATE friend_help_requests SET status='expired' WHERE helper_id=? AND status='pending' AND expires_at<=?")->execute([$uid, $now]);
+    $st = $pdo->prepare("SELECT h.id, h.requester_id, h.mode, h.seconds_added, h.created_at, h.expires_at, h.order_json, h.removed_json,
+            u.name AS requester_name, u.avatar AS requester_avatar, u.last_seen AS requester_last_seen,
+            u.best_level AS requester_best, u.total_correct AS requester_total, u.state AS requester_state,
+            q.category, q.question, q.options
+        FROM friend_help_requests h
+        JOIN trivia_users u ON u.id=h.requester_id
+        JOIN trivia_questions q ON q.id=h.qid
+        WHERE h.helper_id=? AND h.status='pending' AND h.expires_at>?
+        ORDER BY h.id DESC LIMIT 5");
+    $st->execute([$uid, $now]);
+    $list = [];
+    foreach ($st->fetchAll() as $r) {
+        $opts = json_decode($r['options'], true) ?: [];
+        $order = json_decode($r['order_json'] ?: '[]', true) ?: [0, 1, 2, 3];
+        $removed = json_decode($r['removed_json'] ?: '[]', true) ?: [];
+        $shown = [];
+        foreach ($order as $pos => $orig) {
+            if (!isset($opts[$orig])) continue;
+            $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
+        }
+        $list[] = [
+            'id' => (int)$r['id'],
+            'mode' => (string)$r['mode'],
+            'requester' => friend_user_payload([
+                'id' => $r['requester_id'], 'name' => $r['requester_name'], 'avatar' => $r['requester_avatar'],
+                'last_seen' => $r['requester_last_seen'], 'best_level' => $r['requester_best'],
+                'total_correct' => $r['requester_total'], 'state' => $r['requester_state'],
+            ]),
+            'category' => (string)$r['category'],
+            'question' => (string)$r['question'],
+            'options' => $shown,
+            'secondsAdded' => (int)$r['seconds_added'],
+            'secondsLeft' => max(0, (int)$r['expires_at'] - $now),
+            'createdAt' => (int)$r['created_at'],
+        ];
+    }
+    out(['requests' => $list]);
+}
+
+if ($action === 'friend_help_answer') {
+    $b = body(); $id = (int)($b['id'] ?? 0); $choice = $b['choice'] ?? null;
+    if ($id <= 0 || !is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
+    $st = $pdo->prepare("SELECT * FROM friend_help_requests WHERE id=? AND helper_id=? AND status='pending'"); $st->execute([$id, $uid]); $h = $st->fetch();
+    if (!$h) fail('Help request not found or already answered', 404);
+    if ((int)$h['expires_at'] <= time()) {
+        $pdo->prepare("UPDATE friend_help_requests SET status='expired' WHERE id=?")->execute([$id]);
+        fail('This help request has expired', 409);
+    }
+    $removed = json_decode($h['removed_json'] ?: '[]', true) ?: [];
+    if (in_array($choice, $removed, true)) fail('That option is no longer available');
+    $upd = $pdo->prepare("UPDATE friend_help_requests SET status='answered', answer_index=?, answered_at=? WHERE id=? AND status='pending'");
+    $upd->execute([$choice, time(), $id]);
+    if ($upd->rowCount() !== 1) fail('This help request was already answered', 409);
+    out(['ok' => true]);
+}
+
+if ($action === 'friend_help_decline') {
+    $id = (int)(body()['id'] ?? 0);
+    if ($id <= 0) fail('Bad request');
+    $upd = $pdo->prepare("UPDATE friend_help_requests SET status='declined' WHERE id=? AND helper_id=? AND status='pending'");
+    $upd->execute([$id, $uid]);
+    if ($upd->rowCount() !== 1) fail('Help request not found', 404);
+    out(['ok' => true]);
+}
+
 $run = active_run($pdo, $uid);
 if (!$run) fail('No active run', 409);
+
+if ($action === 'friend_help_request') {
+    $b = body();
+    $mode = strtolower((string)($b['mode'] ?? 'friend'));
+    $qid = (int)($run['cur_qid'] ?? 0);
+    if (!$qid) fail('No question to ask help for', 409);
+    if ((int)$run['cur_started'] <= 0) fail('Question not started', 409);
+    $now = time();
+    $st = $pdo->prepare('SELECT id FROM friend_help_requests WHERE run_id=? AND qid=? LIMIT 1'); $st->execute([(int)$run['id'], $qid]);
+    if ($st->fetch()) fail('You already asked for help on this question', 409);
+    $pause = run_pause_state($run, $now);
+    $baseSec = question_seconds_for((int)$run['level']);
+    $totalBefore = $baseSec + (int)($run['cur_extra_sec'] ?? 0) + (int)($run['cur_help_sec'] ?? 0);
+    if ($pause['elapsed'] > $totalBefore + 3) fail('Too late to ask for help', 409);
+    $usedSt = $pdo->prepare('SELECT COUNT(*) c FROM friend_help_requests WHERE run_id=?'); $usedSt->execute([(int)$run['id']]);
+    $helpUsed = (int)$usedSt->fetch()['c'];
+    $cost = $helpUsed > 0 ? FRIEND_HELP_COST : 0;
+    if ($cost > 0 && balance($pdo, $uid) < $cost) fail('Not enough coins', 402);
+    $order = (string)($run['cur_order'] ?: '[]');
+    $removed = (string)($run['cur_removed'] ?: '[]');
+    $ins = $pdo->prepare('INSERT OR IGNORE INTO friend_help_requests (requester_id,helper_id,run_id,qid,mode,status,answer_index,seconds_added,order_json,removed_json,created_at,expires_at,answered_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    if ($mode === 'share') {
+        if ($pause['paused']) fail('Question is already paused', 409);
+        $ins->execute([$uid, null, (int)$run['id'], $qid, 'share', 'shared', null, 0, $order, $removed, $now, $now + FRIEND_SHARE_PAUSE_SEC, null]);
+        if ($ins->rowCount() !== 1) fail('You already asked for help on this question', 409);
+        $pdo->prepare('UPDATE trivia_runs SET cur_pause_started=?, cur_paused_sec=0 WHERE id=?')->execute([$now, (int)$run['id']]);
+        $run['cur_pause_started'] = $now; $run['cur_paused_sec'] = 0;
+        if ($cost > 0) credit($pdo, $uid, -$cost, 'friend_help_share');
+        out(run_view($pdo, $run, reload_user($pdo, $uid)));
+    }
+    if ($mode !== 'friend') fail('Bad help mode');
+    $helperId = (string)($b['helperId'] ?? '');
+    if ($helperId === '') fail('Pick a friend');
+    if ($helperId === $uid) fail('You cannot ask yourself');
+    $st = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $st->execute([$helperId]); $helper = $st->fetch();
+    if (!$helper) fail('Friend not found', 404);
+    [$a, $bId] = friend_pair($uid, $helperId);
+    $st = $pdo->prepare("SELECT id FROM trivia_friendships WHERE user_a=? AND user_b=? AND status='accepted'"); $st->execute([$a, $bId]);
+    if (!$st->fetch()) fail('You can only ask friends for help', 403);
+    if ($pause['paused']) fail('Resume the question first', 409);
+    $online = user_is_online((int)($helper['last_seen'] ?? 0), $now);
+    $seconds = $online ? FRIEND_HELP_ONLINE_SEC : FRIEND_HELP_OFFLINE_SEC;
+    $newHelpSec = (int)($run['cur_help_sec'] ?? 0) + $seconds;
+    $deadline = (int)$run['cur_started'] + $baseSec + (int)($run['cur_extra_sec'] ?? 0) + $newHelpSec;
+    $ins->execute([$uid, $helperId, (int)$run['id'], $qid, $online ? 'online' : 'offline', 'pending', null, $seconds, $order, $removed, $now, $deadline, null]);
+    if ($ins->rowCount() !== 1) fail('You already asked for help on this question', 409);
+    $pdo->prepare('UPDATE trivia_runs SET cur_help_sec=? WHERE id=?')->execute([$newHelpSec, (int)$run['id']]);
+    $run['cur_help_sec'] = $newHelpSec;
+    if ($cost > 0) credit($pdo, $uid, -$cost, 'friend_help');
+    $requesterFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
+    $secondsLeft = max(0, $deadline - time());
+    try { send_push_alert($pdo, $helperId, '👥 Help request', "$requesterFirst needs help on a 3VIA question. You have {$secondsLeft}s to reply.", $dataDir, false, 'friend_help'); } catch (Throwable $e) { /* best effort */ }
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
+
+if ($action === 'friend_help_resume') {
+    $now = time();
+    $pauseStarted = (int)($run['cur_pause_started'] ?? 0);
+    if ($pauseStarted > 0) {
+        $elapsed = min(FRIEND_SHARE_PAUSE_SEC, max(0, $now - $pauseStarted));
+        $newPausedSec = (int)($run['cur_paused_sec'] ?? 0) + $elapsed;
+        $pdo->prepare('UPDATE trivia_runs SET cur_pause_started=0, cur_paused_sec=? WHERE id=?')->execute([$newPausedSec, (int)$run['id']]);
+        $run['cur_pause_started'] = 0; $run['cur_paused_sec'] = $newPausedSec;
+        $pdo->prepare("UPDATE friend_help_requests SET status='resumed' WHERE run_id=? AND qid=? AND mode='share' AND status='shared'")->execute([(int)$run['id'], (int)$run['cur_qid']]);
+    }
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
 
 function weekly_score_for($pdo, $uid) {
     $st = $pdo->prepare("SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE user_id=? AND (reason LIKE 'correct_L%' OR reason='champion' OR reason='daily_correct') AND created_at>=?");
@@ -1337,9 +1685,11 @@ if ($action === 'answer') {
     $order = json_decode($run['cur_order'], true);
     $correctPos = array_search((int)$q['answer'], $order);
     $started = (int)$run['cur_started'];
-    $elapsed = $started > 0 ? max(0, time() - $started) : 0;
-    $maxSec = question_seconds_for((int)$run['level']) + (int)($run['cur_extra_sec'] ?? 0);
+    $pause = run_pause_state($run);
+    $elapsed = $pause['elapsed'];
+    $maxSec = question_seconds_for((int)$run['level']) + (int)($run['cur_extra_sec'] ?? 0) + (int)($run['cur_help_sec'] ?? 0);
     $timedOut = !empty(body()['timeout']) || ($started > 0 && $elapsed > $maxSec + 6);
+    expire_help_requests($pdo, (int)$run['id'], (int)$run['cur_qid']);
     $right = !$timedOut && $choice === $correctPos;
     $res = ['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'earned' => 0, 'speedBonus' => 0, 'combo' => 0, 'comboBonus' => 0];
     $qOpts = json_decode($q['options'], true) ?: [];
@@ -1398,6 +1748,8 @@ if ($action === 'lifeline') {
     if ($type === 'fifty') {
         $removed = json_decode($run['cur_removed'] ?: '[]', true);
         if ($removed) fail('Already used on this question');
+        $asked = $pdo->prepare('SELECT 1 FROM friend_help_requests WHERE run_id=? AND qid=? LIMIT 1'); $asked->execute([(int)$run['id'], (int)$run['cur_qid']]);
+        if ($asked->fetch()) fail('You already asked for help on this question');
         $q = $pdo->prepare('SELECT answer FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]);
         $correctPos = array_search((int)$q->fetch()['answer'], json_decode($run['cur_order'], true));
         $wrong = array_values(array_diff([0, 1, 2, 3], [$correctPos])); shuffle($wrong);
@@ -1405,13 +1757,18 @@ if ($action === 'lifeline') {
         $run['cur_removed'] = json_encode(array_slice($wrong, 0, 2));
     } elseif ($type === 'freeze') {
         if ((int)($run['cur_extra_sec'] ?? 0) > 0) fail('Already frozen on this question');
+        $pause = run_pause_state($run);
+        if ($pause['paused']) fail('Resume the question first');
         $now = time();
         $curStart = (int)$run['cur_started'];
         $baseSec = question_seconds_for((int)$run['level']);
-        $safeStart = ($curStart <= 0 || ($now - $curStart) > $baseSec) ? ($now - $baseSec) : $curStart;
+        $oldTotal = $baseSec + (int)($run['cur_help_sec'] ?? 0);
+        $safeStart = ($curStart <= 0 || $pause['elapsed'] > $oldTotal) ? ($now - $pause['effectivePaused'] - $oldTotal) : $curStart;
         $pdo->prepare('UPDATE trivia_runs SET cur_extra_sec=?, cur_started=? WHERE id=?')->execute([FREEZE_EXTRA_SEC, $safeStart, $run['id']]);
         $run['cur_extra_sec'] = FREEZE_EXTRA_SEC;
         $run['cur_started'] = $safeStart;
+        $newDeadline = $safeStart + $baseSec + FREEZE_EXTRA_SEC + (int)($run['cur_help_sec'] ?? 0);
+        $pdo->prepare("UPDATE friend_help_requests SET expires_at=? WHERE run_id=? AND qid=? AND status='pending'")->execute([$newDeadline, (int)$run['id'], (int)$run['cur_qid']]);
     } else { next_question($pdo, $run, $uid); }
     if ($useFree) { $pdo->prepare("UPDATE trivia_users SET free_lifelines=MAX(0,free_lifelines-1) WHERE id=?")->execute([$uid]); } else { credit($pdo, $uid, -$cost, "lifeline_$type"); }
     out(run_view($pdo, $run, reload_user($pdo, $uid)));

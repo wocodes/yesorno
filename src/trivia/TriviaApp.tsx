@@ -6,6 +6,7 @@ import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
 import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
 import { FriendChallenge } from './FriendChallenge';
+import { FriendsSheet, AskFriendSheet, FriendHelpStatus, HelpInbox } from './Friends';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, HeartsSheet, shareScore, QuestionShareButton } from './Social';
 import type { AnswerShareData } from './Social';
 import { CategoryMastery } from './CategoryMastery';
@@ -26,12 +27,20 @@ try {
 } catch { /* ignore */ }
 const getRef = () => localStorage.getItem('3via_ref') || '';
 const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
-const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1' }; } catch { return { challenge: '', admin: false }; } })();
+const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1' }; } catch { return { challenge: '', admin: false, friends: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; paidAlerts?: { id: number; naira: number; network: string; created_at: number }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string } }
-interface Opt { text: string; removed: boolean }
-interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
-interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; paidAlerts?: { id: number; naira: number; network: string; created_at: number }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
+export interface Opt { text: string; removed: boolean }
+export interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
+export interface FriendHelpState {
+  id: number;
+  mode: string;
+  status: string;
+  answerIndex?: number | null;
+  secondsAdded: number;
+  helper?: { id: string; name: string; avatar: string; online: boolean; rank?: { title: string; badge: string }; state?: string } | null;
+}
+export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null }
 interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
@@ -69,11 +78,11 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [initRating, setInitRating] = useState(0);
-  useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); }, [token]);
+  useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); else if (INITIAL_PARAMS.friends && token) setPanel('friends'); }, [token]);
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
@@ -133,7 +142,8 @@ export default function TriviaApp() {
     return () => clearTimeout(timer);
   }, [token]);
 
-  const applyState = (s: RunState) => { setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds); setPicked(null); setResult(null); };
+  const applyRun = (s: RunState) => { setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds); };
+  const applyState = (s: RunState) => { applyRun(s); setPicked(null); setResult(null); };
 
   const start = async () => {
     setBusy(true);
@@ -146,11 +156,32 @@ export default function TriviaApp() {
   // Countdown
   const answeringRef = useRef(false);
   useEffect(() => {
-    if (!run?.question || result) return;
+    if (!run?.question || result || run.paused) return;
     const t = setInterval(() => setLeft(l => Math.max(0, l - 1)), 1000);
     return () => clearInterval(t);
-  }, [run?.question, result]);
-  useEffect(() => { if (left === 0 && run?.question && !result && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
+  }, [run?.question, result, run?.paused]);
+  useEffect(() => { if (left === 0 && run?.question && !result && !run.paused && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
+
+  // A share pause has a hard server-side cap. Mirror it locally so the UI resumes even if the player leaves the share sheet open.
+  useEffect(() => {
+    if (!token || !run?.paused) return;
+    const ms = Math.max(0, (run.pauseRemaining ?? 0) * 1000) + 300;
+    const t = window.setTimeout(() => {
+      void api<RunState>('friend_help_resume', { token, body: {} }).then(s => applyRun(s)).catch(() => undefined);
+    }, ms);
+    return () => window.clearTimeout(t);
+  }, [token, run?.paused, run?.pauseRemaining]);
+
+  // While a friend is deciding, refresh the run so their suggestion appears without a page reload.
+  useEffect(() => {
+    if (!token || !run?.help || run.help.status !== 'pending') return;
+    const t = window.setInterval(() => {
+      void api<RunState>('view', { token }).then(s => {
+        setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds);
+      }).catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, [token, run?.help?.status, run?.question?.id]);
 
   const answer = async (choice: number) => {
     if (busy || result || answeringRef.current) return;
@@ -203,6 +234,7 @@ export default function TriviaApp() {
     setBusy(false);
   };
   const openLeaders = () => setPanel('leaders');
+  const openAskFriend = () => setPanel('askFriend');
 
   const q = run?.question;
 
@@ -218,11 +250,12 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound };
   return (
     <>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
+      <HelpInbox token={token} flash={flash} />
     </>
   );
 }
@@ -302,8 +335,8 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery') => void;
-  openLeaders: () => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
+  openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
 }
@@ -387,7 +420,7 @@ function MusicControl() {
 }
 
 function ClassicView(P: ViewProps) {
-  const { user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
+  const { token, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, onRun, flash } = P;
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -472,6 +505,8 @@ function ClassicView(P: ViewProps) {
                   if (i === result.correctIndex) cls = 'bg-emerald-500 border-emerald-300';
                   else if (i === picked) cls = 'bg-red-500 border-red-300';
                   else cls = 'bg-white/5 opacity-50 border-white/5';
+                } else if (run?.help?.status === 'answered' && run.help.answerIndex === i) {
+                  cls += ' ring-2 ring-emerald-400/80';
                 }
                 return (
                   <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
@@ -483,10 +518,13 @@ function ClassicView(P: ViewProps) {
               })}
             </div>
 
+            <FriendHelpStatus token={token} run={run} onRun={onRun} flash={flash} />
+
             {!result ? (
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-sm disabled:opacity-40">50:50 · 🪙30</button>
-                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-sm disabled:opacity-40">Skip · 🪙60</button>
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
+                <button disabled={busy || !!run?.help || run?.paused} onClick={openAskFriend} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">👥 Ask<div className="text-amber-300">{run?.helpUsed ? '🪙10' : 'FREE'}</div></button>
+                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
               </div>
             ) : (
               <div className="mt-5 text-center" ref={resultRef}>
@@ -516,10 +554,12 @@ function ClassicView(P: ViewProps) {
 }
 
 function Overlays({ P }: { P: ViewProps }) {
-  const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward, challengeCode, setChallengeCode } = P;
+  const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward, challengeCode, setChallengeCode, run, onRun } = P;
   return (
     <>
-      {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} />}
+      {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} token={token} currentUserId={user?.id} flash={flash} />}
+      {panel === 'friends' && user && token && <FriendsSheet token={token} user={user} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'askFriend' && user && token && run && <AskFriendSheet token={token} user={user} run={run} onRun={onRun} onClose={() => setPanel(null)} onOpenFriends={() => setPanel('friends')} flash={flash} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'invite' && user && <InviteSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}

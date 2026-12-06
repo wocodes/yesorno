@@ -10,6 +10,7 @@ import { CATEGORIES, CATEGORY_EMOJI } from './categories';
 import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
 import { PlayerAvatar } from './Presence';
+import { FriendHelpStatus } from './Friends';
 
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
@@ -66,7 +67,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 export default function NeoView(P: ViewProps) {
   const [trialOpen, setTrialOpen] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
-  const { reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash } = P;
+  const { token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, onRun, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -289,6 +290,9 @@ export default function NeoView(P: ViewProps) {
                   if (i === result.correctIndex) { cls = 'bg-emerald-500/25 border border-emerald-400 shadow-lg shadow-emerald-500/20'; badge = 'bg-emerald-400 text-slate-900'; mark = '✓'; }
                   else if (i === picked) { cls = 'bg-red-500/25 border border-red-400'; badge = 'bg-red-400 text-slate-900'; mark = '✕'; }
                   else cls = 'nv-glass opacity-40';
+                } else if (run.help?.status === 'answered' && run.help.answerIndex === i) {
+                  cls = 'nv-glass border border-emerald-400/80 ring-2 ring-emerald-400/40';
+                  badge = 'bg-emerald-400 text-slate-900';
                 }
                 return (
                   <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
@@ -301,14 +305,17 @@ export default function NeoView(P: ViewProps) {
               })}
             </div>
 
+            <FriendHelpStatus token={token} run={run} onRun={onRun} flash={flash} />
+
             {!result ? (
               <div className="mt-5">
                 {(user.freeLifelines ?? 0) > 0 && (
                   <p className="mb-2 text-center text-xs font-bold text-emerald-300">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready (next use is free!)</p>
                 )}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">✂️ 50:50<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙30'}</div></button>
                   <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">❄️ +15s<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙25'}</div></button>
+                  <button disabled={busy || !!run.help || !!run.paused} onClick={openAskFriend} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">👥 Ask a Friend<div className={run.helpUsed ? 'text-amber-300' : 'text-emerald-300'}>{run.helpUsed ? '🪙10' : 'FREE'}</div></button>
                   <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[52px] rounded-2xl nv-glass text-xs font-bold disabled:opacity-35 active:scale-95 transition">⏭️ Skip<div className={(user.freeLifelines ?? 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙60'}</div></button>
                 </div>
               </div>

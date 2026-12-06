@@ -45,6 +45,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>✂️ 50:50 (30 🪙):</b> Removes 2 wrong options.</li>
             <li><b>❄️ +15s Freeze (25 🪙):</b> Adds 15 extra seconds to the clock.</li>
             <li><b>⏭️ Skip (60 🪙):</b> Swaps to a fresh question.</li>
+            <li><b>👥 Ask a Friend (FREE once per run, then 10 🪙):</b> Online friends add <b>+5s</b>; offline friends add <b>+10s</b>. If your friend isn’t on 3VIA, pause the question for up to <b>30 seconds</b> and share it externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
             <li><b>🎁 Free Lifelines:</b> Clearing Level 5 or 10 gives you <b>+1 Free Lifeline</b> — and <b>sharing your milestone</b> with friends unlocks <b>+1 extra Free Lifeline</b>!</li>
             <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+5 bonus coins</b>.</li>
             <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+10 bonus coins</b> per question.</li>

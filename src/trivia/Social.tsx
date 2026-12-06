@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Sheet, api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
+import { FriendButton } from './FriendButton';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string } }
+interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string } }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -17,7 +18,12 @@ function useCountdown(endsAt?: number) {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
 
-export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
+export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
+  onClose: () => void;
+  token?: string | null;
+  currentUserId?: string;
+  flash?: (m: string) => void;
+}) {
   const [period, setPeriod] = useState<'week' | 'all' | 'states'>('week');
   const [rows, setRows] = useState<Leader[]>([]);
   const [prizes, setPrizes] = useState<number[]>([]);
@@ -50,12 +56,17 @@ export function LeaderboardSheet({ onClose }: { onClose: () => void }) {
           <span className="w-6 text-white/50">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
           {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-8 h-8" />}
           <div className="flex-1 min-w-0">
-            <div className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</div>
+            <div className="flex min-w-0 items-center gap-1">
+              <span className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</span>
+              {period !== 'states' && l.id && l.id !== currentUserId && (
+                <FriendButton token={token} userId={l.id} name={l.name} flash={flash ?? (() => undefined)} />
+              )}
+            </div>
             {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (
               <div className="text-[11px] text-white/50 truncate">{l.rank?.title}{l.state ? ` · ${l.state}` : ''}</div>
             )}
           </div>
-          <span className="font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `🪙${l.score}`}</span>
+          <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `🪙${l.score}`}</span>
         </div>
       ))}
     </Sheet>

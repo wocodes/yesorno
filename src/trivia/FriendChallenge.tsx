@@ -5,6 +5,7 @@ import { shareText } from './Social';
 import { play } from './sound';
 import { AirtimeProgress } from './AirtimeProgress';
 import { PlayerAvatar } from './Presence';
+import { FriendButton } from './FriendButton';
 
 interface ChPlayer { id: string; name: string; avatar: string; online?: boolean; score: number; status: string; isMe: boolean }
 interface ChQ { id: number; index: number; category: string; text: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
@@ -98,7 +99,10 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
               <div key={p.id} className="flex items-center gap-2.5 py-2 border-b border-white/10 text-sm">
                 <span className="w-5 text-white/50">{i + 1}</span>
                 <PlayerAvatar src={p.avatar} name={p.name} online={p.online} className="w-7 h-7" dotSize="h-2 w-2" />
-                <span className="flex-1 truncate font-semibold">{p.name}{p.isMe ? ' (You)' : ''}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1 font-semibold">
+                  <span className="truncate">{p.name}{p.isMe ? ' (You)' : ''}</span>
+                  {!p.isMe && <FriendButton token={token} userId={p.id} name={p.name} flash={flash} />}
+                </span>
                 <span className="font-black text-amber-400">{p.score}/{state.total}</span>
               </div>
             ))}
