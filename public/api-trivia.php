@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS trivia_seen (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_ts_u ON trivia_seen(user_id, seen_at);
 CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, delta INTEGER, reason TEXT, created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
-CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER, kind TEXT DEFAULT 'coins', week_start TEXT, week_rank INTEGER);
+CREATE INDEX IF NOT EXISTS idx_ar_user ON airtime_requests(user_id, created_at);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS rank_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, kind TEXT DEFAULT 'rank', title TEXT, body TEXT, sent_at INTEGER, read_at INTEGER DEFAULT 0);
@@ -155,7 +156,14 @@ foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_hel
 $fcols = array_column($pdo->query('PRAGMA table_info(trivia_feedback)')->fetchAll(), 'name');
 if (!in_array('rating', $fcols)) $pdo->exec('ALTER TABLE trivia_feedback ADD COLUMN rating INTEGER DEFAULT 0');
 $acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
-if (!in_array('notified', $acols)) $pdo->exec('ALTER TABLE airtime_requests ADD COLUMN notified INTEGER DEFAULT 0');
+foreach (['notified INTEGER DEFAULT 0', "kind TEXT DEFAULT 'coins'", 'week_start TEXT', 'week_rank INTEGER'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $acols)) {
+        try { $pdo->exec("ALTER TABLE airtime_requests ADD COLUMN $def"); }
+        catch (Throwable $e) { /* another concurrent request already added it */ }
+    }
+}
+$pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_ar_weekly_claim ON airtime_requests(user_id, week_start) WHERE kind='weekly'");
+$pdo->exec('CREATE INDEX IF NOT EXISTS idx_ar_user ON airtime_requests(user_id, created_at)');
 $racols = array_column($pdo->query('PRAGMA table_info(rank_alerts)')->fetchAll(), 'name');
 if (!in_array('kind', $racols)) $pdo->exec("ALTER TABLE rank_alerts ADD COLUMN kind TEXT DEFAULT 'rank'");
 
@@ -441,6 +449,23 @@ function friend_request_count($pdo, $uid) {
     $st->execute([$uid, $uid, $uid]);
     return (int)$st->fetch()['c'];
 }
+function reward_phone_suggestions($pdo, $uid, $limit = 4) {
+    $limit = max(1, min(10, (int)$limit));
+    $st = $pdo->prepare("SELECT phone, network, created_at FROM airtime_requests
+        WHERE user_id=? AND phone IS NOT NULL AND phone<>'' AND status<>'rejected'
+        ORDER BY created_at DESC, id DESC LIMIT 20");
+    $st->execute([$uid]);
+    $out = [];
+    $seen = [];
+    foreach ($st->fetchAll() as $row) {
+        $phone = (string)$row['phone'];
+        if ($phone === '' || isset($seen[$phone])) continue;
+        $seen[$phone] = true;
+        $out[] = ['phone' => $phone, 'network' => (string)$row['network'], 'lastUsed' => (int)$row['created_at']];
+        if (count($out) >= $limit) break;
+    }
+    return $out;
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
@@ -450,8 +475,9 @@ function public_user($pdo, $u) {
         'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
+        'rewardPhones' => reward_phone_suggestions($pdo, $u['id'], 3),
         'paidAlerts' => (function() use ($pdo, $u) {
-            $st = $pdo->prepare("SELECT id, naira, network, created_at FROM airtime_requests WHERE user_id=? AND status='paid' AND COALESCE(notified,0)=0 ORDER BY id DESC LIMIT 3");
+            $st = $pdo->prepare("SELECT id, naira, network, created_at, kind, week_start, week_rank FROM airtime_requests WHERE user_id=? AND status='paid' AND COALESCE(notified,0)=0 ORDER BY id DESC LIMIT 3");
             $st->execute([$u['id']]); return $st->fetchAll();
         })()];
 }
@@ -470,6 +496,49 @@ function pay_referral_if_due($pdo, $uid) {
     if ((int)$cap->fetch()['c'] < REFERRAL_DAILY_CAP) credit($pdo, $u['referred_by'], REFERRAL_COINS, 'referral_bonus');
 }
 function week_start() { return strtotime('monday this week 00:00'); }
+function weekly_board_rows($pdo, $start, $end, $limit = 20) {
+    $limit = max(1, min(100, (int)$limit));
+    $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen,
+        COALESCE(SUM(l.delta),0) AS score, MAX(l.created_at) AS last_score_at
+        FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
+        WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? AND l.created_at<?
+        GROUP BY l.user_id ORDER BY score DESC, last_score_at ASC, u.id ASC LIMIT $limit");
+    $st->execute([$start, $end]);
+    return $st->fetchAll();
+}
+function weekly_prize_payload($pdo, $uid) {
+    $end = week_start();
+    $start = $end - 7 * 86400;
+    $weekStart = date('Y-m-d', $start);
+    $winners = weekly_board_rows($pdo, $start, $end, 3);
+    $rank = 0;
+    foreach ($winners as $i => $row) {
+        if ((string)$row['id'] === (string)$uid) { $rank = $i + 1; break; }
+    }
+    if ($rank === 0) return ['eligible' => false];
+    $st = $pdo->prepare("SELECT id, phone, network, naira, status, created_at FROM airtime_requests
+        WHERE user_id=? AND kind='weekly' AND week_start=? ORDER BY id DESC LIMIT 1");
+    $st->execute([$uid, $weekStart]);
+    $claim = $st->fetch();
+    return [
+        'eligible' => true,
+        'weekStart' => $weekStart,
+        'weekLabel' => date('M j', $start) . ' – ' . date('M j', $end - 86400),
+        'rank' => $rank,
+        'medal' => ['🥇', '🥈', '🥉'][$rank - 1] ?? '',
+        'naira' => (int)WEEKLY_PRIZES[$rank - 1],
+        'score' => (int)$winners[$rank - 1]['score'],
+        'status' => $claim ? (string)$claim['status'] : 'unclaimed',
+        'claim' => $claim ? [
+            'id' => (int)$claim['id'],
+            'phone' => (string)$claim['phone'],
+            'network' => (string)$claim['network'],
+            'naira' => (int)$claim['naira'],
+            'status' => (string)$claim['status'],
+            'createdAt' => (int)$claim['created_at'],
+        ] : null,
+    ];
+}
 function checkpoint_floor($level) { return $level > 15 ? 15 : ($level > 10 ? 10 : ($level > 5 ? 5 : 0)); }
 function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS : ($level <= 20 ? 25 : ($level <= 25 ? 20 : 15)); }
 function reward_for($level) {
@@ -617,15 +686,14 @@ if ($action === 'leaderboard') {
         out(['leaders' => $st->fetchAll(), 'period' => 'states', 'endsAt' => week_start() + 7 * 86400]);
     }
     if ($period === 'week') {
-        $st = $pdo->prepare("SELECT u.id, u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
-            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? GROUP BY l.user_id ORDER BY score DESC LIMIT 20");
-        $st->execute([week_start()]);
+        $ws = week_start();
+        $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20);
         $rows = array_map(function($r) use ($now) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
-            unset($r['last_seen']);
+            unset($r['last_seen'], $r['email'], $r['last_score_at']);
             return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online];
-        }, $st->fetchAll());
-        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => week_start() + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
+        }, $rows);
+        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
     $rows = $pdo->query('SELECT id, name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
     $rows = array_map(function($r) use ($now) {
@@ -650,7 +718,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         if (!$row) fail('Request not found', 404);
         if ($row['status'] !== 'pending') fail('Already processed', 409);
         $pdo->prepare('UPDATE airtime_requests SET status=? WHERE id=?')->execute([$st, $id]);
-        if ($st === 'rejected') credit($pdo, $row['user_id'], (int)$row['coins'], 'redeem_refund_' . $id);
+        if ($st === 'rejected' && (int)$row['coins'] > 0) credit($pdo, $row['user_id'], (int)$row['coins'], 'redeem_refund_' . $id);
         out(['ok' => true, 'id' => $id, 'status' => $st]);
     }
     if ($action === 'admin_reports') {
@@ -745,11 +813,28 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
     }
     if ($action === 'admin_weekly') {
         $ws = (int)($_GET['weekStart'] ?? (week_start() - 7 * 86400)); // default: last week
-        $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.last_seen, COALESCE(SUM(l.delta),0) AS score FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
-            WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion') AND l.created_at>=? AND l.created_at<? GROUP BY l.user_id ORDER BY score DESC LIMIT 10");
-        $st->execute([$ws, $ws + 7 * 86400]);
-        $winners = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0))], $st->fetchAll());
-        out(['weekStart' => date('Y-m-d', $ws), 'prizes' => WEEKLY_PRIZES, 'winners' => $winners]);
+        $weekStart = date('Y-m-d', $ws);
+        $winners = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 10);
+        $st = $pdo->prepare("SELECT id, user_id, phone, network, status, created_at FROM airtime_requests WHERE kind='weekly' AND week_start=?");
+        $st->execute([$weekStart]);
+        $claims = [];
+        foreach ($st->fetchAll() as $claim) $claims[(string)$claim['user_id']] = $claim;
+        $winners = array_map(function($r, $i) use ($claims) {
+            $claim = $claims[(string)$r['id']] ?? null;
+            $online = user_is_online((int)($r['last_seen'] ?? 0));
+            unset($r['last_seen'], $r['last_score_at']);
+            return $r + [
+                'online' => $online,
+                'rank' => $i + 1,
+                'prize' => WEEKLY_PRIZES[$i] ?? null,
+                'claimStatus' => $claim ? (string)$claim['status'] : ($i < count(WEEKLY_PRIZES) ? 'unclaimed' : 'not_eligible'),
+                'payoutId' => $claim ? (int)$claim['id'] : null,
+                'phone' => $claim ? (string)$claim['phone'] : '',
+                'network' => $claim ? (string)$claim['network'] : '',
+                'claimCreatedAt' => $claim ? (int)$claim['created_at'] : null,
+            ];
+        }, $winners, array_keys($winners));
+        out(['weekStart' => $weekStart, 'weekEnd' => date('Y-m-d', $ws + 6 * 86400), 'prizes' => WEEKLY_PRIZES, 'winners' => $winners]);
     }
     if ($action === 'admin_stats') {
         $total = (int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'];
@@ -1137,7 +1222,7 @@ if ($action === 'ack_paid_alert') {
 }
 
 if ($action === 'my_rewards') {
-    $st = $pdo->prepare('SELECT id, phone, network, coins, naira, status, created_at FROM airtime_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30');
+    $st = $pdo->prepare('SELECT id, phone, network, coins, naira, status, created_at, kind, week_start, week_rank FROM airtime_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 30');
     $st->execute([$uid]);
     out(['rewards' => $st->fetchAll()]);
 }
@@ -1285,6 +1370,8 @@ if ($action === 'category_mastery') {
 
 if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
 
+if ($action === 'weekly_prize') out(weekly_prize_payload($pdo, $uid));
+
 if ($action === 'redeem') {
     $b = body(); $phone = preg_replace('/\s+/', '', $b['phone'] ?? ''); $coins = (int)($b['coins'] ?? 0);
     $net = $b['network'] ?? '';
@@ -1294,8 +1381,37 @@ if ($action === 'redeem') {
     if (balance($pdo, $uid) < $coins) fail('Not enough coins', 402);
     $naira = intdiv($coins, COINS_PER_NGN100) * 100;
     credit($pdo, $uid, -$coins, 'redeem_airtime');
-    $pdo->prepare('INSERT INTO airtime_requests (user_id,phone,network,coins,naira,created_at) VALUES (?,?,?,?,?,?)')->execute([$uid, $phone, $net, $coins, $naira, time()]);
+    $pdo->prepare("INSERT INTO airtime_requests (user_id,phone,network,coins,naira,status,created_at,kind) VALUES (?,?,?,?,?,'pending',?,'coins')")->execute([$uid, $phone, $net, $coins, $naira, time()]);
     out(['ok' => true, 'naira' => $naira, 'user' => public_user($pdo, $user)]);
+}
+
+if ($action === 'claim_weekly_prize') {
+    $b = body();
+    $phone = preg_replace('/\s+/', '', (string)($b['phone'] ?? ''));
+    $net = (string)($b['network'] ?? '');
+    if (!preg_match('/^(\+234|0)[789][01]\d{8}$/', $phone)) fail('Enter a valid Nigerian phone number');
+    if (!in_array($net, ['MTN', 'Airtel', 'Glo', '9mobile'], true)) fail('Pick a network');
+    $prize = weekly_prize_payload($pdo, $uid);
+    if (empty($prize['eligible'])) fail('You were not in last week\'s top 3', 403);
+    $current = $prize['claim'] ? (string)$prize['claim']['status'] : 'unclaimed';
+    if ($current === 'pending') fail('Your weekly prize claim is already pending review', 409);
+    if ($current === 'paid') fail('Your weekly prize has already been paid', 409);
+    $now = time();
+    $weekStart = (string)$prize['weekStart'];
+    if ($prize['claim']) {
+        $upd = $pdo->prepare("UPDATE airtime_requests SET phone=?, network=?, coins=0, naira=?, status='pending', created_at=?, notified=0, kind='weekly', week_start=?, week_rank=? WHERE id=? AND user_id=? AND status='rejected'");
+        $upd->execute([$phone, $net, (int)$prize['naira'], $now, $weekStart, (int)$prize['rank'], (int)$prize['claim']['id'], $uid]);
+        if ($upd->rowCount() !== 1) fail('Could not update your weekly prize claim', 409);
+    } else {
+        try {
+            $pdo->prepare("INSERT INTO airtime_requests (user_id,phone,network,coins,naira,status,created_at,notified,kind,week_start,week_rank) VALUES (?,?,?,0,?,'pending',?,0,'weekly',?,?)")
+                ->execute([$uid, $phone, $net, (int)$prize['naira'], $now, $weekStart, (int)$prize['rank']]);
+        } catch (PDOException $e) {
+            if (str_contains($e->getMessage(), 'UNIQUE')) fail('You already claimed this weekly prize', 409);
+            fail('Could not save your weekly prize claim', 500);
+        }
+    }
+    out(['ok' => true, 'prize' => weekly_prize_payload($pdo, $uid), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'start') {

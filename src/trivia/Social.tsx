@@ -405,7 +405,7 @@ export function StatePickerSheet({ token, current, onSaved, onClose, flash }: { 
   );
 }
 
-interface RewardRow { id: number; phone: string; network: string; coins: number; naira: number; status: string; created_at: number }
+interface RewardRow { id: number; phone: string; network: string; coins: number; naira: number; status: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }
 
 export function RewardsHistorySheet({ token, onShare, onClose }: { token: string; onShare: (r: RewardInfo) => void; onClose: () => void }) {
   const [rows, setRows] = useState<RewardRow[]>([]);
@@ -416,22 +416,26 @@ export function RewardsHistorySheet({ token, onShare, onClose }: { token: string
   return (
     <Sheet title="My Rewards" onClose={onClose}>
       {loading && <p className="text-sm text-white/50">Loading…</p>}
-      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No airtime redemptions yet. Earn 500 coins to redeem ₦100 airtime!</p>}
+      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No rewards yet. Earn 500 coins to redeem ₦100 airtime, or finish in the weekly top 3!</p>}
       <div className="grid gap-2.5">
-        {rows.map(r => (
-          <div key={r.id} className="rounded-2xl bg-white/5 p-3 flex items-center justify-between gap-2">
-            <div>
-              <div className="font-bold text-sm">₦{r.naira} · {r.network}</div>
-              <div className="text-xs text-white/50">{new Date(r.created_at * 1000).toLocaleDateString()} · {r.coins} coins</div>
+        {rows.map(r => {
+          const weekly = r.kind === 'weekly';
+          return (
+            <div key={r.id} className="rounded-2xl bg-white/5 p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-sm">{weekly ? '🏆 Weekly prize · ' : ''}₦{r.naira.toLocaleString()} · {r.network}</div>
+                <div className="text-xs text-white/50">{new Date(r.created_at * 1000).toLocaleDateString()} · {weekly ? `Week of ${r.week_start} · Finished #${r.week_rank}` : `${r.coins} coins`}</div>
+                <div className="text-[10px] text-white/40">{r.phone}</div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${r.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : r.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{r.status}</span>
+                {r.status !== 'rejected' && (
+                  <button onClick={() => onShare({ naira: r.naira, network: r.network })} className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 text-amber-300 text-xs font-bold">📤 Share</button>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${r.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : r.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{r.status}</span>
-              {r.status !== 'rejected' && (
-                <button onClick={() => onShare({ naira: r.naira, network: r.network })} className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 text-amber-300 text-xs font-bold">📤 Share</button>
-              )}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </Sheet>
   );

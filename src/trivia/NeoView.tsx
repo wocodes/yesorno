@@ -11,6 +11,7 @@ import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
 import { PlayerAvatar } from './Presence';
 import { FriendHelpStatus } from './Friends';
+import { WeeklyPrizeBanner } from './WeeklyPrize';
 
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
@@ -143,6 +144,7 @@ export default function NeoView(P: ViewProps) {
         {user && !q && (
           <section className="pt-4 nv-pop">
             <LivePulseBar />
+            <WeeklyPrizeBanner token={token} user={user} />
             {!P.notifyOn && !dismissedNotify && (
               <div className="mb-3 rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3.5 text-left">
                 <div className="flex items-start justify-between gap-2">
@@ -164,8 +166,10 @@ export default function NeoView(P: ViewProps) {
                   <div key={a.id} className="nv-pop rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-amber-500/20 p-4 shadow-lg shadow-emerald-500/15">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-sm font-black text-emerald-300">🎉 Airtime Paid!</div>
-                        <p className="mt-0.5 text-xs text-white/85">Your <b>₦{a.naira.toLocaleString()} {a.network}</b> reward has been sent.</p>
+                        <div className="text-sm font-black text-emerald-300">{a.kind === 'weekly' ? '🏆 Weekly Prize Paid!' : '🎉 Airtime Paid!'}</div>
+                        <p className="mt-0.5 text-xs text-white/85">
+                          Your <b>₦{a.naira.toLocaleString()} {a.network}</b> {a.kind === 'weekly' ? `weekly prize${a.week_rank ? ` for #${a.week_rank}` : ''} has been sent.` : 'reward has been sent.'}
+                        </p>
                       </div>
                       <button onClick={() => ackPaidAlert(a.id)} aria-label="Dismiss" className="text-white/40 hover:text-white/80 text-xs px-1.5 py-0.5">✕</button>
                     </div>

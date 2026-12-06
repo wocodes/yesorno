@@ -8,6 +8,7 @@ import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
 import { FriendChallenge } from './FriendChallenge';
 import { FriendsSheet, AskFriendSheet, FriendHelpStatus, HelpInbox } from './Friends';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, HeartsSheet, shareScore, QuestionShareButton } from './Social';
+import { WeeklyPrizeBanner } from './WeeklyPrize';
 import type { AnswerShareData } from './Social';
 import { CategoryMastery } from './CategoryMastery';
 import { AirtimeProgress } from './AirtimeProgress';
@@ -29,7 +30,7 @@ const getRef = () => localStorage.getItem('3via_ref') || '';
 const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1' }; } catch { return { challenge: '', admin: false, friends: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; paidAlerts?: { id: number; naira: number; network: string; created_at: number }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
 export interface Opt { text: string; removed: boolean }
 export interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
 export interface FriendHelpState {
@@ -291,7 +292,7 @@ function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { exp
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
-      <div className="w-full max-w-md bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-md bg-slate-900 text-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between items-center mb-3"><h3 className="text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
         {children}
       </div>
@@ -300,8 +301,9 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number, network: string) => void; onHistory: () => void; onClose: () => void }) {
-  const [phone, setPhone] = useState('');
-  const [network, setNetwork] = useState('MTN');
+  const recentPhones = user.rewardPhones || [];
+  const [phone, setPhone] = useState(() => recentPhones[0]?.phone || '');
+  const [network, setNetwork] = useState(() => recentPhones[0]?.network || 'MTN');
   const [packs, setPacks] = useState(1);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -319,7 +321,23 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
       <RecentPayoutsFeed compact />
       {maxPacks < 1 ? null : (
         <div className="mt-4 grid gap-3">
-          <input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
+          <div className="grid gap-2">
+            <label htmlFor="redeem-phone" className="text-xs font-bold text-white/70">Phone number</label>
+            <input id="redeem-phone" value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
+            {recentPhones.length > 0 && (
+              <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-2.5">
+                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Recent numbers</div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {recentPhones.map(p => (
+                    <button key={p.phone} type="button" onClick={() => { setPhone(p.phone); setNetwork(p.network); }}
+                      className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-bold ${phone === p.phone ? 'bg-emerald-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+                      {p.phone} · {p.network}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
           <label className="text-sm">Amount: ₦{packs * 100} ({packs * 500} coins)
             <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
@@ -458,6 +476,7 @@ function ClassicView(P: ViewProps) {
         {user && !q && (
           <section className="text-center pt-10">
             <p className="text-white/60">Welcome, {user.name.split(' ')[0]}</p>
+            <WeeklyPrizeBanner token={token} user={user} />
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
               <Stat label="Best level" value={`${user.bestLevel}/15`} />
               <Stat label="Correct" value={String(user.totalCorrect)} />

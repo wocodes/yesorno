@@ -5,10 +5,10 @@ import { PlayerAvatar, PresenceDot } from './Presence';
 
 const API = '/api-trivia.php';
 
-interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number; online?: boolean }
+interface Payout { id: number; user_id: string; name: string; email: string; phone: string; network: string; coins: number; naira: number; status: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null; online?: boolean }
 interface FeedbackRow { id: number; user_id: string; rating?: number; name: string; email: string; category: string; message: string; status: string; created_at: number; online?: boolean }
 interface Report { id: number; user_id?: string; qid: number; reason: string; reporter: string; category: string; difficulty: number; question: string; options: string; answer: number; created_at: number; online?: boolean }
-interface Winner { id: string; email: string; name: string; score: number; online?: boolean }
+interface Winner { id: string; email: string; name: string; score: number; online?: boolean; rank?: number; prize?: number | null; claimStatus?: string; payoutId?: number | null; phone?: string; network?: string; claimCreatedAt?: number | null }
 interface AnalyticsData {
   kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number; avgRating?: number; ratingCount?: number };
   activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string; online?: boolean }[];
@@ -41,7 +41,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
-  const [winners, setWinners] = useState<{ weekStart: string; prizes: number[]; winners: Winner[] } | null>(null);
+  const [winners, setWinners] = useState<{ weekStart: string; weekEnd?: string; prizes: number[]; winners: Winner[] } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
@@ -79,10 +79,11 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
   const updatePayout = async (id: number, status: 'paid' | 'rejected') => {
     if (!token) return;
+    const payout = payouts.find(p => p.id === id);
     setBusy(true);
     try {
       await adminApi('admin_payout_update', token, { id, status });
-      flash(status === 'paid' ? 'Marked as paid' : 'Rejected & coins refunded');
+      flash(status === 'paid' ? 'Marked as paid' : payout?.kind === 'weekly' ? 'Weekly prize claim rejected' : 'Rejected & coins refunded');
       await loadTab('payouts');
     } catch (e: any) { flash(e.message); }
     setBusy(false);
@@ -215,22 +216,25 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
           {tab === 'payouts' && (
             <div className="grid gap-2.5">
-              {payouts.length === 0 && <p className="text-sm text-white/60">No airtime requests yet.</p>}
-              {payouts.map(p => (
-                <div key={p.id} className="rounded-2xl bg-white/5 p-3 text-sm">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold">₦{p.naira} · {p.network} · {p.phone}</span>
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${p.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : p.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{p.status}</span>
-                  </div>
-                  <div className="text-xs text-white/50 mt-1"><button onClick={() => inspectUser(p.user_id)} className="underline decoration-white/30 hover:text-amber-300 text-white/80 font-semibold">{p.name}{p.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button> ({p.email}) · {p.coins} coins</div>
-                  {p.status === 'pending' && (
-                    <div className="mt-2.5 grid grid-cols-2 gap-2">
-                      <button disabled={busy} onClick={() => updatePayout(p.id, 'paid')} className="min-h-[38px] rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Paid</button>
-                      <button disabled={busy} onClick={() => updatePayout(p.id, 'rejected')} className="min-h-[38px] rounded-xl bg-red-500/20 text-red-300 font-bold text-xs">Reject & Refund</button>
+              {payouts.length === 0 && <p className="text-sm text-white/60">No payout requests yet.</p>}
+              {payouts.map(p => {
+                const weekly = p.kind === 'weekly';
+                return (
+                  <div key={p.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold">{weekly ? '🏆 Weekly prize' : '🪙 Coin reward'} · ₦{p.naira.toLocaleString()} · {p.network} · {p.phone}</span>
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${p.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : p.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{p.status}</span>
                     </div>
-                  )}
-                </div>
-              ))}
+                    <div className="text-xs text-white/50 mt-1"><button onClick={() => inspectUser(p.user_id)} className="underline decoration-white/30 hover:text-amber-300 text-white/80 font-semibold">{p.name}{p.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button> ({p.email}) · {weekly ? `Finished #${p.week_rank} · week of ${p.week_start}` : `${p.coins} coins`}</div>
+                    {p.status === 'pending' && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        <button disabled={busy} onClick={() => updatePayout(p.id, 'paid')} className="min-h-[38px] rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Paid</button>
+                        <button disabled={busy} onClick={() => updatePayout(p.id, 'rejected')} className="min-h-[38px] rounded-xl bg-red-500/20 text-red-300 font-bold text-xs">{weekly ? 'Reject' : 'Reject & Refund'}</button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -272,14 +276,29 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
           {tab === 'winners' && winners && (
             <div className="grid gap-2">
-              <p className="text-xs text-white/60">Week of {winners.weekStart} · Prizes: {winners.prizes.map(p => `₦${p.toLocaleString()}`).join(', ')}</p>
+              <p className="text-xs text-white/60">Week of {winners.weekStart}{winners.weekEnd ? ` – ${winners.weekEnd}` : ''} · Prizes: {winners.prizes.map(p => `₦${p.toLocaleString()}`).join(', ')}</p>
+              <p className="rounded-xl bg-white/5 px-3 py-2 text-[11px] leading-relaxed text-white/55">Top 3 winners claim from their dashboard. Claims appear in Payouts for review and payout.</p>
               {winners.winners.length === 0 && <p className="text-sm text-white/60">No players last week.</p>}
-              {winners.winners.map((w, i) => (
-                <div key={w.id} className="flex items-center justify-between py-2 border-b border-white/10 text-sm">
-                  <div><button onClick={() => inspectUser(w.id)} className="font-bold underline decoration-white/30 hover:text-amber-300">{i + 1}. {w.name}{w.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button><div className="text-xs text-white/50">{w.email}</div></div>
-                  <span className="font-black text-amber-400">🪙{w.score}</span>
-                </div>
-              ))}
+              {winners.winners.map((w, i) => {
+                const claim = w.claimStatus || 'unclaimed';
+                const top3 = i < winners.prizes.length;
+                return (
+                  <div key={w.id} className="flex items-start justify-between gap-2 py-2 border-b border-white/10 text-sm">
+                    <div className="min-w-0">
+                      <button onClick={() => inspectUser(w.id)} className="font-bold underline decoration-white/30 hover:text-amber-300">{i + 1}. {w.name}{w.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
+                      <div className="truncate text-xs text-white/50">{w.email}</div>
+                      {top3 && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 font-bold text-amber-300">₦{(w.prize ?? winners.prizes[i])?.toLocaleString()}</span>
+                          <span className={`rounded-full px-1.5 py-0.5 font-bold ${claim === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : claim === 'rejected' ? 'bg-red-500/20 text-red-300' : claim === 'pending' ? 'bg-amber-500/20 text-amber-200' : 'bg-white/10 text-white/50'}`}>{claim}</span>
+                          {w.phone && <span className="text-white/45">{w.phone} · {w.network}</span>}
+                        </div>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-black text-amber-400">🪙{w.score}</span>
+                  </div>
+                );
+              })}
             </div>
           )}
 
