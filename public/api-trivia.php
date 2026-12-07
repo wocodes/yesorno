@@ -1038,11 +1038,12 @@ function pick_question($pdo, $diffs, $ex, $used) {
 function next_question($pdo, &$run, $uid, $deferStart = false) {
     $lvl = (int)$run['level'];
     if ($lvl > 15) {
-        // Endless climb: blend Medium (3), Hard (4), and Expert (5) so L16+ stays fun and fair
-        $pool16 = $lvl <= 20 ? [3, 3, 4, 4, 5] : [3, 4, 4, 5, 5];
+        // Endless climb shifted 1 level easier: Easy (2), Medium (3), Hard (4)
+        $pool16 = $lvl <= 20 ? [2, 2, 3, 3, 4] : [2, 3, 3, 4, 4];
         $diff = $pool16[array_rand($pool16)];
     } else {
-        $diff = max(1, min(5, (int)ceil($lvl / 3)));
+        // Shifted 1 level easier: L1-6=D1, L7-9=D2, L10-12=D3, L13-15=D4
+        $diff = max(1, min(4, (int)ceil($lvl / 3) - 1));
     }
     $recent = $pdo->prepare('SELECT qid FROM trivia_seen WHERE user_id=? ORDER BY id DESC LIMIT 100'); $recent->execute([$uid]);
     $ids = array_map('intval', array_column($recent->fetchAll(), 'qid'));
