@@ -1036,7 +1036,14 @@ function pick_question($pdo, $diffs, $ex, $used) {
     return $st->fetch() ?: null;
 }
 function next_question($pdo, &$run, $uid, $deferStart = false) {
-    $diff = max(1, min(5, (int)ceil($run['level'] / 3)));
+    $lvl = (int)$run['level'];
+    if ($lvl > 15) {
+        // Endless climb: blend Medium (3), Hard (4), and Expert (5) so L16+ stays fun and fair
+        $pool16 = $lvl <= 20 ? [3, 3, 4, 4, 5] : [3, 4, 4, 5, 5];
+        $diff = $pool16[array_rand($pool16)];
+    } else {
+        $diff = max(1, min(5, (int)ceil($lvl / 3)));
+    }
     $recent = $pdo->prepare('SELECT qid FROM trivia_seen WHERE user_id=? ORDER BY id DESC LIMIT 100'); $recent->execute([$uid]);
     $ids = array_map('intval', array_column($recent->fetchAll(), 'qid'));
     $ex = $ids ? 'AND id NOT IN (' . implode(',', $ids) . ')' : '';
