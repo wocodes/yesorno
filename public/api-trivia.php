@@ -890,6 +890,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
     }
     if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
     $cat = $_GET['category'] ?? ''; $diff = (int)($_GET['difficulty'] ?? 1);
+    $count = max(1, min(50, (int)($_GET['count'] ?? 20)));
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5) fail('Bad category/difficulty');
     $levels = [1 => 'very easy', 2 => 'easy', 3 => 'medium', 4 => 'hard', 5 => 'very hard (expert)'];
     $subs = SUBTOPICS[$cat] ?? [$cat];
@@ -899,7 +900,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
     $ex = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=? ORDER BY RANDOM() LIMIT 40'); $ex->execute([$cat]);
     $avoid = array_column($ex->fetchAll(), 'question');
     $avoidTxt = $avoid ? "\nDo NOT repeat or paraphrase any of these existing questions, and avoid the same facts:\n- " . implode("\n- ", $avoid) : '';
-    $prompt = "Generate 20 factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover 20 DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3,\"why\":string,\"source\":string,\"sourceUrl\":string}. \"why\" must be a concise 1-2 sentence explanation of why the correct answer is right. \"source\" is a short citation (e.g. \"Wikipedia — Photosynthesis\"); \"sourceUrl\" is a direct https URL to a reputable source, or an empty string if unsure. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
+    $prompt = "Generate $count factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Cover $count DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3,\"why\":string,\"source\":string,\"sourceUrl\":string}. \"why\" must be a concise 1-2 sentence explanation of why the correct answer is right. \"source\" is a short citation (e.g. \"Wikipedia — Photosynthesis\"); \"sourceUrl\" is a direct https URL to a reputable source, or an empty string if unsure. Exactly one correct option; no ambiguous or time-sensitive questions.$avoidTxt";
     $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
     $list = gemini_json($cfg, $model, $prompt, 0.9);
     $poolQ = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=?'); $poolQ->execute([$cat]);
@@ -913,9 +914,12 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
         $why = trim((string)($r['why'] ?? $r['explanation'] ?? ''));
         $source = trim((string)($r['source'] ?? ''));
         $sourceUrl = trim((string)($r['sourceUrl'] ?? $r['source_url'] ?? ''));
-        if (add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer'], $why, $source, $sourceUrl)) { $n++; $pool[] = $w; }
+        if (add_question($st, $cat, $diff, $r['q'], $r['options'], (int)$r['answer'], $why, $source, $sourceUrl)) {
+            $n++; $pool[] = $w;
+            if ($n >= $count) break;
+        }
     }
-    out(['added' => $n, 'received' => count($list), 'skippedSimilar' => $similar, 'subtopic' => $sub]);
+    out(['added' => $n, 'requested' => $count, 'received' => count($list), 'skippedSimilar' => $similar, 'subtopic' => $sub]);
 }
 
 // ---------- Authenticated game actions ----------
