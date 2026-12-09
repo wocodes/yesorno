@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { ImgHTMLAttributes } from 'react';
 
 /** A small green dot shown only while a player is online. */
@@ -27,9 +28,18 @@ export function PlayerAvatar({ src, name, online, className = 'h-8 w-8', dotSize
   className?: string;
   dotSize?: string;
 } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt' | 'className'>) {
+  const [broken, setBroken] = useState(false);
+  const { onError, ...rest } = imgProps;
+  useEffect(() => { setBroken(false); }, [src]);
+  const initials = (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() || '').join('') || '?';
+  const showImage = Boolean(src) && !broken;
   return (
     <span data-presence={online ? 'online' : 'offline'} className={`relative inline-block shrink-0 rounded-full ${className}`}>
-      <img src={src} alt={name || ''} className="h-full w-full rounded-full bg-white/10 object-cover" {...imgProps} />
+      {showImage
+        ? <img src={src} alt={name || ''} className="h-full w-full rounded-full bg-white/10 object-cover" onError={e => { setBroken(true); onError?.(e); }} {...rest} />
+        : <svg role="img" aria-label={name || 'Player'} viewBox="0 0 100 100" className="h-full w-full rounded-full bg-white/10 text-white/70">
+            <text x="50" y="54" textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="38" fontWeight="800">{initials}</text>
+          </svg>}
       {online && <PresenceDot online size={dotSize} className="absolute bottom-0 right-0 translate-x-1/4 translate-y-1/4" />}
     </span>
   );

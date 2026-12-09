@@ -7,7 +7,7 @@ import { FriendButton } from './FriendButton';
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string } }
+interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string }; friendStatus?: string }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -33,10 +33,10 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
 
   useEffect(() => {
     setLoading(true);
-    api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${period}`)
+    api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${period}`, { token })
       .then(r => { setRows(r.leaders); setPrizes(r.prizes || []); setEndsAt(r.endsAt); })
       .catch(() => setRows([])).finally(() => setLoading(false));
-  }, [period]);
+  }, [period, token]);
 
   return (
     <Sheet title="Leaderboard" onClose={onClose}>
@@ -59,7 +59,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
             <div className="flex min-w-0 items-center gap-1">
               <span className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</span>
               {period !== 'states' && l.id && l.id !== currentUserId && (
-                <FriendButton token={token} userId={l.id} name={l.name} flash={flash ?? (() => undefined)} />
+                <FriendButton token={token} userId={l.id} name={l.name} status={l.friendStatus} flash={flash ?? (() => undefined)} />
               )}
             </div>
             {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (

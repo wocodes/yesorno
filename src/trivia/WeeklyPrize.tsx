@@ -99,7 +99,7 @@ export function WeeklyPrizeBanner({ token, user }: { token: string | null; user:
   );
 }
 
-function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
+export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
   token: string;
   user: TUser;
   info: WeeklyPrizeInfo;

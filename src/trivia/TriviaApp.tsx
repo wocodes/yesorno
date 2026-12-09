@@ -2,6 +2,7 @@ import NeoView from './NeoView';
 import DailyChallenge from './DailyChallenge';
 import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
+import { NotificationBell } from './Notifications';
 import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
 import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
@@ -450,14 +451,24 @@ function ClassicView(P: ViewProps) {
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
         <div className="flex items-center gap-3">
           <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">VIA</span></a>
-          <a href="/" className="text-xs px-2.5 py-1 rounded-full bg-white/10">← YesOrNo</a>
-          <a href="/fanzone" className="text-xs px-2.5 py-1 rounded-full bg-white/10">⚽ FanZone</a>
+          <a href="/" className="hidden sm:inline text-xs px-2.5 py-1 rounded-full bg-white/10">← YesOrNo</a>
+          <a href="/fanzone" className="hidden sm:inline text-xs px-2.5 py-1 rounded-full bg-white/10">⚽ FanZone</a>
         </div>
         {user && (
-          <div className="flex items-center gap-2">
-            <button onClick={() => setPanel('invite')} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm" aria-label="Invite friends">🎁</button>
-            <button onClick={openLeaders} className="min-h-[44px] px-3 rounded-full bg-white/10 text-sm">🏆</button>
-            <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-3 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button onClick={() => setPanel('invite')} className="min-h-[44px] px-2.5 rounded-full bg-white/10 text-sm" aria-label="Invite friends">🎁</button>
+            <button onClick={openLeaders} className="min-h-[44px] px-2.5 rounded-full bg-white/10 text-sm">🏆</button>
+            <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-2.5 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
+            <NotificationBell
+              token={token}
+              user={user}
+              onOpenFriends={() => setPanel('friends')}
+              onOpenHistory={() => setPanel('history')}
+              onUser={P.setUser}
+              ackPaidAlert={P.ackPaidAlert}
+              flash={flash}
+              className="bg-white/10"
+            />
             <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
           </div>
         )}

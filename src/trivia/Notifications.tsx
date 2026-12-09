@@ -1,0 +1,355 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { api } from './TriviaApp';
+import type { TUser } from './TriviaApp';
+import { PlayerAvatar } from './Presence';
+import { WeeklyPrizeSheet } from './WeeklyPrize';
+import type { WeeklyPrizeInfo } from './WeeklyPrize';
+
+interface NotificationUser {
+  id: string;
+  name: string;
+  avatar?: string;
+  online?: boolean;
+  rank?: { title: string; badge: string };
+  state?: string;
+}
+
+interface IncomingRequest {
+  requestId: number;
+  user: NotificationUser;
+  createdAt: number;
+}
+
+interface PaidAlert {
+  id: number;
+  naira: number | string;
+  network: string;
+  created_at: number;
+  kind?: string;
+  week_start?: string | null;
+  week_rank?: number | null;
+}
+
+interface AlertRow {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  sent_at: number;
+  read?: boolean;
+}
+
+type WeeklyNotification = WeeklyPrizeInfo & { needsAction?: boolean };
+
+interface NotificationsData {
+  requests: IncomingRequest[];
+  friendRequestsTotal: number;
+  weekly: WeeklyNotification | null;
+  paid: PaidAlert[];
+  alerts: AlertRow[];
+}
+
+const money = (n: number | string) => `₦${Number(n || 0).toLocaleString()}`;
+const initials = (name: string) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() || '').join('') || '?';
+
+function timeAgo(ts: number) {
+  const seconds = Math.max(0, Math.floor(Date.now() / 1000) - Number(ts || 0));
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+function Section({ children }: { children: ReactNode }) {
+  return <p className="mb-1.5 mt-3 px-1 text-[10px] font-black uppercase tracking-wider text-white/40 first:mt-0">{children}</p>;
+}
+
+export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, onUser, ackPaidAlert, flash, className = 'bg-white/10' }: {
+  token?: string | null;
+  user: TUser;
+  onOpenFriends: () => void;
+  onOpenHistory: () => void;
+  onUser: (u: TUser) => void;
+  ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void;
+  flash: (m: string) => void;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<NotificationsData | null>(null);
+  const [busy, setBusy] = useState('');
+  const [weekly, setWeekly] = useState<WeeklyPrizeInfo | null>(null);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const fetchData = useCallback(async () => {
+    if (!token) throw new Error('Not signed in');
+    return api<NotificationsData>('notifications', { token });
+  }, [token]);
+
+  const markAlertsRead = useCallback((ids: number[]) => {
+    if (!token || ids.length === 0) return;
+    void api('notifications_read', { token, body: { ids } }).catch(() => undefined);
+  }, [token]);
+
+  const fetchAndRead = useCallback(async () => {
+    const r = await fetchData();
+    if (r.alerts.length > 0) {
+      markAlertsRead(r.alerts.map(a => a.id));
+      r.alerts = r.alerts.map(a => ({ ...a, read: true }));
+    }
+    setData(r);
+    return r;
+  }, [fetchData, markAlertsRead]);
+
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    const tick = async () => {
+      if (open || document.visibilityState === 'hidden') return;
+      try {
+        const r = await fetchData();
+        if (alive) setData(r);
+      } catch { /* quiet background refresh */ }
+    };
+    void tick();
+    const timer = window.setInterval(tick, 60000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [fetchData, open, token]);
+
+  useEffect(() => {
+    if (!open || !token) return;
+    let alive = true;
+    setLoading(true);
+    fetchAndRead()
+      .catch((e: any) => { if (alive) flash(e.message || 'Could not load notifications'); })
+      .finally(() => { if (alive) setLoading(false); });
+
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      alive = false;
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, token, fetchAndRead]);
+
+  const friendTotal = data?.friendRequestsTotal ?? user.friendRequests ?? 0;
+  const weeklyAction = data?.weekly?.needsAction ? 1 : 0;
+  const paidCount = data?.paid.length ?? user.paidAlerts?.length ?? 0;
+  const alertCount = data?.alerts.filter(a => !a.read).length ?? 0;
+  const badge = friendTotal + weeklyAction + paidCount + alertCount;
+  const hasItems = friendTotal > 0 || Boolean(data?.weekly) || paidCount > 0 || alertCount > 0 || Boolean(data?.alerts.length);
+
+  const respond = async (requestId: number, action: 'accept' | 'decline') => {
+    if (!token || busy) return;
+    setBusy(`friend-${requestId}`);
+    try {
+      const r = await api<{ status: string; friendRequests: number }>('friend_respond', { token, body: { id: requestId, action } });
+      flash(action === 'accept' ? '✅ Friend request accepted!' : 'Request declined.');
+      setData(prev => prev ? {
+        ...prev,
+        requests: prev.requests.filter(row => row.requestId !== requestId),
+        friendRequestsTotal: r.friendRequests,
+      } : prev);
+      try { const me = await api<{ user: TUser }>('me', { token }); onUser(me.user); } catch { /* user refresh is best effort */ }
+    } catch (e: any) {
+      flash(e.message);
+    }
+    setBusy('');
+  };
+
+  const openWeekly = () => {
+    if (!data?.weekly) return;
+    setWeekly(data.weekly);
+    setWeeklyOpen(true);
+    setOpen(false);
+  };
+
+  const dismissPaid = (row: PaidAlert, share = false) => {
+    ackPaidAlert(row.id, share ? { naira: Number(row.naira), network: row.network } : undefined);
+    setData(prev => prev ? { ...prev, paid: prev.paid.filter(p => p.id !== row.id) } : prev);
+    if (share) setOpen(false);
+  };
+
+  if (!token) return null;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-label={badge > 0 ? `Notifications, ${badge} new` : 'Notifications'}
+        aria-expanded={open}
+        className={`relative grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white/85 transition hover:border-amber-300/40 hover:text-white active:scale-95 ${className}`}
+      >
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+        </svg>
+        {badge > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-500 px-1 text-[10px] font-black leading-none text-white ring-2 ring-[#0b0820]">
+            {badge > 9 ? '9+' : badge}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute -right-12 z-[60] mt-2 max-h-[min(70vh,32rem)] w-[min(82vw,22rem)] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
+          <div className="flex items-center justify-between border-b border-white/10 px-3.5 pb-2.5">
+            <div>
+              <div className="text-sm font-black">🔔 Notifications</div>
+              <div className="text-[10px] text-white/40">Friend requests, prizes & payouts</div>
+            </div>
+            {loading && <span className="animate-pulse text-[10px] text-amber-300">Updating…</span>}
+          </div>
+
+          <div className="px-2 pt-1">
+            {!data && loading && <p className="px-2 py-6 text-center text-xs text-white/50">Loading notifications…</p>}
+            {data && !hasItems && (
+              <div className="px-3 py-8 text-center">
+                <div className="text-2xl">✨</div>
+                <p className="mt-1 text-sm font-bold text-white/80">You're all caught up</p>
+                <p className="mt-0.5 text-[11px] text-white/45">New friend requests, prizes and payouts will show here.</p>
+              </div>
+            )}
+
+            {friendTotal > 0 && (
+              <>
+                <Section>Friend requests</Section>
+                <div className="grid gap-1.5">
+                  {data?.requests.map(row => (
+                    <div key={row.requestId} className="rounded-2xl bg-white/5 p-2.5">
+                      <div className="flex items-center gap-2">
+                        {row.user.avatar
+                          ? <PlayerAvatar src={row.user.avatar} name={row.user.name} online={row.user.online} className="h-9 w-9" />
+                          : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[11px] font-black text-amber-200" aria-hidden="true">{initials(row.user.name)}</span>}
+                        <button
+                          onClick={() => { setOpen(false); onOpenFriends(); }}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="truncate text-xs font-bold">{row.user.name}</div>
+                          <div className="text-[10px] text-white/50">wants to be friends · {timeAgo(row.createdAt)}</div>
+                        </button>
+                        <button
+                          disabled={Boolean(busy)}
+                          onClick={() => respond(row.requestId, 'accept')}
+                          className="min-h-[34px] shrink-0 rounded-lg bg-emerald-400 px-2.5 text-[10px] font-black text-slate-900 disabled:opacity-40"
+                        >
+                          {busy === `friend-${row.requestId}` ? '…' : 'Accept'}
+                        </button>
+                        <button
+                          disabled={Boolean(busy)}
+                          onClick={() => respond(row.requestId, 'decline')}
+                          aria-label={`Decline ${row.user.name}'s friend request`}
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-xs text-white/55 disabled:opacity-40"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {friendTotal > (data?.requests.length ?? 0) && (
+                  <button onClick={() => { setOpen(false); onOpenFriends(); }} className="mt-1.5 w-full rounded-xl bg-white/5 py-2 text-[11px] font-bold text-amber-300">
+                    View all {friendTotal} requests →
+                  </button>
+                )}
+              </>
+            )}
+
+            {data?.weekly && (
+              <>
+                <Section>Weekly prize</Section>
+                <button onClick={openWeekly} className="w-full rounded-2xl border border-amber-400/25 bg-amber-400/10 p-2.5 text-left transition hover:bg-amber-400/15">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-black/25 text-lg">{data.weekly.medal || '🏆'}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-black text-amber-200">
+                        {data.weekly.needsAction ? `You won ${money(data.weekly.naira || 0)} airtime` : 'Weekly prize claim'}
+                      </div>
+                      <div className="truncate text-[10px] text-white/55">
+                        #{data.weekly.rank} · {data.weekly.weekLabel} · {data.weekly.status === 'pending' ? 'under review' : data.weekly.status}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-amber-400 px-2 py-1 text-[10px] font-black text-slate-900">
+                      {data.weekly.needsAction ? (data.weekly.status === 'rejected' ? 'Resubmit' : 'Claim') : 'View'}
+                    </span>
+                  </div>
+                </button>
+              </>
+            )}
+
+            {data && data.paid.length > 0 && (
+              <>
+                <Section>Payouts</Section>
+                <div className="grid gap-1.5">
+                  {data.paid.map(row => (
+                    <div key={row.id} className="rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-2.5">
+                      <div className="flex items-start gap-2">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-400/15 text-sm">{row.kind === 'weekly' ? '🏆' : '📱'}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-black text-emerald-200">{row.kind === 'weekly' ? 'Weekly prize paid' : 'Airtime paid'}</div>
+                          <div className="text-[10px] text-white/55">{money(row.naira)} {row.network} sent · {timeAgo(row.created_at)}</div>
+                        </div>
+                        <button onClick={() => dismissPaid(row)} aria-label="Dismiss payout notification" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/5 text-[10px] text-white/45">✕</button>
+                      </div>
+                      <button onClick={() => dismissPaid(row, true)} className="mt-2 min-h-[34px] w-full rounded-lg bg-amber-400 text-[10px] font-black text-slate-900">
+                        📤 Share win card
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {data && data.alerts.length > 0 && (
+              <>
+                <Section>Updates</Section>
+                <div className="grid gap-1.5">
+                  {data.alerts.map(row => (
+                    <div key={row.id} className={`rounded-2xl bg-white/5 p-2.5 ${row.read ? 'opacity-65' : ''}`}>
+                      <div className="text-xs font-bold">{row.title}</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-white/55">{row.body}</div>
+                      <div className="mt-1 text-[9px] text-white/30">{timeAgo(row.sent_at)}</div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2">
+              <button onClick={() => { setOpen(false); onOpenFriends(); }} className="min-h-[38px] rounded-xl bg-white/5 text-[11px] font-bold text-white/75">👥 Friends</button>
+              <button onClick={() => { setOpen(false); onOpenHistory(); }} className="min-h-[38px] rounded-xl bg-white/5 text-[11px] font-bold text-white/75">🧾 My Rewards</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {weeklyOpen && weekly && (
+        <WeeklyPrizeSheet
+          token={token}
+          user={user}
+          info={weekly}
+          onClaimed={next => {
+            setWeekly(next);
+            setData(prev => prev ? {
+              ...prev,
+              weekly: {
+                ...(prev.weekly || next),
+                ...next,
+                needsAction: false,
+              },
+            } : prev);
+          }}
+          onClose={() => setWeeklyOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

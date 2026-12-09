@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
+import { NotificationBell } from './Notifications';
 import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { inviteLink, shareText } from './Social';
@@ -99,10 +100,20 @@ export default function NeoView(P: ViewProps) {
             <a href="/fanzone" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
           </div>
           {user && (
-            <div className="flex items-center gap-2">
-              <button onClick={() => setPanel('invite')} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Invite friends">🎁</button>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button onClick={() => setPanel('invite')} className="hidden sm:grid min-h-[44px] min-w-[44px] place-items-center rounded-full nv-glass text-lg" aria-label="Invite friends">🎁</button>
               <button onClick={openLeaders} className="min-h-[44px] min-w-[44px] rounded-full nv-glass text-lg" aria-label="Leaderboard">🏆</button>
-              <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">🪙 {user.coins.toLocaleString()}</button>
+              <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-3 sm:px-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-sm shadow-lg shadow-amber-500/30">🪙 {user.coins.toLocaleString()}</button>
+              <NotificationBell
+                token={token}
+                user={user}
+                onOpenFriends={() => setPanel('friends')}
+                onOpenHistory={() => setPanel('history')}
+                onUser={P.setUser}
+                ackPaidAlert={ackPaidAlert}
+                flash={flash}
+                className="nv-glass"
+              />
               <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
             </div>
           )}

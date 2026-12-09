@@ -32,11 +32,28 @@ CATEGORIES = [
 ]
 DIFFICULTIES = (1, 2, 3, 4, 5)
 PRINT_LOCK = threading.Lock()
+MODEL_LOCK = threading.Lock()
+BLOCKED_MODELS = set()
 
 
 def log(message):
     with PRINT_LOCK:
         print(message, flush=True)
+
+
+def available_models(args):
+    with MODEL_LOCK:
+        return [model for model in args.models if model not in BLOCKED_MODELS]
+
+
+def block_model(model, reason):
+    if not model:
+        return
+    with MODEL_LOCK:
+        if model in BLOCKED_MODELS:
+            return
+        BLOCKED_MODELS.add(model)
+    log(f"Model {model} disabled for this run ({reason[:180]})")
 
 
 def load_key(path):
@@ -105,14 +122,18 @@ def fill_bucket(args, category, difficulty, needed):
         request = min(args.batch, needed - done)
         model = ''
         if args.models:
-            model = args.models[(failures + difficulty) % len(args.models)]
+            models = available_models(args)
+            if not models:
+                log(f"{category} D{difficulty}: no generation models left")
+                break
+            model = models[failures % len(models)]
         try:
             result = generate(args, category, difficulty, request, model)
             added = max(0, int(result.get('added', 0)))
             if added:
                 done += added
                 failures = 0
-                log(f"{category} D{difficulty}: +{added} ({done}/{needed})")
+                log(f"{category} D{difficulty}: +{added} ({done}/{needed})" + (f" via {model}" if model else ""))
             else:
                 failures += 1
                 reason = (f"requested {request}, received {result.get('received', 0)}, "
@@ -121,18 +142,35 @@ def fill_bucket(args, category, difficulty, needed):
             if done >= needed:
                 break
         except urllib.error.HTTPError as exc:
-            body = exc.read().decode('utf-8', 'replace')[:300]
+            body = exc.read().decode('utf-8', 'replace')[:500]
             failures += 1
-            log(f"{category} D{difficulty}: HTTP {exc.code} ({body}); retrying")
+            low = body.lower()
+            exhausted = any(token in low for token in (
+                'free_tier', 'exceeded your current quota', 'no longer available',
+                'not found', 'not supported', 'invalid api key',
+            ))
+            log(f"{category} D{difficulty}: HTTP {exc.code} ({body[:300]}) via {model or 'default'}; retrying")
+            if exc.code == 504:
+                # A gateway timeout may still be running server-side and can
+                # insert after we lose the response. Do not retry in this pass;
+                # the next pass starts from a fresh bank count.
+                log(f"{category} D{difficulty}: deferring after gateway timeout")
+                break
+            if exhausted:
+                block_model(model, body)
+                if available_models(args):
+                    continue
+                break
             if exc.code in (400, 401, 403, 404):
                 break
         except Exception as exc:
             failures += 1
-            log(f"{category} D{difficulty}: {type(exc).__name__}: {exc}; retrying")
+            log(f"{category} D{difficulty}: {type(exc).__name__}: {exc} via {model or 'default'}; deferring")
+            break
 
         if failures >= args.max_retries:
             break
-        wait = min(300, args.retry_wait * (2 ** max(0, failures - 1)))
+        wait = min(60, args.retry_wait * (2 ** max(0, failures - 1)))
         time.sleep(wait)
     return category, difficulty, done, needed
 

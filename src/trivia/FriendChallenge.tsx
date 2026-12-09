@@ -7,7 +7,7 @@ import { AirtimeProgress } from './AirtimeProgress';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
 
-interface ChPlayer { id: string; name: string; avatar: string; online?: boolean; score: number; status: string; isMe: boolean }
+interface ChPlayer { id: string; name: string; avatar: string; online?: boolean; score: number; status: string; isMe: boolean; friendStatus?: string }
 interface ChQ { id: number; index: number; category: string; text: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
 interface ChState { code: string; creatorName: string; total: number; seconds: number; status?: string; score?: number; answers?: number[]; question?: ChQ; players: ChPlayer[] }
 interface ChAns { correct: boolean; correctIndex: number; timedOut: boolean; explanation: string; state: ChState; user: TUser }
@@ -101,7 +101,7 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
                 <PlayerAvatar src={p.avatar} name={p.name} online={p.online} className="w-7 h-7" dotSize="h-2 w-2" />
                 <span className="flex min-w-0 flex-1 items-center gap-1 font-semibold">
                   <span className="truncate">{p.name}{p.isMe ? ' (You)' : ''}</span>
-                  {!p.isMe && <FriendButton token={token} userId={p.id} name={p.name} flash={flash} />}
+                  {!p.isMe && <FriendButton token={token} userId={p.id} name={p.name} status={p.friendStatus} flash={flash} />}
                 </span>
                 <span className="font-black text-amber-400">{p.score}/{state.total}</span>
               </div>

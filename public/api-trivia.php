@@ -263,6 +263,29 @@ function auth_user($pdo) {
     $pdo->prepare('UPDATE trivia_users SET last_seen=? WHERE id=?')->execute([time(), $u['id']]);
     return $u;
 }
+
+function optional_user_id($pdo) {
+    $h = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    $t = preg_match('/Bearer\s+(\S+)/', $h, $m) ? $m[1] : ($_GET['token'] ?? '');
+    if (!$t) return '';
+    $s = $pdo->prepare('SELECT id FROM trivia_users WHERE token=?'); $s->execute([$t]);
+    $row = $s->fetch();
+    return $row ? (string)$row['id'] : '';
+}
+
+function friend_status_map($pdo, $uid) {
+    if ($uid === '') return [];
+    $st = $pdo->prepare('SELECT user_a, user_b, status, requested_by FROM trivia_friendships WHERE user_a=? OR user_b=?');
+    $st->execute([$uid, $uid]);
+    $map = [];
+    foreach ($st->fetchAll() as $row) {
+        $other = (string)$row['user_a'] === (string)$uid ? (string)$row['user_b'] : (string)$row['user_a'];
+        if ($row['status'] === 'accepted') $map[$other] = 'friends';
+        elseif ($row['status'] === 'pending') $map[$other] = ((string)$row['requested_by'] === (string)$uid) ? 'pending_out' : 'pending_in';
+        elseif ($row['status'] === 'blocked') $map[$other] = 'blocked';
+    }
+    return $map;
+}
 function ensure_ref_code($pdo, $u) {
     if (!empty($u['ref_code'])) return $u['ref_code'];
     for ($i = 0; $i < 10; $i++) {
@@ -374,11 +397,11 @@ function sync_hearts($pdo, $u) {
     return ['hearts' => $h, 'nextHeartIn' => $nextIn];
 }
 function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false, $kind = 'alert') {
+    $pdo->prepare('INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)')->execute([$userId, $kind, $title, $body, time()]);
     $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?');
     $subs->execute([$userId]);
     $endpoints = $subs->fetchAll();
     if (!$endpoints && !$allowEmail) return false;
-    $pdo->prepare('INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)')->execute([$userId, $kind, $title, $body, time()]);
     $pushed = false;
     foreach ($endpoints as $endpoint) {
         if (send_vapid_ping($endpoint['endpoint'], $dataDir)) $pushed = true;
@@ -677,6 +700,8 @@ if ($action === 'pulse') {
 if ($action === 'leaderboard') {
     $period = $_GET['period'] ?? 'all';
     $now = time();
+    $viewerId = optional_user_id($pdo);
+    $friendStatus = friend_status_map($pdo, $viewerId);
     if ($period === 'states') {
         $st = $pdo->prepare("SELECT u.state AS name, COUNT(DISTINCT u.id) AS players, COALESCE(SUM(l.delta),0) AS score
             FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
@@ -688,23 +713,23 @@ if ($action === 'leaderboard') {
     if ($period === 'week') {
         $ws = week_start();
         $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20);
-        $rows = array_map(function($r) use ($now) {
+        $rows = array_map(function($r) use ($now, $friendStatus) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
             unset($r['last_seen'], $r['email'], $r['last_score_at']);
-            return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online];
+            return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
         }, $rows);
         out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
     }
     $rows = $pdo->query('SELECT id, name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
-    $rows = array_map(function($r) use ($now) {
+    $rows = array_map(function($r) use ($now, $friendStatus) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         unset($r['last_seen']);
-        return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online];
+        return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
     }, $rows);
     out(['leaders' => $rows, 'period' => 'all']);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email, u.last_seen FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -844,6 +869,32 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_weekly
             'coverage' => ['total' => $total, 'withExplanation' => $withWhy, 'withSource' => $withSource]]);
     }
     if ($action === 'admin_seed') out(['added' => seed_questions($pdo, __DIR__ . '/trivia-seed.php')]);
+    if ($action === 'admin_trim') {
+        $cat = (string)($_GET['category'] ?? '');
+        if (!in_array($cat, CATEGORIES, true)) fail('Bad category');
+        $target = max(0, min(5000, (int)($_GET['target'] ?? 0)));
+        $countSt = $pdo->prepare('SELECT COUNT(*) c FROM trivia_questions WHERE category=?');
+        $countSt->execute([$cat]);
+        $count = (int)$countSt->fetch()['c'];
+        $excess = max(0, $count - $target);
+        if ($excess === 0) out(['category' => $cat, 'target' => $target, 'deleted' => 0, 'remaining' => $count]);
+        // Never remove the question a player is currently answering or one an
+        // active friend-help request still points at. Delete newest extras first.
+        $st = $pdo->prepare("SELECT q.id FROM trivia_questions q
+            WHERE q.category=?
+              AND NOT EXISTS (SELECT 1 FROM trivia_runs r WHERE r.status='active' AND r.cur_qid=q.id)
+              AND NOT EXISTS (SELECT 1 FROM friend_help_requests h WHERE h.qid=q.id AND h.status='pending')
+            ORDER BY q.id DESC LIMIT $excess");
+        $st->execute([$cat]);
+        $ids = array_map('intval', array_column($st->fetchAll(), 'id'));
+        if ($ids) {
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+            $pdo->prepare("DELETE FROM trivia_questions WHERE id IN ($marks)")->execute($ids);
+            $pdo->prepare("DELETE FROM trivia_seen WHERE qid IN ($marks)")->execute($ids);
+        }
+        $countSt->execute([$cat]);
+        out(['category' => $cat, 'target' => $target, 'deleted' => count($ids), 'remaining' => (int)$countSt->fetch()['c']]);
+    }
     if ($action === 'admin_explain') {
         if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
         $limit = max(1, min(30, (int)($_GET['limit'] ?? 20)));
@@ -1190,7 +1241,7 @@ if ($action === 'set_notify') {
     $pdo->prepare('UPDATE trivia_users SET notify_opt_in=? WHERE id=?')->execute([$on, $uid]);
     if (!$on) {
         $pdo->prepare('DELETE FROM push_subscriptions WHERE user_id=?')->execute([$uid]);
-        $pdo->prepare('DELETE FROM rank_alerts WHERE user_id=? AND read_at=0')->execute([$uid]);
+        $pdo->prepare("DELETE FROM rank_alerts WHERE user_id=? AND read_at=0 AND kind IN ('hearts','rank','friend_help')")->execute([$uid]);
     }
     out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
@@ -1231,6 +1282,55 @@ if ($action === 'ack_paid_alert') {
     $id = (int)(body()['id'] ?? 0);
     if ($id > 0) $pdo->prepare('UPDATE airtime_requests SET notified=1 WHERE id=? AND user_id=?')->execute([$id, $uid]);
     out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+if ($action === 'notifications') {
+    $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
+        FROM trivia_friendships f
+        JOIN trivia_users u ON u.id = CASE WHEN f.user_a=? THEN f.user_b ELSE f.user_a END
+        WHERE (f.user_a=? OR f.user_b=?) AND f.status='pending' AND f.requested_by<>?
+        ORDER BY f.id DESC LIMIT 6");
+    $st->execute([$uid, $uid, $uid, $uid]);
+    $requests = array_map(fn($r) => ['requestId' => (int)$r['request_id'], 'user' => friend_user_payload($r), 'createdAt' => (int)$r['requested_at']], $st->fetchAll());
+
+    $weekly = weekly_prize_payload($pdo, $uid);
+    $weeklyItem = null;
+    if (!empty($weekly['eligible']) && ($weekly['status'] ?? '') !== 'paid') {
+        $weeklyItem = $weekly + ['needsAction' => in_array($weekly['status'] ?? '', ['unclaimed', 'rejected'], true)];
+    }
+
+    $st = $pdo->prepare("SELECT id, naira, network, created_at, kind, week_start, week_rank FROM airtime_requests
+        WHERE user_id=? AND status='paid' AND COALESCE(notified,0)=0 ORDER BY id DESC LIMIT 5");
+    $st->execute([$uid]);
+    $paid = $st->fetchAll();
+
+    $st = $pdo->prepare("SELECT id, kind, title, body, sent_at FROM rank_alerts
+        WHERE user_id=? AND read_at=0 AND kind NOT IN ('friend_request','friend_help')
+        ORDER BY id DESC LIMIT 8");
+    $st->execute([$uid]);
+    $alerts = $st->fetchAll();
+
+    out([
+        'requests' => $requests,
+        'friendRequestsTotal' => friend_request_count($pdo, $uid),
+        'weekly' => $weeklyItem,
+        'paid' => $paid,
+        'alerts' => $alerts,
+    ]);
+}
+
+if ($action === 'notifications_read') {
+    $ids = body()['ids'] ?? [];
+    if (!is_array($ids)) fail('Bad notification ids');
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
+    $updated = 0;
+    if ($ids) {
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $st = $pdo->prepare("UPDATE rank_alerts SET read_at=? WHERE user_id=? AND read_at=0 AND id IN ($placeholders)");
+        $st->execute(array_merge([time(), $uid], $ids));
+        $updated = $st->rowCount();
+    }
+    out(['ok' => true, 'updated' => $updated]);
 }
 
 if ($action === 'my_rewards') {
@@ -1277,9 +1377,10 @@ function challenge_view($pdo, $code, $uid) {
     $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
     $opps = $pdo->prepare('SELECT a.user_id, u.name, u.avatar, u.last_seen, a.score, a.status, a.answers FROM challenge_attempts a LEFT JOIN trivia_users u ON u.id=a.user_id WHERE a.code=? ORDER BY a.score DESC, a.completed_at ASC');
     $opps->execute([$code]); $players = $opps->fetchAll();
+    $friendStatus = friend_status_map($pdo, $uid);
     $qids = json_decode($ch['qids'], true) ?: [];
     $out = ['code' => $code, 'creatorName' => $ch['creator_name'] ?: 'A friend', 'total' => count($qids), 'seconds' => QUESTION_SECONDS,
-        'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'online' => user_is_online((int)($p['last_seen'] ?? 0)), 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid], $players)];
+        'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'online' => user_is_online((int)($p['last_seen'] ?? 0)), 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid, 'friendStatus' => $p['user_id'] === $uid ? 'self' : ($friendStatus[(string)$p['user_id']] ?? 'none')], $players)];
     if ($mine) {
         $out['status'] = $mine['status'];
         $out['score'] = (int)$mine['score'];
