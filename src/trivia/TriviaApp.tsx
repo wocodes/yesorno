@@ -14,6 +14,9 @@ import type { AnswerShareData } from './Social';
 import { CategoryMastery } from './CategoryMastery';
 import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
+import { ChampionBanner, RunRecap } from './RunRecap';
+import { CheckpointCard, SaveMeCard } from './CheckpointCard';
+import { AnimatedNumber, haptic } from './Juice';
 import { CATEGORIES, masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
 import { isSoundOn, setSoundOn, play } from './sound';
@@ -42,8 +45,39 @@ export interface FriendHelpState {
   secondsAdded: number;
   helper?: { id: string; name: string; avatar: string; online: boolean; rank?: { title: string; badge: string }; state?: string } | null;
 }
-export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null }
-interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState }
+export interface RunSummary {
+  earned: number;
+  answerEarned: number;
+  bankBonus: number;
+  chestCoins: number;
+  correct: number;
+  answered: number;
+  accuracy: number;
+  bestCombo: number;
+  startLevel: number;
+  startBest: number;
+  completedLevel: number;
+  newBest: boolean;
+  levelsFromBest: number;
+}
+export interface RunCheckpoint {
+  level: number;
+  nextLevel: number;
+  bankBonus: number;
+  nextMultiplier: number;
+}
+export interface ChestReward {
+  type: 'coins' | 'lifeline' | 'heart';
+  amount: number;
+  label: string;
+}
+export interface SaveMeOffer {
+  available: boolean;
+  cost: number;
+  seconds: number;
+}
+export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null; summary?: RunSummary; checkpoint?: RunCheckpoint | null; nextMult?: number }
+interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; doubleBonus?: number; nextMult?: number; chest?: ChestReward | null; saveMe?: SaveMeOffer | null; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; championRepeat?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState; }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -75,6 +109,7 @@ export default function TriviaApp() {
   useEffect(() => { if (user?.notifyOptIn) setNotifyOn(true); }, [user?.notifyOptIn]);
   const [run, setRun] = useState<RunState | null>(null);
   const [result, setResult] = useState<AnswerRes | null>(null);
+  const [runOver, setRunOver] = useState<RunState | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [left, setLeft] = useState(30);
   const [busy, setBusy] = useState(false);
@@ -88,7 +123,7 @@ export default function TriviaApp() {
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
-  const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); }, []);
+  const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); setRunOver(null); }, []);
 
   // Start the ambient loop as soon as the app opens (browsers start it on first tap if autoplay is blocked).
   useEffect(() => { startMusic(); }, []);
@@ -144,7 +179,7 @@ export default function TriviaApp() {
     return () => clearTimeout(timer);
   }, [token]);
 
-  const applyRun = (s: RunState) => { setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds); };
+  const applyRun = (s: RunState) => { setRun(s); setUser(s.user); setRunOver(null); setLeft(s.question?.secondsLeft ?? s.seconds); };
   const applyState = (s: RunState) => { applyRun(s); setPicked(null); setResult(null); };
 
   const start = async () => {
@@ -158,11 +193,11 @@ export default function TriviaApp() {
   // Countdown
   const answeringRef = useRef(false);
   useEffect(() => {
-    if (!run?.question || result || run.paused) return;
+    if (!run?.question || result || run.paused || run.checkpoint) return;
     const t = setInterval(() => setLeft(l => Math.max(0, l - 1)), 1000);
     return () => clearInterval(t);
-  }, [run?.question, result, run?.paused]);
-  useEffect(() => { if (left === 0 && run?.question && !result && !run.paused && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
+  }, [run?.question, result, run?.paused, run?.checkpoint]);
+  useEffect(() => { if (left === 0 && run?.question && !result && !run.paused && !run.checkpoint && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
 
   // A share pause has a hard server-side cap. Mirror it locally so the UI resumes even if the player leaves the share sheet open.
   useEffect(() => {
@@ -186,7 +221,7 @@ export default function TriviaApp() {
   }, [token, run?.help?.status, run?.question?.id]);
 
   const answer = async (choice: number) => {
-    if (busy || result || answeringRef.current) return;
+    if (busy || result || answeringRef.current || run?.checkpoint) return;
     if (choice >= 0) play('click');
     answeringRef.current = true; setBusy(true); setPicked(choice);
     try {
@@ -195,6 +230,40 @@ export default function TriviaApp() {
       if (r.masteryUp) flash(masteryUpMessage(r.masteryUp));
     } catch (e: any) { flash(e.message); }
     answeringRef.current = false; setBusy(false);
+  };
+
+  const checkpointChoice = async (choice: 'bank' | 'push') => {
+    const activeCheckpoint = result?.state.checkpoint ?? run?.checkpoint;
+    if (busy || !activeCheckpoint) return;
+    setBusy(true);
+    play(choice === 'bank' ? 'coin' : 'start');
+    try {
+      const s = await api<RunState>('checkpoint_choice', { token, body: { choice } });
+      if (choice === 'push') {
+        applyState(s);
+        flash('🔥 Next question is 2× — make it count!');
+        haptic([12, 24, 12]);
+      } else {
+        setUser(s.user);
+        if (result) setResult({ ...result, state: s, saveMe: null });
+        else { setRunOver(s); setRun(null); setPicked(null); setResult(null); }
+        haptic([18, 28, 18]);
+      }
+    } catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
+  const saveMe = async () => {
+    if (busy) return;
+    setBusy(true);
+    play('win');
+    try {
+      const s = await api<RunState>('save_me', { token, body: {} });
+      applyState(s);
+      flash('❤️ Heart restored — same level, fresh question.');
+      haptic([20, 30, 20]);
+    } catch (e: any) { flash(e.message); }
+    setBusy(false);
   };
 
   const shareMilestoneForLifeline = async (level: number) => {
@@ -243,16 +312,16 @@ export default function TriviaApp() {
   // Sound effects
   useEffect(() => {
     if (!result) return;
-    if (result.champion) play('win');
-    else if (result.correct) { play('correct'); setTimeout(() => play('coin'), 350); }
-    else play('wrong');
+    if (result.champion) { play('win'); haptic([18, 28, 18, 28, 60]); }
+    else if (result.correct) { play('correct', result.combo ?? 1); setTimeout(() => play('coin'), 350); haptic(result.combo && result.combo >= 3 ? [12, 24, 12] : 12); }
+    else { play('wrong'); haptic([28, 36, 28]); }
   }, [result]);
   useEffect(() => { if (q && !result && left > 0 && left <= 5) play('tick'); }, [left, q, result]);
 
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, setRun, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound };
   return (
     <>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
@@ -352,11 +421,12 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 }
 
 interface ViewProps {
-  token: string | null; user: TUser | null; run: RunState | null; q: Question | undefined;
+  token: string | null; user: TUser | null; run: RunState | null; runOver: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
-  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
+  checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
+  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
 }
 
@@ -439,7 +509,7 @@ function MusicControl() {
 }
 
 function ClassicView(P: ViewProps) {
-  const { token, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, onRun, flash } = P;
+  const { token, user, run, runOver, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, onRun, flash } = P;
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -484,7 +554,21 @@ function ClassicView(P: ViewProps) {
           </section>
         )}
 
-        {user && !q && (
+        {user && runOver && (
+          <section className="pt-4">
+            <RunRecap
+              run={runOver}
+              user={runOver.user}
+              champion={runOver.status === 'champion'}
+              onPlayAgain={start}
+              onShare={shareRun}
+              onMenu={() => setRunOver(null)}
+              busy={busy}
+            />
+          </section>
+        )}
+
+        {user && !q && !runOver && (
           <section className="text-center pt-10">
             <p className="text-white/60">Welcome, {user.name.split(' ')[0]}</p>
             <WeeklyPrizeBanner token={token} user={user} />
@@ -525,8 +609,28 @@ function ClassicView(P: ViewProps) {
               <span className={`font-mono font-bold ${left <= 5 ? 'text-red-400' : ''}`}>{left}s</span>
             </div>
             <div className="mt-2 h-2 bg-white/10 rounded-full overflow-hidden"><div className="h-full bg-amber-400 transition-all" style={{ width: `${(left / run!.seconds) * 100}%` }} /></div>
-            <div className="mt-1 flex gap-1">{Array.from({ length: run!.maxLevel }).map((_, i) => <span key={i} className={`h-1 flex-1 rounded ${i < run!.level - 1 ? 'bg-emerald-400' : i === run!.level - 1 ? 'bg-amber-400' : 'bg-white/10'} ${(i + 1) % 5 === 0 ? 'ring-1 ring-white/40' : ''}`} />)}</div>
+            <div className="mt-1 flex gap-1">{Array.from({ length: run!.maxLevel }).map((_, i) => <span key={i} title={i + 1 === user!.bestLevel ? `Personal best: Level ${user!.bestLevel}` : undefined} className={`h-1 flex-1 rounded ${i < run!.level - 1 ? 'bg-emerald-400' : i === run!.level - 1 ? 'bg-amber-400' : 'bg-white/10'} ${(i + 1) % 5 === 0 ? 'ring-1 ring-white/40' : ''} ${i + 1 === user!.bestLevel ? 'ring-2 ring-fuchsia-300/80' : ''}`} />)}</div>
+            {(run!.combo ?? 0) >= 2 && (
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-orange-400/35 bg-orange-500/15 px-3 py-1 text-xs font-black text-orange-200">
+                🔥 {run!.combo} in a row
+                <span className="font-bold text-orange-300/80">{(run!.combo ?? 0) >= 3 ? '· +10 bonus active' : '· 1 more for +10'}</span>
+              </div>
+            )}
+            {(run!.nextMult ?? 0) >= 2 && (
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/40 bg-fuchsia-500/20 px-3 py-1 text-xs font-black text-fuchsia-200">
+                🔥 2× next answer
+              </div>
+            )}
 
+            {run!.checkpoint && !result ? (
+              <CheckpointCard
+                checkpoint={run!.checkpoint}
+                busy={busy}
+                onBank={() => checkpointChoice('bank')}
+                onPush={() => checkpointChoice('push')}
+              />
+            ) : (
+              <>
             <h2 className="mt-6 text-xl font-bold leading-snug min-h-[5rem]">{q.text}</h2>
             <div className="mt-4 grid gap-3">
               {q.options.map((o, i) => {
@@ -558,21 +662,49 @@ function ClassicView(P: ViewProps) {
               </div>
             ) : (
               <div className="mt-5 text-center" ref={resultRef}>
-                <p className="text-lg font-bold">{result.correct ? `Correct! +${result.earned} coins` : result.timedOut ? "Time's up!" : 'Wrong answer'}</p>
+                <p className="text-lg font-bold">
+                  {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" coins" /></> : result.timedOut ? "Time's up!" : 'Wrong answer'}
+                </p>
+                {result.champion && <ChampionBanner repeat={!!result.championRepeat} />}
+                {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0 || (result.doubleBonus ?? 0) > 0) && (
+                  <div className="mt-2 flex justify-center gap-2 flex-wrap text-xs font-bold">
+                    {(result.speedBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">⚡ Fast +{result.speedBonus}</span>}
+                    {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 Combo +{result.comboBonus}</span>}
+                    {(result.doubleBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200">🔥 Push 2× +{result.doubleBonus}</span>}
+                  </div>
+                )}
                 {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
                 <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
+                {result.state.checkpoint && (
+                  <CheckpointCard
+                    checkpoint={result.state.checkpoint}
+                    chest={result.chest}
+                    busy={busy}
+                    onBank={() => checkpointChoice('bank')}
+                    onPush={() => checkpointChoice('push')}
+                  />
+                )}
+                {result.saveMe?.available && (
+                  <SaveMeCard offer={result.saveMe} coins={result.state.user.coins} busy={busy} onSave={saveMe} />
+                )}
+                {result.state.status !== 'active' && (
+                  <RunRecap
+                    run={result.state}
+                    user={result.state.user}
+                    champion={!!result.champion}
+                    onPlayAgain={start}
+                    onShare={shareRun}
+                    onMenu={() => { setRun(null); setResult(null); }}
+                    busy={busy}
+                  />
+                )}
                 <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
                   share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
                   flash={flash} />
-                {result.state.status === 'active' && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
-                {result.state.status !== 'active' && (
-                  <div className="mt-3">
-                    <p className="text-white/70">{result.champion ? '🏆 You conquered all 15 levels!' : `Next run starts from your checkpoint. Best: ${result.state.user.bestLevel}.`}</p>
-                    <button onClick={shareRun} className="mt-3 w-full min-h-[52px] rounded-2xl bg-emerald-500 text-slate-900 font-black">📤 Share my score</button>
-                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Back to menu</button>
-                  </div>
-                )}
+                {result.state.status === 'active' && !result.state.checkpoint && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
               </div>
+            )}
+              </>
             )}
           </section>
         )}

@@ -42,6 +42,9 @@ const FRIEND_SHARE_PAUSE_SEC = 30;
 const SPEED_BONUS_SEC = 5;
 const SPEED_BONUS_COINS = 5;
 const COMBO_BONUS_COINS = 10;
+const CHECKPOINT_NEXT_MULT = 2;
+const SAVE_ME_COST = 50;
+const SAVE_ME_WINDOW = 10;
 const CHALLENGE_QUESTIONS = 5;
 const ADMIN_EMAILS = ['william.odiomonafe@gmail.com'];
 const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
@@ -147,7 +150,11 @@ foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
 }
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
-foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0'] as $def) {
+foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0',
+    'start_level INTEGER DEFAULT 0', 'start_best INTEGER DEFAULT 0', 'run_earned INTEGER DEFAULT 0', 'run_correct INTEGER DEFAULT 0', 'run_answered INTEGER DEFAULT 0', 'run_best_combo INTEGER DEFAULT 0',
+    'run_bank_bonus INTEGER DEFAULT 0', 'run_chest_coins INTEGER DEFAULT 0', 'ended_at INTEGER DEFAULT 0',
+    'checkpoint_ready INTEGER DEFAULT 0', 'checkpoint_level INTEGER DEFAULT 0', 'next_mult INTEGER DEFAULT 0',
+    'save_available INTEGER DEFAULT 0', 'save_deadline INTEGER DEFAULT 0', 'save_used INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $trcols)) {
         try { $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
@@ -563,6 +570,31 @@ function weekly_prize_payload($pdo, $uid) {
     ];
 }
 function checkpoint_floor($level) { return $level > 15 ? 15 : ($level > 10 ? 10 : ($level > 5 ? 5 : 0)); }
+function checkpoint_bank_bonus($level) { return $level >= 10 ? 50 : ($level >= 5 ? 25 : 0); }
+function award_checkpoint_chest($pdo, $uid, $level, &$run) {
+    $roll = random_int(1, 100);
+    if ($roll <= 55) {
+        $amount = random_int(25, 75);
+        credit($pdo, $uid, $amount, 'chest_L' . (int)$level);
+        $run['run_chest_coins'] = (int)($run['run_chest_coins'] ?? 0) + $amount;
+        return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' coins'];
+    }
+    if ($roll <= 80) {
+        $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]);
+        return ['type' => 'lifeline', 'amount' => 1, 'label' => '+1 free lifeline'];
+    }
+    $fresh = reload_user($pdo, $uid);
+    $hs = sync_hearts($pdo, $fresh);
+    if ((int)$hs['hearts'] < MAX_HEARTS) {
+        $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')
+            ->execute([(int)$hs['hearts'] + 1, time(), $uid]);
+        return ['type' => 'heart', 'amount' => 1, 'label' => '+1 heart'];
+    }
+    $amount = 50;
+    credit($pdo, $uid, $amount, 'chest_L' . (int)$level);
+    $run['run_chest_coins'] = (int)($run['run_chest_coins'] ?? 0) + $amount;
+    return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' coins'];
+}
 function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS : ($level <= 20 ? 25 : ($level <= 25 ? 20 : 15)); }
 function reward_for($level) {
     if ($level > 15) return 35 + ($level % 5 === 0 ? 100 : 0);
@@ -1055,6 +1087,29 @@ function run_view($pdo, $run, $user) {
     $hu = $pdo->prepare('SELECT COUNT(*) c FROM friend_help_requests WHERE run_id=?'); $hu->execute([(int)$run['id']]);
     $helpUsed = (int)$hu->fetch()['c'];
     $dispMax = max(MAX_LEVEL, (int)(ceil((int)$run['level'] / 5) * 5));
+    $runLevel = (int)$run['level'];
+    $completedLevel = max(0, $runLevel - 1);
+    $storedStartLevel = (int)($run['start_level'] ?? 0);
+    $startBest = (int)($run['start_best'] ?? 0);
+    if ($storedStartLevel <= 0) $startBest = (int)($user['best_level'] ?? 0);
+    $startLevel = $storedStartLevel > 0 ? $storedStartLevel : max(1, $runLevel);
+    $answered = (int)($run['run_answered'] ?? 0);
+    $correct = (int)($run['run_correct'] ?? 0);
+    $earned = (int)($run['run_earned'] ?? 0);
+    $bankBonus = (int)($run['run_bank_bonus'] ?? 0);
+    $chestCoins = (int)($run['run_chest_coins'] ?? 0);
+    $checkpoint = null;
+    if ((int)($run['checkpoint_ready'] ?? 0) === 1) {
+        $cpLevel = (int)($run['checkpoint_level'] ?? 0);
+        if (in_array($cpLevel, [5, 10], true)) {
+            $checkpoint = [
+                'level' => $cpLevel,
+                'nextLevel' => $runLevel,
+                'bankBonus' => checkpoint_bank_bonus($cpLevel),
+                'nextMultiplier' => CHECKPOINT_NEXT_MULT,
+            ];
+        }
+    }
     $out = [
         'level' => (int)$run['level'], 'maxLevel' => $dispMax, 'status' => $run['status'],
         'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0),
@@ -1062,6 +1117,22 @@ function run_view($pdo, $run, $user) {
         'paused' => $pause['paused'], 'pauseRemaining' => $pause['pauseRemaining'],
         'helpUsed' => $helpUsed, 'helpCost' => $helpUsed > 0 ? FRIEND_HELP_COST : 0,
         'help' => friend_help_payload($pdo, $run), 'user' => public_user($pdo, $user),
+        'checkpoint' => $checkpoint, 'nextMult' => (int)($run['next_mult'] ?? 0),
+        'summary' => [
+            'earned' => $earned + $bankBonus + $chestCoins,
+            'answerEarned' => $earned,
+            'bankBonus' => $bankBonus,
+            'chestCoins' => $chestCoins,
+            'correct' => $correct,
+            'answered' => $answered,
+            'accuracy' => $answered > 0 ? (int)round($correct * 100 / $answered) : 0,
+            'bestCombo' => (int)($run['run_best_combo'] ?? 0),
+            'startLevel' => $startLevel,
+            'startBest' => $startBest,
+            'completedLevel' => $completedLevel,
+            'newBest' => $completedLevel > $startBest,
+            'levelsFromBest' => max(0, $startBest - $completedLevel),
+        ],
     ];
     if ($run['cur_qid']) {
         $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
@@ -1126,9 +1197,10 @@ function next_question($pdo, &$run, $uid, $deferStart = false) {
     $run['cur_help_sec'] = 0; $run['cur_pause_started'] = 0; $run['cur_paused_sec'] = 0;
 }
 function end_run($pdo, &$run, $uid, $status) {
+    $endedAt = time();
     expire_help_requests($pdo, (int)$run['id']);
-    $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL WHERE id=?')->execute([$status, $run['id']]);
-    $run['status'] = $status; $run['cur_qid'] = null;
+    $pdo->prepare('UPDATE trivia_runs SET status=?, cur_qid=NULL, ended_at=? WHERE id=?')->execute([$status, $endedAt, $run['id']]);
+    $run['status'] = $status; $run['cur_qid'] = null; $run['ended_at'] = $endedAt;
 }
 function reload_user($pdo, $uid) { $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); return $s->fetch(); }
 
@@ -1533,10 +1605,15 @@ if ($action === 'start') {
         $hs = sync_hearts($pdo, $user);
         if ($hs['hearts'] <= 0) fail('Out of hearts! Wait 30 mins or refill now.', 402);
         $b = (int)$user['best_level']; $startLevel = ($b >= 15 ? 15 : ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0))) + 1;
-        $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at) VALUES (?,?,?)')->execute([$uid, $startLevel, time()]);
+        $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at,start_level,start_best) VALUES (?,?,?,?,?)')->execute([$uid, $startLevel, time(), $startLevel, $b]);
         $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
+    } elseif ((int)($run['start_level'] ?? 0) <= 0) {
+        $pdo->prepare('UPDATE trivia_runs SET start_level=?, start_best=? WHERE id=?')->execute([max(1, (int)$run['level']), (int)$user['best_level'], $run['id']]);
+        $run['start_level'] = max(1, (int)$run['level']); $run['start_best'] = (int)$user['best_level'];
     }
-    if (!$run['cur_qid']) next_question($pdo, $run, $uid);
+    if ((int)($run['checkpoint_ready'] ?? 0) === 1) {
+        // The next question is queued, but the player must bank or push first.
+    } elseif (!$run['cur_qid']) next_question($pdo, $run, $uid);
     elseif (empty($run['cur_started'])) {
         $now = time();
         $pdo->prepare('UPDATE trivia_runs SET cur_started=? WHERE id=?')->execute([$now, $run['id']]);
@@ -1804,8 +1881,58 @@ if ($action === 'friend_help_decline') {
     out(['ok' => true]);
 }
 
+if ($action === 'save_me') {
+    if (active_run($pdo, $uid)) fail('Finish your current run first', 409);
+    if (balance($pdo, $uid) < SAVE_ME_COST) fail('Not enough coins to save this run', 402);
+    $now = time();
+    $st = $pdo->prepare("SELECT * FROM trivia_runs WHERE user_id=? AND status='lost' AND save_available=1 AND save_used=0 AND save_deadline>=? ORDER BY id DESC LIMIT 1");
+    $st->execute([$uid, $now]);
+    $run = $st->fetch();
+    if (!$run) fail('Save Me expired. Start a new run when you are ready.', 409);
+    $upd = $pdo->prepare("UPDATE trivia_runs SET status='active', save_available=0, save_used=1, save_deadline=0, ended_at=0, combo=0, next_mult=0, checkpoint_ready=0, cur_qid=NULL, cur_started=0 WHERE id=? AND status='lost' AND save_available=1 AND save_used=0 AND save_deadline>=?");
+    $upd->execute([$run['id'], $now]);
+    if ($upd->rowCount() !== 1) fail('Save Me expired. Start a new run when you are ready.', 409);
+    credit($pdo, $uid, -SAVE_ME_COST, 'save_me');
+    $fresh = reload_user($pdo, $uid);
+    $hs = sync_hearts($pdo, $fresh);
+    $newH = min(MAX_HEARTS, (int)$hs['hearts'] + 1);
+    $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')->execute([$newH, time(), $uid]);
+    $run['status'] = 'active'; $run['save_available'] = 0; $run['save_used'] = 1; $run['save_deadline'] = 0; $run['ended_at'] = 0;
+    $run['combo'] = 0; $run['next_mult'] = 0; $run['checkpoint_ready'] = 0; $run['cur_qid'] = null; $run['cur_started'] = 0;
+    next_question($pdo, $run, $uid, false);
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
+
 $run = active_run($pdo, $uid);
 if (!$run) fail('No active run', 409);
+
+if ($action === 'checkpoint_choice') {
+    if ((int)($run['checkpoint_ready'] ?? 0) !== 1) fail('No checkpoint to choose', 409);
+    $choice = strtolower(trim((string)(body()['choice'] ?? '')));
+    $cpLevel = (int)($run['checkpoint_level'] ?? 0);
+    if (!in_array($cpLevel, [5, 10], true)) fail('No checkpoint to choose', 409);
+    if ($choice === 'bank') {
+        $bonus = checkpoint_bank_bonus($cpLevel);
+        if ($bonus > 0) credit($pdo, $uid, $bonus, 'bank_L' . $cpLevel);
+        $run['run_bank_bonus'] = (int)($run['run_bank_bonus'] ?? 0) + $bonus;
+        $run['checkpoint_ready'] = 0; $run['next_mult'] = 0;
+        $pdo->prepare('UPDATE trivia_runs SET run_bank_bonus=?, checkpoint_ready=0, next_mult=0 WHERE id=?')
+            ->execute([$run['run_bank_bonus'], $run['id']]);
+        end_run($pdo, $run, $uid, 'banked');
+        out(run_view($pdo, $run, reload_user($pdo, $uid)));
+    }
+    if ($choice !== 'push') fail('Pick bank or push');
+    $run['checkpoint_ready'] = 0; $run['next_mult'] = CHECKPOINT_NEXT_MULT;
+    $pdo->prepare('UPDATE trivia_runs SET checkpoint_ready=0, next_mult=? WHERE id=?')
+        ->execute([CHECKPOINT_NEXT_MULT, $run['id']]);
+    if (!$run['cur_qid']) next_question($pdo, $run, $uid, false);
+    elseif (empty($run['cur_started'])) {
+        $now = time();
+        $pdo->prepare('UPDATE trivia_runs SET cur_started=? WHERE id=?')->execute([$now, $run['id']]);
+        $run['cur_started'] = $now;
+    }
+    out(run_view($pdo, $run, reload_user($pdo, $uid)));
+}
 
 if ($action === 'friend_help_request') {
     $b = body();
@@ -1908,6 +2035,8 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
 }
 
 if ($action === 'answer') {
+    if ((int)($run['checkpoint_ready'] ?? 0) === 1) fail('Bank or push at the checkpoint first', 409);
+    if (empty($run['cur_qid']) || (int)($run['cur_started'] ?? 0) <= 0) fail('Question not started', 409);
     $choice = body()['choice'] ?? null;
     if (!is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
     $q = $pdo->prepare('SELECT * FROM trivia_questions WHERE id=?'); $q->execute([$run['cur_qid']]); $q = $q->fetch();
@@ -1933,10 +2062,25 @@ if ($action === 'answer') {
         $speedBonus = ($elapsed <= SPEED_BONUS_SEC) ? SPEED_BONUS_COINS : 0;
         $combo = (int)($run['combo'] ?? 0) + 1;
         $comboBonus = ($combo >= 3) ? COMBO_BONUS_COINS : 0;
-        $totalEarn = $earn + $speedBonus + $comboBonus;
+        $baseEarn = $earn + $speedBonus + $comboBonus;
+        $mult = max(1, (int)($run['next_mult'] ?? 0));
+        $doubleBonus = $mult > 1 ? $baseEarn * ($mult - 1) : 0;
+        $totalEarn = $baseEarn + $doubleBonus;
+        $isCheckpoint = in_array((int)$run['level'], [5, 10], true);
         $prevWeekly = weekly_score_for($pdo, $uid);
         credit($pdo, $uid, $totalEarn, 'correct_L' . $run['level']);
         $res['earned'] = $totalEarn; $res['speedBonus'] = $speedBonus; $res['combo'] = $combo; $res['comboBonus'] = $comboBonus;
+        $res['doubleBonus'] = $doubleBonus; $res['nextMult'] = $mult;
+        $run['next_mult'] = 0;
+        $run['checkpoint_ready'] = $isCheckpoint ? 1 : 0;
+        $run['checkpoint_level'] = $isCheckpoint ? (int)$run['level'] : 0;
+        $chest = null;
+        if ($isCheckpoint) $chest = award_checkpoint_chest($pdo, $uid, (int)$run['level'], $run);
+        $res['chest'] = $chest;
+        $run['run_earned'] = (int)($run['run_earned'] ?? 0) + $totalEarn;
+        $run['run_correct'] = (int)($run['run_correct'] ?? 0) + 1;
+        $run['run_answered'] = (int)($run['run_answered'] ?? 0) + 1;
+        $run['run_best_combo'] = max((int)($run['run_best_combo'] ?? 0), $combo);
         $newBest = max((int)$user['best_level'], (int)$run['level']);
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
@@ -1947,12 +2091,14 @@ if ($action === 'answer') {
             $champBonus = $cw->fetch() ? 150 : 1000;
             credit($pdo, $uid, $champBonus, $champBonus === 1000 ? 'champion' : 'champion_repeat');
             $res['earned'] += $champBonus; $res['champion'] = true;
+            $run['run_earned'] = (int)($run['run_earned'] ?? 0) + $champBonus;
             if ($champBonus < 1000) $res['championRepeat'] = true;
         }
         $newWeekly = weekly_score_for($pdo, $uid);
         try { check_rank_drops($pdo, $user, $prevWeekly, $newWeekly, $dataDir); } catch (Throwable $e) { /* best-effort alert */ }
         $run['level']++; $run['combo'] = $combo;
-        $pdo->prepare('UPDATE trivia_runs SET level=?, combo=? WHERE id=?')->execute([$run['level'], $combo, $run['id']]);
+        $pdo->prepare('UPDATE trivia_runs SET level=?, combo=?, run_earned=?, run_correct=?, run_answered=?, run_best_combo=?, next_mult=?, checkpoint_ready=?, checkpoint_level=?, run_chest_coins=? WHERE id=?')
+            ->execute([$run['level'], $combo, $run['run_earned'], $run['run_correct'], $run['run_answered'], $run['run_best_combo'], $run['next_mult'], $run['checkpoint_ready'], $run['checkpoint_level'], (int)($run['run_chest_coins'] ?? 0), $run['id']]);
         next_question($pdo, $run, $uid, true);
     } else {
         $hs = sync_hearts($pdo, $user);
@@ -1961,6 +2107,14 @@ if ($action === 'answer') {
         $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')->execute([$newH, $newUpd, $uid]);
         $res['heartLost'] = true;
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
+        $run['run_answered'] = (int)($run['run_answered'] ?? 0) + 1;
+        $saveable = ((int)$run['level'] >= 6 && (int)($run['save_used'] ?? 0) === 0);
+        $saveDeadline = $saveable ? time() + SAVE_ME_WINDOW : 0;
+        $run['next_mult'] = 0; $run['checkpoint_ready'] = 0; $run['checkpoint_level'] = 0;
+        $run['save_available'] = $saveable ? 1 : 0; $run['save_deadline'] = $saveDeadline;
+        $pdo->prepare('UPDATE trivia_runs SET run_answered=?, next_mult=0, checkpoint_ready=0, checkpoint_level=0, save_available=?, save_deadline=? WHERE id=?')
+            ->execute([$run['run_answered'], $run['save_available'], $saveDeadline, $run['id']]);
+        $res['saveMe'] = $saveable ? ['available' => true, 'cost' => SAVE_ME_COST, 'seconds' => SAVE_ME_WINDOW] : null;
         end_run($pdo, $run, $uid, 'lost');
     }
     $res['masteryUp'] = update_category_mastery($pdo, $uid, (string)$q['category'], $right);
@@ -1969,6 +2123,8 @@ if ($action === 'answer') {
 }
 
 if ($action === 'lifeline') {
+    if ((int)($run['checkpoint_ready'] ?? 0) === 1) fail('Bank or push at the checkpoint first', 409);
+    if (empty($run['cur_qid']) || (int)($run['cur_started'] ?? 0) <= 0) fail('Question not started', 409);
     $type = body()['type'] ?? '';
     $cost = $type === 'fifty' ? COST_FIFTY : ($type === 'skip' ? COST_SKIP : ($type === 'freeze' ? COST_FREEZE : 0));
     if (!$cost) fail('Unknown lifeline');

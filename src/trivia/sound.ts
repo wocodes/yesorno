@@ -32,12 +32,18 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
 
 export type Sfx = 'click' | 'start' | 'correct' | 'wrong' | 'tick' | 'win' | 'coin' | 'lifeline';
 
-export function play(s: Sfx) {
+export function play(s: Sfx, combo = 0) {
   if (!enabled) return;
   switch (s) {
     case 'click': tone(660, 0, 0.07, 'triangle', 0.1); break;
     case 'start': [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.18, 'triangle', 0.14)); break;
-    case 'correct': tone(659, 0, 0.14, 'triangle', 0.18); tone(880, 0.12, 0.22, 'triangle', 0.18); break;
+    case 'correct': {
+      const steps = [0, 2, 4, 5, 7];
+      const mult = Math.pow(2, steps[Math.min(steps.length - 1, Math.max(0, combo - 1))] / 12);
+      tone(659 * mult, 0, 0.14, 'triangle', 0.18);
+      tone(880 * mult, 0.12, 0.22, 'triangle', 0.18);
+      break;
+    }
     case 'wrong': tone(220, 0, 0.35, 'sawtooth', 0.12, 110); tone(165, 0.15, 0.4, 'sawtooth', 0.1, 80); break;
     case 'tick': tone(1000, 0, 0.05, 'square', 0.05); break;
     case 'coin': tone(988, 0, 0.08, 'square', 0.07); tone(1319, 0.08, 0.18, 'square', 0.07); break;

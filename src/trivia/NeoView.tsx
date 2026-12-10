@@ -10,6 +10,9 @@ import { inviteLink, shareText } from './Social';
 import { CATEGORIES, CATEGORY_EMOJI } from './categories';
 import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
+import { ChampionBanner, RunRecap } from './RunRecap';
+import { CheckpointCard, SaveMeCard } from './CheckpointCard';
+import { AnimatedNumber } from './Juice';
 import { PlayerAvatar } from './Presence';
 import { FriendHelpStatus } from './Friends';
 import { WeeklyPrizeBanner } from './WeeklyPrize';
@@ -50,15 +53,15 @@ function TimerRing({ left, total }: { left: number; total: number }) {
   );
 }
 
-function Ladder({ level, max }: { level: number; max: number }) {
+function Ladder({ level, max, best }: { level: number; max: number; best: number }) {
   return (
     <div className="flex items-center gap-1">
       {Array.from({ length: max }).map((_, i) => {
-        const n = i + 1, done = n < level, cur = n === level, cp = n % 5 === 0;
+        const n = i + 1, done = n < level, cur = n === level, cp = n % 5 === 0, pb = n === best;
         return (
-          <div key={n} className="flex-1 flex flex-col items-center gap-1">
-            <span className={`h-2 w-full rounded-full transition-all ${done ? 'bg-gradient-to-r from-emerald-400 to-teal-300' : cur ? 'bg-gradient-to-r from-amber-400 to-orange-400 nv-glow' : 'bg-white/10'}`} />
-            <span className={`text-[9px] leading-none ${cp ? (done || cur ? 'text-amber-300' : 'text-white/40') : 'text-transparent'}`}>{cp ? '★' : '.'}</span>
+          <div key={n} className="flex-1 flex flex-col items-center gap-1" title={pb ? `Personal best: Level ${best}` : undefined}>
+            <span className={`h-2 w-full rounded-full transition-all ${done ? 'bg-gradient-to-r from-emerald-400 to-teal-300' : cur ? 'bg-gradient-to-r from-amber-400 to-orange-400 nv-glow' : 'bg-white/10'} ${pb ? 'ring-2 ring-fuchsia-300/80' : ''}`} />
+            <span className={`text-[9px] leading-none ${pb ? 'text-fuchsia-300' : cp ? (done || cur ? 'text-amber-300' : 'text-white/40') : 'text-transparent'}`}>{pb ? '◆' : cp ? '★' : '.'}</span>
           </div>
         );
       })}
@@ -69,7 +72,7 @@ function Ladder({ level, max }: { level: number; max: number }) {
 export default function NeoView(P: ViewProps) {
   const [trialOpen, setTrialOpen] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
-  const { token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, setRun, setResult, onRun, flash } = P;
+  const { token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, runOver, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, onRun, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -151,8 +154,23 @@ export default function NeoView(P: ViewProps) {
           </section>
         )}
 
+        {user && runOver && (
+          <section className="pt-4">
+            <RunRecap
+              run={runOver}
+              user={runOver.user}
+              champion={runOver.status === 'champion'}
+              onPlayAgain={start}
+              onShare={shareRun}
+              onMenu={() => setRunOver(null)}
+              busy={busy}
+              neo
+            />
+          </section>
+        )}
+
         {/* Home */}
-        {user && !q && (
+        {user && !q && !runOver && (
           <section className="pt-4 nv-pop">
             <LivePulseBar />
             <WeeklyPrizeBanner token={token} user={user} />
@@ -289,11 +307,31 @@ export default function NeoView(P: ViewProps) {
                   <span className="font-black text-sm">Level {run.level}<span className="text-white/40">/{run.maxLevel}</span></span>
                   <span className="px-2.5 py-1 rounded-full nv-glass">{CATEGORY_EMOJI[q.category] || '❓'} {q.category}</span>
                 </div>
-                <div className="mt-1 text-[11px] text-amber-300 font-bold">Worth 🪙 {reward(run.level)}</div>
+                <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px] font-bold">
+                  <span className="text-amber-300">Worth 🪙 {reward(run.level)}</span>
+                  {(run.combo ?? 0) >= 2 && (
+                    <span className="rounded-full border border-orange-400/35 bg-orange-500/15 px-2 py-0.5 text-orange-200">
+                      🔥 {run.combo} in a row <span className="text-orange-300/80">{(run.combo ?? 0) >= 3 ? '· +10 active' : '· 1 more for +10'}</span>
+                    </span>
+                  )}
+                  {(run.nextMult ?? 0) >= 2 && (
+                    <span className="rounded-full border border-fuchsia-400/40 bg-fuchsia-500/20 px-2 py-0.5 text-fuchsia-200">🔥 2× next answer</span>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="mt-3"><Ladder level={run.level} max={run.maxLevel} /></div>
+            <div className="mt-3"><Ladder level={run.level} max={run.maxLevel} best={user.bestLevel} /></div>
 
+            {run.checkpoint && !result ? (
+              <CheckpointCard
+                checkpoint={run.checkpoint}
+                busy={busy}
+                onBank={() => checkpointChoice('bank')}
+                onPush={() => checkpointChoice('push')}
+                neo
+              />
+            ) : (
+              <>
             <div className={`mt-5 nv-glass rounded-3xl p-5 min-h-[7rem] flex items-center ${result && !result.correct ? 'nv-shake' : ''}`} key={q.text}>
               <h2 className="text-xl font-bold leading-snug nv-pop">{q.text}</h2>
             </div>
@@ -337,16 +375,43 @@ export default function NeoView(P: ViewProps) {
             ) : (
               <div className="mt-5 text-center nv-pop" ref={resultRef}>
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
-                  {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
+                  {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" 🪙" /></> : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>
-                {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
+                {result.champion && <ChampionBanner repeat={!!result.championRepeat} />}
+                {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0 || (result.doubleBonus ?? 0) > 0) && (
                   <div className="mt-1.5 flex justify-center gap-2 flex-wrap text-xs font-bold">
                     {(result.speedBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">⚡ Fast Fingers +{result.speedBonus}</span>}
                     {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 {result.combo}x Combo +{result.comboBonus}</span>}
+                    {(result.doubleBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200">🔥 Push 2× +{result.doubleBonus}</span>}
                   </div>
                 )}
                 {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
                 <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
+                {result.state.checkpoint && (
+                  <CheckpointCard
+                    checkpoint={result.state.checkpoint}
+                    chest={result.chest}
+                    busy={busy}
+                    onBank={() => checkpointChoice('bank')}
+                    onPush={() => checkpointChoice('push')}
+                    neo
+                  />
+                )}
+                {result.saveMe?.available && (
+                  <SaveMeCard offer={result.saveMe} coins={result.state.user.coins} busy={busy} onSave={saveMe} neo />
+                )}
+                {result.state.status !== 'active' && (
+                  <RunRecap
+                    run={result.state}
+                    user={result.state.user}
+                    champion={!!result.champion}
+                    onPlayAgain={start}
+                    onShare={shareRun}
+                    onMenu={() => { setRun(null); setResult(null); }}
+                    busy={busy}
+                    neo
+                  />
+                )}
                 {q.id && (
                   <button onClick={() => reportQuestion(q.id!)} className="mt-2 text-[11px] text-white/40 hover:text-white/75 underline">🚩 Report inaccurate question</button>
                 )}
@@ -359,18 +424,12 @@ export default function NeoView(P: ViewProps) {
                     <button onClick={() => shareMilestoneForLifeline(run.level)} className="mt-2 w-full min-h-[42px] rounded-xl bg-emerald-400 text-slate-900 font-black text-xs">📤 Share milestone for +1 Bonus Free Lifeline</button>
                   </div>
                 )}
-                {result.state.status === 'active' && (
+                {result.state.status === 'active' && !result.state.checkpoint && (
                   <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
                 )}
-                {result.state.status !== 'active' && (
-                  <div className="mt-3 nv-glass rounded-3xl p-5">
-                    <p className="font-bold">{result.champion ? '🏆 You conquered all 15 levels!' : `Run over. Best level: ${result.state.user.bestLevel}`}</p>
-                    {!result.champion && <p className="text-sm text-white/60 mt-1">{result.heartLost ? '💔 -1 Heart · ' : ''}Your next run restarts from your last checkpoint.</p>}
-                    <button onClick={shareRun} className="mt-4 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-900 font-black active:scale-95 transition">📤 Share my score</button>
-                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full min-h-[52px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition">Back to menu</button>
-                  </div>
-                )}
               </div>
+            )}
+              </>
             )}
           </section>
         )}
