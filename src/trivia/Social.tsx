@@ -3,6 +3,7 @@ import { Sheet, api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
+import { PlayerProfileSheet, shortPlayerName } from './PlayerProfile';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
@@ -29,6 +30,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
   const [prizes, setPrizes] = useState<number[]>([]);
   const [endsAt, setEndsAt] = useState<number | undefined>();
   const [loading, setLoading] = useState(true);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const left = useCountdown(endsAt);
 
   useEffect(() => {
@@ -57,9 +59,22 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
           {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-8 h-8" />}
           <div className="flex-1 min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <span className="truncate font-semibold text-sm">{l.name}{l.rank ? ` ${l.rank.badge}` : ''}</span>
+              {period === 'states' ? (
+                <span className="truncate font-semibold text-sm">{l.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => l.id && setProfileId(l.id)}
+                  className="min-w-0 truncate text-left font-semibold text-sm underline-offset-2 hover:text-amber-200 hover:underline focus-visible:text-amber-200 focus-visible:underline"
+                  aria-label={`View ${shortPlayerName(l.name)}'s profile`}
+                  title="View profile"
+                >
+                  {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''}
+                  <span className="ml-0.5 text-[10px] text-white/25" aria-hidden="true">›</span>
+                </button>
+              )}
               {period !== 'states' && l.id && l.id !== currentUserId && (
-                <FriendButton token={token} userId={l.id} name={l.name} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+                <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
               )}
             </div>
             {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (
@@ -69,6 +84,14 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
           <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `🪙${l.score}`}</span>
         </div>
       ))}
+      {profileId && (
+        <PlayerProfileSheet
+          userId={profileId}
+          token={token}
+          onClose={() => setProfileId(null)}
+          flash={flash}
+        />
+      )}
     </Sheet>
   );
 }

@@ -314,6 +314,82 @@ function rank_for($bestLevel, $totalCorrect) {
     if ($bestLevel >= 3 || $totalCorrect >= 5) return ['title' => 'Street Smart', 'badge' => '🔥'];
     return ['title' => 'JJC', 'badge' => '🌱'];
 }
+/** Public leaderboard name: first name + last-name initial + dot. */
+function short_player_name($name) {
+    $parts = array_values(array_filter(preg_split('/\s+/', trim((string)$name)) ?: [], fn($p) => $p !== ''));
+    if (!$parts) return 'Player';
+    if (count($parts) === 1) return $parts[0];
+    $last = (string)$parts[count($parts) - 1];
+    $initial = function_exists('mb_substr') ? mb_substr($last, 0, 1, 'UTF-8') : substr($last, 0, 1);
+    return $parts[0] . ' ' . strtoupper($initial) . '.';
+}
+function user_profile_payload($pdo, $target, $viewerId = '') {
+    $uid = (string)$target['id'];
+    $bestLevel = (int)$target['best_level'];
+    $totalCorrect = (int)$target['total_correct'];
+    $weekStart = week_start();
+    $weekEnd = $weekStart + 7 * 86400;
+    $st = $pdo->prepare("SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE user_id=? AND (reason LIKE 'correct_L%' OR reason='champion' OR reason='daily_correct') AND created_at>=? AND created_at<?");
+    $st->execute([$uid, $weekStart, $weekEnd]);
+    $weeklyScore = (int)($st->fetch()['s'] ?? 0);
+    $weeklyRank = 0;
+    if ($weeklyScore > 0) {
+        $st = $pdo->prepare("SELECT COUNT(*) c FROM (SELECT l.user_id, SUM(l.delta) s FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? AND l.created_at<? GROUP BY l.user_id HAVING SUM(l.delta)>CAST(? AS INTEGER))");
+        $st->execute([$weekStart, $weekEnd, $weeklyScore]);
+        $weeklyRank = 1 + (int)($st->fetch()['c'] ?? 0);
+    }
+    $allRank = 0;
+    if ($bestLevel > 0) {
+        $st = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE best_level>CAST(? AS INTEGER) OR (best_level=CAST(? AS INTEGER) AND total_correct>CAST(? AS INTEGER))');
+        $st->execute([$bestLevel, $bestLevel, $totalCorrect]);
+        $allRank = 1 + (int)($st->fetch()['c'] ?? 0);
+    }
+    $st = $pdo->prepare("SELECT COALESCE(SUM(delta),0) s FROM coin_ledger WHERE user_id=? AND delta>0 AND reason NOT LIKE 'redeem_refund_%'");
+    $st->execute([$uid]);
+    $coinsEarned = (int)($st->fetch()['s'] ?? 0);
+    $st = $pdo->prepare("SELECT COALESCE(SUM(naira),0) s, COUNT(*) c FROM airtime_requests WHERE user_id=? AND status='paid'");
+    $st->execute([$uid]);
+    $airtime = $st->fetch() ?: ['s' => 0, 'c' => 0];
+    $st = $pdo->prepare('SELECT COALESCE(SUM(seconds),0) s FROM user_daily_time WHERE user_id=?');
+    $st->execute([$uid]);
+    $dailySeconds = (int)($st->fetch()['s'] ?? 0);
+    $activeSeconds = max((int)($target['total_seconds'] ?? 0), $dailySeconds);
+    $today = date('Y-m-d');
+    $st = $pdo->prepare('SELECT COALESCE(seconds,0) s FROM user_daily_time WHERE user_id=? AND day=?');
+    $st->execute([$uid, $today]);
+    $activeToday = (int)($st->fetch()['s'] ?? 0);
+    $st = $pdo->prepare('SELECT COUNT(*) c FROM trivia_runs WHERE user_id=?');
+    $st->execute([$uid]);
+    $runsPlayed = (int)($st->fetch()['c'] ?? 0);
+    $st = $pdo->prepare("SELECT COUNT(*) c FROM daily_attempts WHERE user_id=? AND status='completed'");
+    $st->execute([$uid]);
+    $dailyCompleted = (int)($st->fetch()['c'] ?? 0);
+    $friendStatus = ($viewerId !== '' && $viewerId === $uid) ? 'self' : (friend_status_map($pdo, $viewerId)[$uid] ?? 'none');
+    return [
+        'id' => $uid,
+        'name' => short_player_name($target['name'] ?? ''),
+        'avatar' => (string)($target['avatar'] ?? ''),
+        'bestLevel' => $bestLevel,
+        'totalCorrect' => $totalCorrect,
+        'state' => (string)($target['state'] ?? ''),
+        'online' => user_is_online((int)($target['last_seen'] ?? 0)),
+        'rank' => rank_for($bestLevel, $totalCorrect),
+        'weeklyRank' => $weeklyRank,
+        'weeklyScore' => $weeklyScore,
+        'allRank' => $allRank,
+        'coinsEarned' => $coinsEarned,
+        'airtimeReceived' => (int)($airtime['s'] ?? 0),
+        'airtimeCount' => (int)($airtime['c'] ?? 0),
+        'activeSeconds' => $activeSeconds,
+        'activeTodaySeconds' => $activeToday,
+        'streak' => (int)($target['streak'] ?? 0),
+        'memberSince' => (int)($target['created_at'] ?? 0),
+        'runsPlayed' => $runsPlayed,
+        'dailyCompleted' => $dailyCompleted,
+        'friendStatus' => $friendStatus,
+        'isSelf' => $viewerId !== '' && $viewerId === $uid,
+    ];
+}
 function mastery_accuracy($attempts, $correct) {
     return $attempts > 0 ? round(($correct * 100.0) / $attempts, 1) : 0.0;
 }
@@ -748,6 +824,7 @@ if ($action === 'leaderboard') {
         $rows = array_map(function($r) use ($now, $friendStatus) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
             unset($r['last_seen'], $r['email'], $r['last_score_at']);
+            $r['name'] = short_player_name($r['name'] ?? '');
             return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
         }, $rows);
         out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
@@ -756,9 +833,20 @@ if ($action === 'leaderboard') {
     $rows = array_map(function($r) use ($now, $friendStatus) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         unset($r['last_seen']);
+        $r['name'] = short_player_name($r['name'] ?? '');
         return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
     }, $rows);
     out(['leaders' => $rows, 'period' => 'all']);
+}
+
+if ($action === 'user_profile') {
+    $targetId = trim((string)($_GET['id'] ?? $_GET['uid'] ?? ''));
+    if ($targetId === '') fail('Missing player');
+    $st = $pdo->prepare('SELECT id, name, avatar, best_level, total_correct, state, last_seen, created_at, total_seconds, streak FROM trivia_users WHERE id=?');
+    $st->execute([$targetId]);
+    $target = $st->fetch();
+    if (!$target) fail('Player not found', 404);
+    out(['profile' => user_profile_payload($pdo, $target, optional_user_id($pdo))]);
 }
 
 if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
