@@ -210,8 +210,8 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
   useEffect(() => {
     if (!token || !user || !enabled || !visible) return;
     if (typeof Notification === 'undefined') { setNudge(null); return; }
-    if (user.notifyOptIn && Notification.permission === 'granted') { setNudge(null); return; }
-    if (notifyPromptRecentlyDisabled(user.id)) { setNudge(null); return; }
+    const pushOn = Boolean(user.notifyOptIn) && Notification.permission === 'granted';
+    if (!pushOn && notifyPromptRecentlyDisabled(user.id)) { setNudge(null); return; }
     let alive = true;
     api<NotificationsData>('notifications', { token })
       .then(data => {
@@ -265,9 +265,9 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
   if (!token || !user || !enabled || !visible || !nudge) return null;
   if (nudge.userId !== user.id) return null;
   if (typeof Notification === 'undefined') return null;
-  if (user.notifyOptIn && Notification.permission === 'granted') return null;
 
-  const denied = Notification.permission === 'denied';
+  const pushOn = Boolean(user.notifyOptIn) && Notification.permission === 'granted';
+  const denied = !pushOn && Notification.permission === 'denied';
   const count = nudge.items.length;
 
   return (
@@ -291,9 +291,11 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
                 {count === 1 ? 'You have 1 update' : `You have ${count} updates`}
               </h2>
               <p className="mt-1 text-[11px] leading-relaxed text-white/55">
-                {user.notifyOptIn
-                  ? "Your browser hasn't allowed push alerts, so these waited for you."
-                  : 'Push alerts are off, so these waited for you.'}
+                {pushOn
+                  ? "Push alerts are on. Here are the highlights."
+                  : user.notifyOptIn
+                    ? "Your browser hasn't allowed push alerts, so these waited for you."
+                    : 'Push alerts are off, so these waited for you.'}
               </p>
             </div>
             <button
@@ -334,27 +336,45 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
         </div>
 
         <div className="border-t border-white/10 bg-black/20 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-          <p className="text-[11px] leading-relaxed text-white/65">
-            <span className="font-black text-amber-300">🔔 Don't miss the next one.</span>{' '}
-            Turn on push alerts for rank drops, friend requests, and airtime updates.
-          </p>
-          <button
-            type="button"
-            onClick={enableAlerts}
-            disabled={enabling}
-            className="mt-2.5 min-h-[50px] w-full rounded-2xl bg-amber-400 text-sm font-black text-slate-900 shadow-lg shadow-amber-500/20 transition active:scale-[.99] disabled:opacity-60"
-          >
-            {enabling ? 'Turning on…' : '🔔 Turn on push alerts'}
-          </button>
-          <button
-            type="button"
-            onClick={acknowledge}
-            className="mt-1.5 min-h-[42px] w-full rounded-xl text-xs font-bold text-white/55 transition hover:bg-white/5 hover:text-white/80"
-          >
-            Not now
-          </button>
-          {denied && (
-            <p className="mt-1 text-center text-[10px] leading-relaxed text-amber-200/75">Notifications are blocked in your browser settings.</p>
+          {pushOn ? (
+            <>
+              <p className="text-[11px] leading-relaxed text-white/65">
+                <span className="font-black text-emerald-300">🔔 Push alerts are on.</span>{' '}
+                We'll keep you posted whenever something needs you.
+              </p>
+              <button
+                type="button"
+                onClick={acknowledge}
+                className="mt-2.5 min-h-[50px] w-full rounded-2xl bg-emerald-400 text-sm font-black text-slate-900 shadow-lg shadow-emerald-500/20 transition active:scale-[.99]"
+              >
+                Got it
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-[11px] leading-relaxed text-white/65">
+                <span className="font-black text-amber-300">🔔 Don't miss the next one.</span>{' '}
+                Turn on push alerts for rank drops, friend requests, and airtime updates.
+              </p>
+              <button
+                type="button"
+                onClick={enableAlerts}
+                disabled={enabling}
+                className="mt-2.5 min-h-[50px] w-full rounded-2xl bg-amber-400 text-sm font-black text-slate-900 shadow-lg shadow-amber-500/20 transition active:scale-[.99] disabled:opacity-60"
+              >
+                {enabling ? 'Turning on…' : '🔔 Turn on push alerts'}
+              </button>
+              <button
+                type="button"
+                onClick={acknowledge}
+                className="mt-1.5 min-h-[42px] w-full rounded-xl text-xs font-bold text-white/55 transition hover:bg-white/5 hover:text-white/80"
+              >
+                Not now
+              </button>
+              {denied && (
+                <p className="mt-1 text-center text-[10px] leading-relaxed text-amber-200/75">Notifications are blocked in your browser settings.</p>
+              )}
+            </>
           )}
         </div>
       </div>
