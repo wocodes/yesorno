@@ -479,8 +479,10 @@ function sync_hearts($pdo, $u) {
     $nextIn = ($h >= MAX_HEARTS) ? 0 : max(1, HEART_REGEN_SEC - ($now - $upd));
     return ['hearts' => $h, 'nextHeartIn' => $nextIn];
 }
-function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false, $kind = 'alert') {
+function record_rank_alert($pdo, $userId, $title, $body, $kind = 'alert') {
     $pdo->prepare('INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)')->execute([$userId, $kind, $title, $body, time()]);
+}
+function deliver_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false) {
     $subs = $pdo->prepare('SELECT endpoint FROM push_subscriptions WHERE user_id=?');
     $subs->execute([$userId]);
     $endpoints = $subs->fetchAll();
@@ -499,6 +501,10 @@ function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = f
         }
     }
     return $pushed;
+}
+function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false, $kind = 'alert') {
+    record_rank_alert($pdo, $userId, $title, $body, $kind);
+    return deliver_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail);
 }
 function maybe_send_hearts_full_push($pdo, $userId, $dataDir, $force = false) {
     $st = $pdo->prepare('SELECT id,hearts,last_heart_push_at,last_seen,notify_opt_in FROM trivia_users WHERE id=?');
@@ -690,7 +696,7 @@ if ($action === 'login') {
     $token = bin2hex(random_bytes(24));
     $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
     $now = time();
-    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in) VALUES (?,?,?,?,?,?,?,1)
+    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in) VALUES (?,?,?,?,?,?,?,0)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token,last_seen=excluded.last_seen')
         ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, $now, $now]);
     $guestBonus = 0;
@@ -2105,8 +2111,7 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
     $cooldown = $now - RANK_PUSH_COOLDOWN;
     foreach ($board as $idx => $row) {
         if ($row['id'] === $actor['id']) continue;
-        if ((int)($row['notify_opt_in'] ?? 0) !== 1) continue;
-        if ((int)($row['last_seen'] ?? 0) >= $now - RANK_PUSH_OFFLINE_SEC) continue; // they are online; no push needed
+        if ((int)($row['last_seen'] ?? 0) >= $now - RANK_PUSH_OFFLINE_SEC) continue; // they are online; no alert needed
         $sc = (int)$row['score'];
         // Overtaken: their score was >= actor's old score and is now < actor's new score
         if ($sc >= $prevScore && $sc < $newScore) {
@@ -2117,7 +2122,11 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             $diff = $newScore - $sc;
             $title = "🔥 You dropped to #$newRank on 3VIA!";
             $body = "While you were away, $actorFirst passed you on this week's leaderboard. You're only $diff coins behind — jump back in and reclaim your spot.";
-            try { send_push_alert($pdo, $row['id'], $title, $body, $dataDir, true, 'rank'); } catch (Throwable $e) { /* never break the answer flow */ }
+            // Always leave an in-app alert. Push/email delivery is only for players who opted in.
+            try { record_rank_alert($pdo, $row['id'], $title, $body, 'rank'); } catch (Throwable $e) { /* never break the answer flow */ }
+            if ((int)($row['notify_opt_in'] ?? 0) === 1) {
+                try { deliver_push_alert($pdo, $row['id'], $title, $body, $dataDir, true); } catch (Throwable $e) { /* never break the answer flow */ }
+            }
         }
     }
 }

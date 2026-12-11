@@ -95,12 +95,12 @@ export function LivePulseBar() {
   );
 }
 
-export async function toggleNotifications(currentOn: boolean, token: string | null, flash: (m: string) => void): Promise<boolean> {
+export async function toggleNotifications(currentOn: boolean, token: string | null, flash: (m: string) => void, forceOn?: boolean, userId?: string | null): Promise<boolean> {
   if (!('Notification' in window)) {
     flash('Notifications are not supported on this browser.');
     return false;
   }
-  const next = !currentOn;
+  const next = forceOn ?? !currentOn;
   if (next) {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
@@ -129,7 +129,12 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
   if (token) {
     await api('set_notify', { token, body: { enabled: next } }).catch(() => undefined);
   }
-  localStorage.setItem('3via_notify', next ? 'on' : 'off');
+  try {
+    localStorage.setItem('3via_notify', next ? 'on' : 'off');
+    const offKey = '3via_notify_off_at_' + (userId || 'anon');
+    if (next) localStorage.removeItem(offKey);
+    else localStorage.setItem(offKey, String(Date.now()));
+  } catch { /* storage can be unavailable in private modes */ }
   flash(next ? 'Push alerts enabled!' : 'Push alerts turned off.');
   return next;
 }

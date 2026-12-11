@@ -3,6 +3,7 @@ import DailyChallenge from './DailyChallenge';
 import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { NotificationBell } from './Notifications';
+import { ReturnNudge } from './ReturnNudge';
 import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
 import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
@@ -102,11 +103,30 @@ export default function TriviaApp() {
   const toggleMusic = () => { const n = !musicOn; setMusicOn(n); setMusicState(n); };
   const changeMusicVol = (v: number) => { setMusicVolume(v); setMusicVolState(v); };
   const [notifyOn, setNotifyOn] = useState(() => localStorage.getItem('3via_notify') === 'on');
-  const handleToggleNotify = async () => { const on = await toggleNotifications(notifyOn, token, flash); setNotifyOn(on); };
+  const applyNotifyState = (on: boolean) => {
+    setNotifyOn(on);
+    setUser(current => current ? { ...current, notifyOptIn: on } : current);
+    try { localStorage.setItem('3via_notify', on ? 'on' : 'off'); } catch { /* storage can be unavailable in private modes */ }
+  };
+  const handleToggleNotify = async (): Promise<boolean> => {
+    const on = await toggleNotifications(notifyOn, token, flash, undefined, user?.id);
+    applyNotifyState(on);
+    return on;
+  };
+  const handleEnableNotify = async (): Promise<boolean> => {
+    const on = await toggleNotifications(notifyOn, token, flash, true, user?.id);
+    applyNotifyState(on);
+    return on;
+  };
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
-  useEffect(() => { if (user?.notifyOptIn) setNotifyOn(true); }, [user?.notifyOptIn]);
+  useEffect(() => {
+    if (!user) return;
+    const on = Boolean(user.notifyOptIn);
+    setNotifyOn(on);
+    try { localStorage.setItem('3via_notify', on ? 'on' : 'off'); } catch { /* storage can be unavailable in private modes */ }
+  }, [user?.id, user?.notifyOptIn]);
   const [run, setRun] = useState<RunState | null>(null);
   const [result, setResult] = useState<AnswerRes | null>(null);
   const [runOver, setRunOver] = useState<RunState | null>(null);
@@ -149,7 +169,7 @@ export default function TriviaApp() {
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
     api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef(), guestBonus: getGuestBonus() } })
-      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); } })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); } })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
@@ -168,7 +188,7 @@ export default function TriviaApp() {
             const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef(), guestBonus: getGuestBonus() } });
             localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
             if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
-            if ((r as any).isNewUser) { setNotifyOn(true); localStorage.setItem('3via_notify', 'on'); void toggleNotifications(false, r.token, () => undefined); }
+            if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); }
           } catch (e: any) { flash(e.message); }
         }
       });
@@ -327,6 +347,16 @@ export default function TriviaApp() {
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
       <HelpInbox token={token} flash={flash} />
+      <ReturnNudge
+        token={token}
+        user={user}
+        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy}
+        onEnableAlerts={handleEnableNotify}
+        onOpenFriends={() => setPanel('friends')}
+        onOpenLeaders={() => setPanel('leaders')}
+        onOpenRedeem={() => setPanel('redeem')}
+        onOpenHistory={() => setPanel('history')}
+      />
     </>
   );
 }
@@ -426,7 +456,7 @@ interface ViewProps {
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
-  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => void; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
+  lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
 }
 

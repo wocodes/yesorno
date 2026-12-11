@@ -6,7 +6,7 @@ import { PlayerAvatar } from './Presence';
 import { WeeklyPrizeSheet } from './WeeklyPrize';
 import type { WeeklyPrizeInfo } from './WeeklyPrize';
 
-interface NotificationUser {
+export interface NotificationUser {
   id: string;
   name: string;
   avatar?: string;
@@ -15,13 +15,13 @@ interface NotificationUser {
   state?: string;
 }
 
-interface IncomingRequest {
+export interface IncomingRequest {
   requestId: number;
   user: NotificationUser;
   createdAt: number;
 }
 
-interface PaidAlert {
+export interface PaidAlert {
   id: number;
   naira: number | string;
   network: string;
@@ -31,7 +31,7 @@ interface PaidAlert {
   week_rank?: number | null;
 }
 
-interface AlertRow {
+export interface AlertRow {
   id: number;
   kind: string;
   title: string;
@@ -40,9 +40,9 @@ interface AlertRow {
   read?: boolean;
 }
 
-type WeeklyNotification = WeeklyPrizeInfo & { needsAction?: boolean };
+export type WeeklyNotification = WeeklyPrizeInfo & { needsAction?: boolean };
 
-interface NotificationsData {
+export interface NotificationsData {
   requests: IncomingRequest[];
   friendRequestsTotal: number;
   weekly: WeeklyNotification | null;

@@ -1,5 +1,5 @@
-const COINS_PER_REWARD = 500;
-const NAIRA_PER_REWARD = 100;
+export const COINS_PER_REWARD = 500;
+export const NAIRA_PER_REWARD = 100;
 
 function coinsLabel(n: number) {
   return `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
