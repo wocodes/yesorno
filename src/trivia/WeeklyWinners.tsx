@@ -68,7 +68,7 @@ export function WeeklyWinnersModal({ token, user, enabled }: {
     let live = true;
     api<WeeklyWinnersInfo>('weekly_winners', { token })
       .then(r => { if (live) setInfo(r); })
-      .catch(() => { if (live) setInfo(null); });
+      .catch(() => { /* keep the last successful winners snapshot */ });
     return () => { live = false; };
   }, [token, user?.id, refreshKey]);
 
@@ -97,10 +97,6 @@ export function WeeklyWinnersModal({ token, user, enabled }: {
     setOpen(true);
     celebrate();
   }, [enabled, user?.id, info?.weekStart, info?.winners.length]);
-
-  useEffect(() => {
-    if (!enabled) setOpen(false);
-  }, [enabled]);
 
   useEffect(() => {
     if (!open) return;
