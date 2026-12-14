@@ -618,6 +618,34 @@ function weekly_board_rows($pdo, $start, $end, $limit = 20) {
     $st->execute([$start, $end]);
     return $st->fetchAll();
 }
+function weekly_winners_payload($pdo) {
+    $end = week_start();
+    $start = $end - 7 * 86400;
+    $medals = ['🥇', '🥈', '🥉'];
+    $rows = weekly_board_rows($pdo, $start, $end, 3);
+    $winners = [];
+    foreach ($rows as $i => $row) {
+        $score = (int)($row['score'] ?? 0);
+        if ($score <= 0) continue;
+        $winners[] = [
+            'rank' => $i + 1,
+            'medal' => $medals[$i] ?? '',
+            'id' => (string)$row['id'],
+            'name' => short_player_name($row['name'] ?? ''),
+            'avatar' => (string)($row['avatar'] ?? ''),
+            'score' => $score,
+            'prize' => (int)(WEEKLY_PRIZES[$i] ?? 0),
+        ];
+    }
+    return [
+        'weekStart' => date('Y-m-d', $end),
+        'weekLabel' => date('M j', $start) . ' – ' . date('M j', $end - 86400),
+        'currentWeekLabel' => date('M j', $end) . ' – ' . date('M j', $end + 6 * 86400),
+        'endsAt' => $end + 7 * 86400,
+        'prizes' => WEEKLY_PRIZES,
+        'winners' => $winners,
+    ];
+}
 function weekly_prize_payload($pdo, $uid) {
     $end = week_start();
     $start = $end - 7 * 86400;
@@ -1648,6 +1676,8 @@ if ($action === 'category_mastery') {
 }
 
 if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
+
+if ($action === 'weekly_winners') out(weekly_winners_payload($pdo));
 
 if ($action === 'weekly_prize') out(weekly_prize_payload($pdo, $uid));
 

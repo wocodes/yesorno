@@ -4,6 +4,7 @@ import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { NotificationBell } from './Notifications';
 import { ReturnNudge } from './ReturnNudge';
+import { WeeklyWinnersModal } from './WeeklyWinners';
 import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
 import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
@@ -356,6 +357,11 @@ export default function TriviaApp() {
         onOpenLeaders={() => setPanel('leaders')}
         onOpenRedeem={() => setPanel('redeem')}
         onOpenHistory={() => setPanel('history')}
+      />
+      <WeeklyWinnersModal
+        token={token}
+        user={user}
+        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy}
       />
     </>
   );
