@@ -40,7 +40,11 @@ export function PlayerAvatar({ src, name, online, className = 'h-8 w-8', dotSize
         : <svg role="img" aria-label={name || 'Player'} viewBox="0 0 100 100" className="h-full w-full rounded-full bg-white/10 text-white/70">
             <text x="50" y="54" textAnchor="middle" dominantBaseline="middle" fill="currentColor" fontSize="38" fontWeight="800">{initials}</text>
           </svg>}
-      {online && <PresenceDot online size={dotSize} className="absolute bottom-0 right-0 translate-x-1/4 translate-y-1/4" />}
+      {online && (
+        <span className="pointer-events-none absolute bottom-0 right-0 flex translate-x-1/4 translate-y-1/4">
+          <PresenceDot online size={dotSize} />
+        </span>
+      )}
     </span>
   );
 }

@@ -2201,7 +2201,7 @@ export function App() {
 
       {/* X / Instagram Style Floating New Updates Pill */}
       {pendingNewIssues.length > 0 && currentView === 'app' && (
-        <div className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-40 animate-slide-up pointer-events-auto">
+        <div className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-[45] animate-slide-up pointer-events-auto">
           <button
             type="button"
             onClick={handleRefreshToTop}

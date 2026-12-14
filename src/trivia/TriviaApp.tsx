@@ -770,7 +770,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} onClose={() => setPanel(null)} />}
-      {toast && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black/80 px-4 py-2 rounded-full text-sm">{toast}</div>}
+      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 break-words rounded-full bg-black/80 px-4 py-2 text-center text-sm shadow-lg">{toast}</div>}
     </>
   );
 }
