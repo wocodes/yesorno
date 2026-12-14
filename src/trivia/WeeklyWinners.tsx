@@ -24,7 +24,10 @@ export interface WeeklyWinnersInfo {
   winners: WeeklyWinner[];
 }
 
-const SEEN_PREFIX = '3via_weekly_winners_seen_v1_';
+// Bump this version to re-announce the winners once more on every device.
+const SEEN_FAMILY = '3via_weekly_winners_seen_';
+const SEEN_VERSION = 'v2';
+const SEEN_PREFIX = `${SEEN_FAMILY}${SEEN_VERSION}_`;
 const money = (n: number) => `₦${Math.max(0, Number(n) || 0).toLocaleString()}`;
 const coins = (n: number) => Math.max(0, Number(n) || 0).toLocaleString();
 
@@ -35,7 +38,7 @@ function hasSeen(weekStart: string): boolean {
 function markSeen(weekStart: string) {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(SEEN_PREFIX) && key !== SEEN_PREFIX + weekStart) localStorage.removeItem(key);
+      if (key.startsWith(SEEN_FAMILY) && key !== SEEN_PREFIX + weekStart) localStorage.removeItem(key);
     }
     localStorage.setItem(SEEN_PREFIX + weekStart, '1');
   } catch { /* storage can be unavailable in private modes */ }
