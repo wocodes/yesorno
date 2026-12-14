@@ -3,8 +3,9 @@ import confetti from 'canvas-confetti';
 import { api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
+import { WeeklyWinnersShareOverlay } from './WeeklyWinnersCard';
 
-interface WeeklyWinner {
+export interface WeeklyWinner {
   rank: number;
   medal: string;
   id: string;
@@ -54,12 +55,14 @@ export function WeeklyWinnersModal({ token, user, enabled }: {
 }) {
   const [info, setInfo] = useState<WeeklyWinnersInfo | null>(null);
   const [open, setOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const shownWeek = useRef('');
 
   useEffect(() => {
     setInfo(null);
     setOpen(false);
+    setShareOpen(false);
     shownWeek.current = '';
   }, [token, user?.id]);
 
@@ -100,19 +103,24 @@ export function WeeklyWinnersModal({ token, user, enabled }: {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (shareOpen) setShareOpen(false);
+      else setOpen(false);
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, shareOpen]);
 
   if (!token || !user || !info || !open || info.winners.length === 0) return null;
 
   const champion = info.winners[0];
   const rest = info.winners.slice(1);
-  const close = () => setOpen(false);
+  const close = () => { setShareOpen(false); setOpen(false); };
   const self = (winner: WeeklyWinner) => winner.id === user.id;
 
   return (
+    <>
     <div
       className="fixed inset-0 z-[82] flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
       role="dialog"
@@ -209,13 +217,26 @@ export function WeeklyWinnersModal({ token, user, enabled }: {
 
           <button
             type="button"
+            onClick={() => setShareOpen(true)}
+            className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 text-sm font-black text-slate-900 shadow-lg shadow-amber-500/20 transition active:scale-[.99]"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" /><path d="M12 16V3" /><path d="m8 7 4-4 4 4" />
+            </svg>
+            Share winners card
+          </button>
+          <p className="mt-1.5 text-center text-[10px] text-white/35">Invites friends to play, learn &amp; earn — 100% free</p>
+          <button
+            type="button"
             onClick={close}
-            className="mt-3 min-h-[50px] w-full rounded-2xl bg-amber-400 text-sm font-black text-slate-900 shadow-lg shadow-amber-500/20 transition active:scale-[.99]"
+            className="mt-2 min-h-[46px] w-full rounded-2xl border border-white/10 bg-white/5 text-xs font-bold text-white/60 transition hover:bg-white/10 hover:text-white/80"
           >
             Got it
           </button>
         </div>
       </div>
     </div>
+    {shareOpen && <WeeklyWinnersShareOverlay info={info} user={user} onClose={() => setShareOpen(false)} />}
+    </>
   );
 }
