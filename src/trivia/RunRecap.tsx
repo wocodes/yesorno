@@ -1,5 +1,7 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import type { RunState, TUser } from './TriviaApp';
 import { AnimatedNumber } from './Juice';
+import { EASE_OUT, useUIV2 } from './motion';
 
 function nextLevelFor(bestLevel: number) {
   if (bestLevel >= 15) return 16;
@@ -38,6 +40,8 @@ export function RunRecap({
   busy?: boolean;
   neo?: boolean;
 }) {
+  const v2 = useUIV2();
+  const reduced = useReducedMotion();
   const summary = run.summary;
   const currentUser = run.user || user;
   const completed = summary?.completedLevel ?? Math.max(0, run.level - 1);
@@ -72,7 +76,14 @@ export function RunRecap({
   else if (startBest > 0 && levelsFromBest > 0) nearMiss = `${levelsFromBest} level${levelsFromBest === 1 ? '' : 's'} from your best — Level ${startBest}.`;
 
   return (
-    <div role="status" aria-live="polite" className={`mt-3 rounded-3xl p-4 text-left ${glass}`}>
+    <motion.div
+      role="status"
+      aria-live="polite"
+      className={`mt-3 rounded-3xl p-4 text-left ${glass}`}
+      initial={v2 && !reduced ? { opacity: 0, y: 16, scale: 0.985 } : false}
+      animate={v2 ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={{ duration: 0.36, ease: EASE_OUT }}
+    >
       <p className="text-lg font-black">{title}</p>
       <p className="mt-1 text-sm text-white/65">{subtitle}</p>
       {nearMiss && <p className="mt-2 text-xs font-bold text-amber-300">{nearMiss}</p>}
@@ -109,6 +120,6 @@ export function RunRecap({
         Back to menu
       </button>
       {!champion && <p className="mt-1 text-center text-[11px] text-white/40">Your answer review is below.</p>}
-    </div>
+    </motion.div>
   );
 }

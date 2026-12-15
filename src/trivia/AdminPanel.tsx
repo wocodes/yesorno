@@ -15,7 +15,8 @@ interface AnalyticsData {
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  referralsList: { id: string; name: string; email: string; avatar?: string; state?: string; createdAt: number; bestLevel: number; totalCorrect: number; refPaid: boolean; online?: boolean }[];
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
 function fmtDur(sec: number) {
@@ -46,6 +47,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
+  const [userTab, setUserTab] = useState<'overview' | 'referrals'>('overview');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -71,7 +73,7 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
   const inspectUser = async (uid?: string) => {
     if (!token || !uid) return;
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setUserTab('overview');
     try { setSelectedUser(await adminApi<UserDetail>(`admin_user_detail&uid=${encodeURIComponent(uid)}`, token)); }
     catch (e: any) { flash(e.message); }
     setBusy(false);
@@ -128,34 +130,73 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">{fmtDur(selectedUser.profile.timeTodaySec)}</div><div className="text-[10px] text-white/60">⏱️ Time Today</div></div>
-            <div className="rounded-xl bg-indigo-500/20 py-2.5"><div className="font-black text-base text-indigo-200">{fmtDur(selectedUser.profile.timeTotalSec)}</div><div className="text-[10px] text-white/60">🕒 Time Overall</div></div>
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+            <button onClick={() => setUserTab('overview')} className={`min-h-[38px] rounded-xl ${userTab === 'overview' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>📊 Overview</button>
+            <button onClick={() => setUserTab('referrals')} className={`min-h-[38px] rounded-xl ${userTab === 'referrals' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>👥 Referrals ({selectedUser.referralsList.length})</button>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">L{selectedUser.profile.bestLevel}</div><div className="text-[10px] text-white/50">Best Level</div></div>
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-amber-300">🪙{selectedUser.profile.coins}</div><div className="text-[10px] text-white/50">Coins</div></div>
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">🔥{selectedUser.profile.streak}d</div><div className="text-[10px] text-white/50">Streak</div></div>
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.runsPlayed}</div><div className="text-[10px] text-white/50">Runs</div></div>
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.totalCorrect}</div><div className="text-[10px] text-white/50">Correct</div></div>
-            <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-emerald-300">₦{selectedUser.profile.paidNaira}</div><div className="text-[10px] text-white/50">Paid</div></div>
-          </div>
-          <div className="text-[11px] text-white/50 flex justify-between px-1">
-            <span>Joined: {new Date(selectedUser.profile.createdAt * 1000).toLocaleDateString()}</span>
-            <span>Refs: {selectedUser.profile.referrals} · Push: {selectedUser.profile.pushSubs > 0 ? 'On' : 'Off'}</span>
-          </div>
-          <div>
-            <div className="font-bold text-white/70 mb-1.5">Recent Activity ({selectedUser.activity.length})</div>
-            <div className="max-h-52 overflow-y-auto grid gap-1.5">
-              {selectedUser.activity.length === 0 && <p className="text-white/50">No activity recorded yet.</p>}
-              {selectedUser.activity.map(a => (
-                <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
-                  <div><div className="font-bold">{a.reason}</div><div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div></div>
-                  <span className={`font-black ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
+          {userTab === 'overview' ? (
+            <>
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">{fmtDur(selectedUser.profile.timeTodaySec)}</div><div className="text-[10px] text-white/60">⏱️ Time Today</div></div>
+                <div className="rounded-xl bg-indigo-500/20 py-2.5"><div className="font-black text-base text-indigo-200">{fmtDur(selectedUser.profile.timeTotalSec)}</div><div className="text-[10px] text-white/60">🕒 Time Overall</div></div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">L{selectedUser.profile.bestLevel}</div><div className="text-[10px] text-white/50">Best Level</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-amber-300">🪙{selectedUser.profile.coins}</div><div className="text-[10px] text-white/50">Coins</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">🔥{selectedUser.profile.streak}d</div><div className="text-[10px] text-white/50">Streak</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.runsPlayed}</div><div className="text-[10px] text-white/50">Runs</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">{selectedUser.profile.totalCorrect}</div><div className="text-[10px] text-white/50">Correct</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm text-emerald-300">₦{selectedUser.profile.paidNaira}</div><div className="text-[10px] text-white/50">Paid</div></div>
+              </div>
+              <div className="text-[11px] text-white/50 flex justify-between px-1">
+                <span>Joined: {new Date(selectedUser.profile.createdAt * 1000).toLocaleDateString()}</span>
+                <span>Refs: {selectedUser.profile.referrals} · Push: {selectedUser.profile.pushSubs > 0 ? 'On' : 'Off'}</span>
+              </div>
+              <div>
+                <div className="font-bold text-white/70 mb-1.5">Recent Activity ({selectedUser.activity.length})</div>
+                <div className="max-h-52 overflow-y-auto grid gap-1.5">
+                  {selectedUser.activity.length === 0 && <p className="text-white/50">No activity recorded yet.</p>}
+                  {selectedUser.activity.map(a => (
+                    <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                      <div><div className="font-bold">{a.reason}</div><div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div></div>
+                      <span className={`font-black ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+            </>
+          ) : (
+            <div className="grid gap-2">
+              <div className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                <span className="text-white/60">Referral code</span>
+                <span className="font-mono font-black text-amber-300">{selectedUser.profile.refCode || '—'}</span>
+              </div>
+              <div className="text-[11px] text-white/50 px-1">
+                {selectedUser.referralsList.length} invited · {selectedUser.profile.referrals} rewarded
+              </div>
+              {selectedUser.referralsList.length === 0 ? (
+                <p className="rounded-xl bg-white/5 px-3 py-4 text-white/55">
+                  No referrals yet. Share code <span className="font-mono font-bold text-amber-300">{selectedUser.profile.refCode || '—'}</span> to invite players.
+                </p>
+              ) : (
+                <div className="max-h-72 overflow-y-auto grid gap-1.5">
+                  {selectedUser.referralsList.map(r => (
+                    <button key={r.id} onClick={() => inspectUser(r.id)} className="rounded-xl bg-white/5 px-3 py-2 text-left flex items-center gap-2.5 hover:bg-white/10">
+                      <PlayerAvatar src={r.avatar} name={r.name} online={r.online} className="h-8 w-8" dotSize="h-2 w-2" />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold truncate">{r.name}</div>
+                        <div className="text-[10px] text-white/45 truncate">{r.email}{r.state ? ` · ${r.state}` : ''}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className={`text-[10px] font-bold ${r.refPaid ? 'text-emerald-300' : 'text-amber-300'}`}>{r.refPaid ? '🪙 Bonus paid' : '⏳ Pending'}</div>
+                        <div className="text-[10px] text-white/40">{new Date(r.createdAt * 1000).toLocaleDateString()}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <div>

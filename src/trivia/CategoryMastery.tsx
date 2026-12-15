@@ -3,6 +3,7 @@ import { Sheet, api } from './TriviaApp';
 import { CATEGORIES, CATEGORY_EMOJI, masteryTitle } from './categories';
 import type { CategoryMasteryRow, MasteryNext } from './categories';
 import { TierBadge } from './MasteryBadge';
+import { Stagger, StaggerItem } from './motion';
 
 const EMPTY_NEXT: MasteryNext = {
   name: 'Bronze',
@@ -87,9 +88,9 @@ export function CategoryMastery({ token, onClose }: { token: string; onClose: ()
           </div>
         )}
         {!loading && !error && (
-          <div className="grid gap-2.5">
-            {rows.map(row => <MasteryRow key={row.category} row={row} />)}
-          </div>
+          <Stagger className="grid gap-2.5" stagger={0.025}>
+            {rows.map(row => <StaggerItem key={row.category}><MasteryRow row={row} /></StaggerItem>)}
+          </Stagger>
         )}
       </div>
     </Sheet>

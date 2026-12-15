@@ -5,6 +5,7 @@ import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { WeeklyPrizeSheet } from './WeeklyPrize';
 import type { WeeklyPrizeInfo } from './WeeklyPrize';
+import { V2Popover } from './motion';
 
 export interface NotificationUser {
   id: string;
@@ -199,8 +200,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
         )}
       </button>
 
-      {open && (
-        <div className="absolute -right-12 z-[60] mt-2 max-h-[min(70vh,32rem)] w-[min(82vw,22rem)] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
+      <V2Popover open={open} className="absolute -right-12 z-[60] mt-2 max-h-[min(70vh,32rem)] w-[min(82vw,22rem)] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-white/10 px-3.5 pb-2.5">
             <div>
               <div className="text-sm font-black">🔔 Notifications</div>
@@ -328,8 +328,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               <button onClick={() => { setOpen(false); onOpenHistory(); }} className="min-h-[38px] rounded-xl bg-white/5 text-[11px] font-bold text-white/75">🧾 My Rewards</button>
             </div>
           </div>
-        </div>
-      )}
+      </V2Popover>
 
       {weeklyOpen && weekly && (
         <WeeklyPrizeSheet

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
@@ -16,6 +17,7 @@ import { AnimatedNumber } from './Juice';
 import { PlayerAvatar } from './Presence';
 import { FriendHelpStatus } from './Friends';
 import { WeeklyPrizeBanner } from './WeeklyPrize';
+import { EASE_OUT, useUIV2 } from './motion';
 
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
@@ -72,25 +74,39 @@ function Ladder({ level, max, best }: { level: number; max: number; best: number
 export default function NeoView(P: ViewProps) {
   const [trialOpen, setTrialOpen] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
+  const v2 = useUIV2();
+  const reducedMotion = useReducedMotion();
   const { token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, user, run, runOver, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily, shareRun, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, onRun, flash } = P;
   const confettiFor = useRef<AnswerRes | null | undefined>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [result]);
+    if (result) resultRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: v2 ? 'nearest' : 'center' });
+  }, [result, v2, reducedMotion]);
 
   useEffect(() => {
     if (!result || confettiFor.current === result) return;
     confettiFor.current = result;
+    const majorWin = Boolean(result.champion || result.state.summary?.newBest);
+    if (v2 && reducedMotion) {
+      navigator.vibrate?.(result.correct ? 20 : [50, 30, 50]);
+      return;
+    }
+    if (v2) {
+      if (majorWin) {
+        confetti({ particleCount: 180, spread: 110, origin: { y: 0.7 }, colors: ['#fbbf24', '#34d399', '#a78bfa', '#f472b6'] });
+      }
+      navigator.vibrate?.(result.correct ? 24 : [50, 30, 50]);
+      return;
+    }
     if (result.correct) {
       confetti({ particleCount: result.champion ? 220 : 60, spread: result.champion ? 120 : 65, origin: { y: 0.7 }, colors: ['#fbbf24', '#34d399', '#a78bfa', '#f472b6'] });
       navigator.vibrate?.(30);
     } else navigator.vibrate?.([60, 40, 60]);
-  }, [result]);
+  }, [result, v2, reducedMotion]);
 
   return (
-    <div className="relative min-h-screen bg-[#0b0820] text-white font-sans overflow-x-hidden">
+    <div className="nv-scope relative min-h-screen bg-[#0b0820] text-white font-sans overflow-x-hidden">
       <style>{CSS}</style>
       <Aurora />
 
@@ -99,6 +115,7 @@ export default function NeoView(P: ViewProps) {
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">
             <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3VIA</a>
+            {v2 && <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200">V2 Preview</span>}
             <a href="/" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">YesOrNo</a>
             <a href="/fanzone" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
           </div>
@@ -171,7 +188,12 @@ export default function NeoView(P: ViewProps) {
 
         {/* Home */}
         {user && !q && !runOver && (
-          <section className="pt-4 nv-pop">
+          <motion.section
+            className={`pt-4 ${v2 ? '' : 'nv-pop'}`}
+            initial={v2 && !reducedMotion ? { opacity: 0, y: 8 } : false}
+            animate={v2 ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.34, ease: EASE_OUT }}
+          >
             <LivePulseBar />
             <WeeklyPrizeBanner token={token} user={user} />
             {!P.notifyOn && !dismissedNotify && (
@@ -294,7 +316,7 @@ export default function NeoView(P: ViewProps) {
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>
               ))}
             </div>
-          </section>
+          </motion.section>
         )}
 
         {/* Game */}
@@ -332,9 +354,21 @@ export default function NeoView(P: ViewProps) {
               />
             ) : (
               <>
-            <div className={`mt-5 nv-glass rounded-3xl p-5 min-h-[7rem] flex items-center ${result && !result.correct ? 'nv-shake' : ''}`} key={q.text}>
-              <h2 className="text-xl font-bold leading-snug nv-pop">{q.text}</h2>
-            </div>
+            {v2 ? (
+              <motion.div
+                key={q.id ?? q.text}
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: EASE_OUT }}
+                className="mt-5 nv-glass rounded-3xl p-5 min-h-[7rem] flex items-center"
+              >
+                <h2 className="text-xl font-bold leading-snug">{q.text}</h2>
+              </motion.div>
+            ) : (
+              <div className={`mt-5 nv-glass rounded-3xl p-5 min-h-[7rem] flex items-center ${result && !result.correct ? 'nv-shake' : ''}`} key={q.text}>
+                <h2 className="text-xl font-bold leading-snug nv-pop">{q.text}</h2>
+              </div>
+            )}
 
             <div className="mt-4 grid gap-3">
               {q.options.map((o, i) => {
@@ -347,13 +381,29 @@ export default function NeoView(P: ViewProps) {
                   cls = 'nv-glass border border-emerald-400/80 ring-2 ring-emerald-400/40';
                   badge = 'bg-emerald-400 text-slate-900';
                 }
+                const isWrongPick = Boolean(v2 && result && !result.correct && i === picked);
                 return (
-                  <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
-                    className={`min-h-[60px] text-left px-4 rounded-2xl font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-15' : 'hover:bg-white/10'}`}>
+                  <motion.button
+                    key={`${q.id ?? q.text}-${i}`}
+                    disabled={o.removed || busy || !!result}
+                    onClick={() => answer(i)}
+                    initial={v2 && !reducedMotion ? { opacity: 0, y: 8 } : false}
+                    animate={v2 ? {
+                      opacity: o.removed ? 0.15 : 1,
+                      y: 0,
+                      x: isWrongPick ? [0, -7, 7, -5, 5, 0] : 0,
+                      scale: result && i === result.correctIndex ? 1.015 : 1,
+                    } : undefined}
+                    whileTap={v2 ? { scale: 0.98 } : undefined}
+                    transition={isWrongPick
+                      ? { duration: 0.38, ease: EASE_OUT }
+                      : { duration: 0.22, delay: i * 0.035, ease: EASE_OUT }}
+                    className={`min-h-[60px] text-left px-4 rounded-2xl font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-15' : 'hover:bg-white/10'}`}
+                  >
                     <span className={`w-9 h-9 shrink-0 rounded-xl grid place-items-center text-sm font-black ${badge}`}>{LETTERS[i]}</span>
                     <span className="flex-1">{o.removed ? '—' : o.text}</span>
                     {mark && <span className="text-xl font-black">{mark}</span>}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -373,7 +423,13 @@ export default function NeoView(P: ViewProps) {
                 </div>
               </div>
             ) : (
-              <div className="mt-5 text-center nv-pop" ref={resultRef}>
+              <motion.div
+                className={`mt-5 text-center ${v2 ? '' : 'nv-pop'}`}
+                ref={resultRef}
+                initial={v2 && !reducedMotion ? { opacity: 0, y: 10, scale: 0.985 } : false}
+                animate={v2 ? { opacity: 1, y: 0, scale: 1 } : undefined}
+                transition={{ duration: 0.28, ease: EASE_OUT }}
+              >
                 <p className={`text-2xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
                   {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" 🪙" /></> : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
                 </p>
@@ -427,7 +483,7 @@ export default function NeoView(P: ViewProps) {
                 {result.state.status === 'active' && !result.state.checkpoint && (
                   <button onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black text-lg shadow-lg shadow-orange-500/30 active:scale-95 transition">Next question ▶</button>
                 )}
-              </div>
+              </motion.div>
             )}
               </>
             )}

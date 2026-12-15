@@ -32,6 +32,7 @@ const HEART_PUSH_COOLDOWN = 43200; // 12 hours
 const HEART_PUSH_OFFLINE_SEC = 900; // 15 minutes
 const RANK_PUSH_COOLDOWN = 21600; // 6 hours
 const RANK_PUSH_OFFLINE_SEC = 300; // 5 minutes
+const ADMIN_LOGIN_NOTIFY_COOLDOWN = 1800; // collapse repeated app opens per user into one admin alert per 30 minutes
 const ONLINE_WINDOW_SEC = 300; // 5 minutes of inactivity before a player appears offline
 const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
@@ -133,7 +134,7 @@ CREATE INDEX IF NOT EXISTS idx_fhr_requester ON friend_help_requests(requester_i
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
 foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'hearts_full_at INTEGER DEFAULT 0', 'last_heart_push_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
-    'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT'] as $def) {
+    'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT', 'last_admin_login_notify INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
@@ -506,6 +507,33 @@ function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = f
     record_rank_alert($pdo, $userId, $title, $body, $kind);
     return deliver_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail);
 }
+function admin_user_ids($pdo) {
+    if (empty(ADMIN_EMAILS)) return [];
+    $placeholders = implode(',', array_fill(0, count(ADMIN_EMAILS), '?'));
+    $st = $pdo->prepare("SELECT id FROM trivia_users WHERE LOWER(TRIM(email)) IN ($placeholders)");
+    $st->execute(ADMIN_EMAILS);
+    return array_map('strval', array_column($st->fetchAll(), 'id'));
+}
+function notify_admin_user_open($pdo, $u, $dataDir) {
+    if (!$u || is_admin_email($u['email'] ?? '')) return;
+    $now = time();
+    $admins = admin_user_ids($pdo);
+    if (!$admins) return;
+    $claim = $pdo->prepare('UPDATE trivia_users SET last_admin_login_notify=? WHERE id=? AND (last_admin_login_notify=0 OR last_admin_login_notify<?)');
+    $claim->execute([$now, $u['id'], $now - ADMIN_LOGIN_NOTIFY_COOLDOWN]);
+    if ($claim->rowCount() !== 1) return;
+    $name = trim((string)($u['name'] ?? '')) ?: 'A player';
+    $first = explode(' ', $name)[0] ?: 'A player';
+    $bits = [];
+    if (!empty($u['state'])) $bits[] = '📍 ' . $u['state'];
+    if (!empty($u['email'])) $bits[] = $u['email'];
+    $bits[] = '🕒 ' . date('g:i A');
+    $body = implode(' · ', $bits);
+    foreach ($admins as $adminId) {
+        if ((string)$adminId === (string)$u['id']) continue;
+        try { send_push_alert($pdo, $adminId, "🔔 {$first} just opened 3VIA", $body, $dataDir, false, 'admin_login'); } catch (Throwable $e) { /* never block login on a push failure */ }
+    }
+}
 function maybe_send_hearts_full_push($pdo, $userId, $dataDir, $force = false) {
     $st = $pdo->prepare('SELECT id,hearts,last_heart_push_at,last_seen,notify_opt_in FROM trivia_users WHERE id=?');
     $st->execute([$userId]);
@@ -746,6 +774,7 @@ if ($action === 'login') {
         $pdo->prepare('UPDATE trivia_users SET last_daily=?, streak=? WHERE id=?')->execute([$today, $streak, $uid]);
         $s->execute([$uid]); $u = $s->fetch();
     }
+    notify_admin_user_open($pdo, $u, $dataDir);
     out(['token' => $token, 'user' => public_user($pdo, $u), 'dailyBonus' => $bonus, 'guestBonus' => $guestBonus, 'isNewUser' => $isNew]);
 }
 
@@ -974,6 +1003,20 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         $pend = $pdo->prepare("SELECT COALESCE(SUM(naira),0) s FROM airtime_requests WHERE user_id=? AND status='pending'"); $pend->execute([$targetId]); $pendNaira = (int)$pend->fetch()['s'];
         $ps = $pdo->prepare('SELECT COUNT(*) c FROM push_subscriptions WHERE user_id=?'); $ps->execute([$targetId]); $pushCount = (int)$ps->fetch()['c'];
         $act = $pdo->prepare('SELECT id, delta, reason, created_at FROM coin_ledger WHERE user_id=? ORDER BY id DESC LIMIT 30'); $act->execute([$targetId]);
+        $refs = $pdo->prepare('SELECT id, name, email, avatar, state, best_level, total_correct, ref_paid, last_seen, created_at FROM trivia_users WHERE referred_by=? ORDER BY created_at DESC LIMIT 100');
+        $refs->execute([$targetId]);
+        $referralsList = array_map(fn($r) => [
+            'id' => (string)$r['id'],
+            'name' => (string)(($r['name'] ?? '') !== '' ? $r['name'] : 'Player'),
+            'email' => (string)($r['email'] ?? ''),
+            'avatar' => (string)($r['avatar'] ?? ''),
+            'state' => (string)($r['state'] ?? ''),
+            'createdAt' => (int)($r['created_at'] ?? 0),
+            'bestLevel' => (int)($r['best_level'] ?? 0),
+            'totalCorrect' => (int)($r['total_correct'] ?? 0),
+            'refPaid' => (int)($r['ref_paid'] ?? 0) === 1,
+            'online' => user_is_online((int)($r['last_seen'] ?? 0)),
+        ], $refs->fetchAll());
         out([
             'profile' => public_user($pdo, $tu) + [
                 'email' => $tu['email'],
@@ -987,6 +1030,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
                 'pendingNaira' => $pendNaira,
                 'pushSubs' => $pushCount
             ],
+            'referralsList' => $referralsList,
             'activity' => $act->fetchAll()
         ]);
     }
@@ -1675,7 +1719,10 @@ if ($action === 'category_mastery') {
     out(['categories' => $categories]);
 }
 
-if ($action === 'me') out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
+if ($action === 'me') {
+    notify_admin_user_open($pdo, $user, $dataDir);
+    out(['user' => public_user($pdo, $user), 'activeRun' => (bool)active_run($pdo, $uid)]);
+}
 
 if ($action === 'weekly_winners') out(weekly_winners_payload($pdo));
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { api, ExplanationCard } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
@@ -7,6 +8,7 @@ import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
 import { masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
+import { EASE_OUT, useUIV2 } from './motion';
 
 interface DailyQuestion {
   index: number;
@@ -65,6 +67,8 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const v2 = useUIV2();
+  const reduced = useReducedMotion();
   const answeringRef = useRef(false);
   const nextRef = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -195,7 +199,12 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
     const earned = state.result?.earned ?? state.earned ?? 0;
     const grid = Array.from({ length: state.total }, (_, i) => state.result && state.result.grid[i] ? '🟩' : '🟥');
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0b0820] text-white font-sans">
+      <motion.div
+        className="fixed inset-0 z-50 overflow-y-auto bg-[#0b0820] text-white font-sans"
+        initial={v2 && !reduced ? { opacity: 0, scale: 0.995 } : false}
+        animate={v2 ? { opacity: 1, scale: 1 } : undefined}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+      >
         <div className="mx-auto max-w-xl px-4 pb-24 pt-4">
           <header className="flex items-center justify-between">
             <div>
@@ -210,7 +219,16 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             <h2 className="mt-3 text-3xl font-black">Daily Challenge complete</h2>
             <p className="mt-1 text-white/60">{correct}/{state.total} correct · +{earned} coins</p>
             <div className="mt-6 flex justify-center gap-2 text-4xl" aria-label={`${correct} correct out of ${state.total}`}>
-              {grid.map((cell, i) => <span key={i}>{cell}</span>)}
+              {grid.map((cell, i) => (
+                <motion.span
+                  key={i}
+                  initial={v2 && !reduced ? { opacity: 0, scale: 0.55, y: 6 } : false}
+                  animate={v2 ? { opacity: 1, scale: 1, y: 0 } : undefined}
+                  transition={{ delay: i * 0.07, type: 'spring', stiffness: 480, damping: 26 }}
+                >
+                  {cell}
+                </motion.span>
+              ))}
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3">
@@ -231,7 +249,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             {state.bestStreak > 0 && <p className="mt-1 text-xs text-amber-300/80">Best daily streak: {state.bestStreak} 🔥</p>}
           </section>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -247,7 +265,12 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0b0820] text-white font-sans">
+    <motion.div
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#0b0820] text-white font-sans"
+      initial={v2 && !reduced ? { opacity: 0, y: 10 } : false}
+      animate={v2 ? { opacity: 1, y: 0 } : undefined}
+      transition={{ duration: 0.3, ease: EASE_OUT }}
+    >
       <div className="mx-auto max-w-xl px-4 pb-24 pt-4">
         <header className="flex items-center justify-between">
           <div>
@@ -271,9 +294,15 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
           <span className={`text-lg font-black ${!result && left <= 5 ? 'text-red-300' : 'text-white/80'}`}>{result ? 'Answer reveal' : `⏱ ${left}s`}</span>
         </div>
 
-        <div className="mt-4 rounded-3xl border border-white/10 bg-gradient-to-br from-white/10 to-white/[.03] p-5">
+        <motion.div
+          key={q.index}
+          className="mt-4 rounded-3xl border border-white/10 bg-gradient-to-br from-white/10 to-white/[.03] p-5"
+          initial={v2 && !reduced ? { opacity: 0, y: 8 } : false}
+          animate={v2 ? { opacity: 1, y: 0 } : undefined}
+          transition={{ duration: 0.24, ease: EASE_OUT }}
+        >
           <h2 className="text-xl font-bold leading-snug">{q.text}</h2>
-        </div>
+        </motion.div>
 
         <div className="mt-4 grid gap-3">
           {q.options.map((o, i) => {
@@ -298,7 +327,13 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
         {!result ? (
           <p className="mt-5 text-center text-xs text-white/40">No lifelines in the Daily Challenge. One attempt, five questions.</p>
         ) : (
-          <div className="mt-5 text-center" ref={resultRef}>
+          <motion.div
+            className="mt-5 text-center"
+            ref={resultRef}
+            initial={v2 && !reduced ? { opacity: 0, y: 8 } : false}
+            animate={v2 ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.26, ease: EASE_OUT }}
+          >
             <p className={`text-xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
               {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
             </p>
@@ -310,9 +345,9 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             <button disabled={busy} onClick={next} className="mt-3 w-full min-h-[56px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-slate-900 font-black active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : result.state.status === 'completed' ? 'See daily result ▶' : 'Next question ▶'}
             </button>
-          </div>
+          </motion.div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ChestReward, RunCheckpoint, SaveMeOffer } from './TriviaApp';
 import { AnimatedNumber, haptic } from './Juice';
+import { EASE_OUT, useUIV2 } from './motion';
 
 export function CheckpointCard({
   checkpoint,
@@ -18,10 +20,18 @@ export function CheckpointCard({
   neo?: boolean;
 }) {
   const [opened, setOpened] = useState(!chest);
+  const v2 = useUIV2();
+  const reduced = useReducedMotion();
   const glass = neo ? 'nv-glass' : 'border border-white/15 bg-white/5';
 
   return (
-    <div role="status" className={`mt-3 rounded-3xl p-4 text-left ${glass}`}>
+    <motion.div
+      role="status"
+      className={`mt-3 rounded-3xl p-4 text-left ${glass}`}
+      initial={v2 && !reduced ? { opacity: 0, y: 14, scale: 0.985 } : false}
+      animate={v2 ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={{ duration: 0.34, ease: EASE_OUT }}
+    >
       <p className="text-sm font-black text-amber-200">🎯 Checkpoint reached — Level {checkpoint.level}</p>
       <p className="mt-1 text-xs text-white/55">Your coins are already safe. Choose how this run ends.</p>
 
@@ -33,7 +43,12 @@ export function CheckpointCard({
           🎁 Open checkpoint chest
         </button>
       ) : chest ? (
-        <div className="mt-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-center">
+        <motion.div
+          className="mt-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-center"
+          initial={v2 && !reduced ? { opacity: 0, scale: 0.94, rotateX: 8 } : false}
+          animate={v2 ? { opacity: 1, scale: 1, rotateX: 0 } : undefined}
+          transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+        >
           <p className="text-xs font-bold uppercase tracking-wide text-emerald-300">Chest reward</p>
           <p className="mt-1 text-sm font-black text-white">
             {chest.type === 'coins' ? (
@@ -42,7 +57,7 @@ export function CheckpointCard({
               chest.label
             )}
           </p>
-        </div>
+        </motion.div>
       ) : null}
 
       {opened && (
@@ -68,7 +83,7 @@ export function CheckpointCard({
           <p className="mt-2 text-[10px] text-white/35">Checkpoint bonuses do not count toward the weekly leaderboard.</p>
         </>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -86,6 +101,8 @@ export function SaveMeCard({
   neo?: boolean;
 }) {
   const [left, setLeft] = useState(Math.max(0, offer.seconds));
+  const v2 = useUIV2();
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (left <= 0) return;
@@ -99,7 +116,13 @@ export function SaveMeCard({
   const pct = Math.max(0, Math.min(100, (left / offer.seconds) * 100));
 
   return (
-    <div role="status" className={`mt-3 rounded-3xl p-4 text-left ${glass}`}>
+    <motion.div
+      role="status"
+      className={`mt-3 rounded-3xl p-4 text-left ${glass}`}
+      initial={v2 && !reduced ? { opacity: 0, y: 10, scale: 0.985 } : false}
+      animate={v2 ? { opacity: 1, y: 0, scale: 1 } : undefined}
+      transition={{ duration: 0.3, ease: EASE_OUT }}
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-black text-red-200">💔 Heart lost — save this run?</p>
         <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-black text-red-200">{left}s</span>
@@ -115,6 +138,6 @@ export function SaveMeCard({
       >
         {busy ? 'Saving…' : canAfford ? `❤️ Save me · ${offer.cost} coins` : `Need ${offer.cost} coins to save`}
       </button>
-    </div>
+    </motion.div>
   );
 }

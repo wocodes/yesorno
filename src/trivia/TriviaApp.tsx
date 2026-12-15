@@ -23,6 +23,8 @@ import { CATEGORIES, masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
+import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } from './motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
@@ -34,7 +36,7 @@ try {
 } catch { /* ignore */ }
 const getRef = () => localStorage.getItem('3via_ref') || '';
 const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
-const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1' }; } catch { return { challenge: '', admin: false, friends: false }; } })();
+const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1', motionV2: u.get('motion') === 'v2' }; } catch { return { challenge: '', admin: false, friends: false, motionV2: false }; } })();
 
 export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
 export interface Opt { text: string; removed: boolean }
@@ -97,6 +99,9 @@ const NAIRA_PER_500 = 100;
 
 export default function TriviaApp() {
   const [theme, setTheme] = useState<'classic' | 'neo'>(() => (localStorage.getItem('3via_theme') === 'classic' ? 'classic' : 'neo'));
+  const [uiV2, setUIV2] = useState(() => {
+    try { return localStorage.getItem(UI_V2_STORAGE_KEY) === '1' || INITIAL_PARAMS.motionV2; } catch { return INITIAL_PARAMS.motionV2; }
+  });
   const [soundOn, setSoundState] = useState(isSoundOn());
   const toggleSound = () => { const n = !soundOn; setSoundOn(n); setSoundState(n); };
   const [musicOn, setMusicState] = useState(isMusicOn());
@@ -122,6 +127,8 @@ export default function TriviaApp() {
   const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
+  const canUseUIV2 = Boolean(user?.isAdmin);
+  const effectiveUIV2 = canUseUIV2 && uiV2 && theme === 'neo';
   useEffect(() => {
     if (!user) return;
     const on = Boolean(user.notifyOptIn);
@@ -144,6 +151,16 @@ export default function TriviaApp() {
     const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
+  const toggleUIV2 = () => {
+    if (!user?.isAdmin) {
+      flash('UI v2 preview is admin-only.');
+      return;
+    }
+    const next = !uiV2;
+    setUIV2(next);
+    try { localStorage.setItem(UI_V2_STORAGE_KEY, next ? '1' : '0'); } catch { /* storage can be unavailable */ }
+    flash(next ? '✨ UI v2 motion preview enabled' : 'UI v2 preview disabled');
+  };
   const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); setRunOver(null); }, []);
 
   // Start the ambient loop as soon as the app opens (browsers start it on first tap if autoplay is blocked).
@@ -342,9 +359,9 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound };
+  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   return (
-    <>
+    <UIV2Provider enabled={effectiveUIV2}>
       {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
       <HelpInbox token={token} flash={flash} />
@@ -363,7 +380,7 @@ export default function TriviaApp() {
         user={user}
         enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy}
       />
-    </>
+    </UIV2Provider>
   );
 }
 
@@ -396,6 +413,8 @@ function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { exp
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const v2 = useUIV2();
+  if (v2) return <AnimatedSheet title={title} onClose={onClose}>{children}</AnimatedSheet>;
   return (
     <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
       <div className="w-full max-w-md bg-slate-900 text-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -463,7 +482,7 @@ interface ViewProps {
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -753,6 +772,7 @@ function ClassicView(P: ViewProps) {
 
 function Overlays({ P }: { P: ViewProps }) {
   const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward, challengeCode, setChallengeCode, run, onRun } = P;
+  const v2 = useUIV2();
   return (
     <>
       {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} token={token} currentUserId={user?.id} flash={flash} />}
@@ -769,8 +789,25 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} onClose={() => setPanel(null)} />}
-      {toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 break-words rounded-full bg-black/80 px-4 py-2 text-center text-sm shadow-lg">{toast}</div>}
+      {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
+      {v2 ? (
+        <AnimatePresence mode="wait">
+          {toast && (
+            <motion.div
+              key={toast}
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 14, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="pointer-events-none fixed bottom-6 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 break-words rounded-full border border-white/10 bg-black/85 px-4 py-2 text-center text-sm shadow-2xl backdrop-blur"
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      ) : toast && <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-6 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 break-words rounded-full bg-black/80 px-4 py-2 text-center text-sm shadow-lg">{toast}</div>}
     </>
   );
 }
