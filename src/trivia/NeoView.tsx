@@ -311,6 +311,15 @@ export default function NeoView(P: ViewProps) {
                 </button>
               </div>
             </div>
+            <div className="mt-4 flex justify-center">
+              <button
+                type="button"
+                onClick={() => P.setTheme('v2')}
+                className="py-1.5 px-3.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-bold text-amber-300 transition"
+              >
+                ✨ Switch to v2 view
+              </button>
+            </div>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
               {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>

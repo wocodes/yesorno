@@ -94,8 +94,10 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   );
 }
 
-export function SettingsSheet({ theme, isAdmin, onSetTheme, onToggleTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
+export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSetTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
   theme: 'classic' | 'neo' | 'v2';
+  colorMode: 'dark' | 'light';
+  onSetColorMode: (m: 'dark' | 'light') => void;
   isAdmin?: boolean;
   onSetTheme: (t: 'classic' | 'neo' | 'v2') => void;
   onToggleTheme: () => void;
@@ -115,27 +117,45 @@ export function SettingsSheet({ theme, isAdmin, onSetTheme, onToggleTheme, sound
   return (
     <Sheet title="⚙️ Settings" onClose={onClose}>
       <div className="grid gap-3">
+        {theme === 'v2' && (
+          <div className="rounded-2xl bg-white/5 p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-bold text-sm">Appearance</div>
+                <div className="text-xs text-white/50">{colorMode === 'dark' ? 'Dark Aurora (Default)' : 'Light Aurora'}</div>
+              </div>
+              <div className="flex gap-1.5 text-xs font-bold">
+                <button onClick={() => onSetColorMode('dark')} className={`min-h-[36px] px-3 rounded-xl transition ${colorMode === 'dark' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/75'}`}>
+                  🌙 Dark
+                </button>
+                <button onClick={() => onSetColorMode('light')} className={`min-h-[36px] px-3 rounded-xl transition ${colorMode === 'light' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/75'}`}>
+                  ☀️ Light
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-2xl bg-white/5 p-3.5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="font-bold text-sm">Interface Theme</div>
-              <div className="text-xs text-white/50">{theme === 'v2' ? 'v2 Aurora Hybrid (Admin Preview)' : theme === 'neo' ? 'New UI (Aurora Glass)' : 'Classic UI'}</div>
+              <div className="font-bold text-sm">App View</div>
+              <div className="text-xs text-white/50">{theme === 'v2' ? 'v2 Aurora (Default)' : theme === 'neo' ? 'v1 View' : 'Classic View'}</div>
             </div>
-            {!isAdmin && (
-              <button onClick={onToggleTheme} className="min-h-[40px] px-3.5 rounded-xl bg-amber-400 text-slate-900 font-bold text-xs">
-                {theme === 'neo' ? 'Switch to Classic' : 'Switch to New UI'}
+          </div>
+          <div className={`mt-3 grid ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 text-xs font-bold`}>
+            <button onClick={() => onSetTheme('v2')} className={`min-h-[38px] rounded-xl ${theme === 'v2' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+              ✨ v2
+            </button>
+            <button onClick={() => onSetTheme('neo')} className={`min-h-[38px] rounded-xl ${theme === 'neo' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+              v1 View
+            </button>
+            {isAdmin && (
+              <button onClick={() => onSetTheme('classic')} className={`min-h-[38px] rounded-xl ${theme === 'classic' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+                Classic
               </button>
             )}
           </div>
-          {isAdmin && (
-            <div className="mt-3 grid grid-cols-3 gap-1.5 text-xs font-bold">
-              {([['neo', 'Current'], ['classic', 'Classic'], ['v2', '✨ v2 Preview']] as const).map(([id, label]) => (
-                <button key={id} onClick={() => onSetTheme(id)} className={`min-h-[38px] rounded-xl ${theme === id ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">

@@ -103,8 +103,14 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const NAIRA_PER_500 = 100;
 
 export default function TriviaApp() {
-  const [theme, setThemeState] = useState<'classic' | 'neo' | 'v2'>(() => { const v = localStorage.getItem('3via_theme'); return v === 'classic' || v === 'v2' ? v : 'neo'; });
-  const setTheme = (n: 'classic' | 'neo' | 'v2') => { localStorage.setItem('3via_theme', n); setThemeState(n); };
+  const [theme, setThemeState] = useState<'classic' | 'neo' | 'v2'>(() => {
+    const v = localStorage.getItem('3via_theme_v2');
+    return v === 'neo' || v === 'classic' || v === 'v2' ? v : 'v2';
+  });
+  const setTheme = (n: 'classic' | 'neo' | 'v2') => { localStorage.setItem('3via_theme_v2', n); setThemeState(n); };
+  const [colorMode, setColorModeState] = useState<'dark' | 'light'>(() => (localStorage.getItem('3via_color_mode') === 'light' ? 'light' : 'dark'));
+  const setColorMode = (m: 'dark' | 'light') => { localStorage.setItem('3via_color_mode', m); setColorModeState(m); };
+  const toggleColorMode = () => setColorMode(colorMode === 'dark' ? 'light' : 'dark');
   const [uiV2, setUIV2] = useState(() => {
     try { return localStorage.getItem(UI_V2_STORAGE_KEY) === '1' || INITIAL_PARAMS.motionV2; } catch { return INITIAL_PARAMS.motionV2; }
   });
@@ -130,7 +136,7 @@ export default function TriviaApp() {
     applyNotifyState(on);
     return on;
   };
-  const toggleTheme = () => setTheme(theme === 'neo' ? 'classic' : 'neo');
+  const toggleTheme = () => setTheme(theme === 'v2' ? 'neo' : 'v2');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
   const canUseUIV2 = Boolean(user?.isAdmin);
@@ -420,10 +426,10 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, setTheme, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   return (
     <UIV2Provider enabled={effectiveUIV2}>
-      {theme === 'v2' && user?.isAdmin ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
+      {theme === 'v2' ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
       <HelpInbox token={token} flash={flash} />
       <ReturnNudge
@@ -560,7 +566,7 @@ interface ViewProps {
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; colorMode: 'dark' | 'light'; setColorMode: (m: 'dark' | 'light') => void; toggleColorMode: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo' | 'v2'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -856,7 +862,7 @@ function Overlays({ P }: { P: ViewProps }) {
     <>
       {panel === 'leaders' && (
         <LeaderboardSheet
-          isV2={P.theme === 'v2' && !!user?.isAdmin}
+          isV2={P.theme === 'v2'}
           currentUserName={user?.name}
           onPlay={() => { setPanel(null); P.start(); }}
           onClose={() => setPanel(null)}
@@ -869,8 +875,8 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'friends' && user && token && <FriendsSheet token={token} user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'askFriend' && user && token && run && <AskFriendSheet token={token} user={user} run={run} onRun={onRun} onClose={() => setPanel(null)} onOpenFriends={() => setPanel('friends')} flash={flash} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2' && !!user.isAdmin} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'redeem' && user && <Redeem token={token!} user={user} isV2={P.theme === 'v2' && !!user.isAdmin} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
+      {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2'} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'redeem' && user && <Redeem token={token!} user={user} isV2={P.theme === 'v2'} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
@@ -888,8 +894,8 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'guide' && user && <GuideSheet user={user} onFeedback={() => setPanel('feedback')} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'admin' && <AdminPanel user={user} token={token} isV2={P.theme === 'v2' && !!user?.isAdmin} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'settings' && <SettingsSheet theme={P.theme} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
+      {panel === 'admin' && <AdminPanel user={user} token={token} isV2={P.theme === 'v2'} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'settings' && <SettingsSheet theme={P.theme} colorMode={P.colorMode} onSetColorMode={P.setColorMode} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
       {v2 ? (
         <AnimatePresence mode="wait">
           {toast && (

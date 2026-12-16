@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight, ChevronDown } from 'lucide-react';
+import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight, ChevronDown, Sun, Moon } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
@@ -186,6 +186,132 @@ html[data-trivia-v2="1"] .bg-slate-900\/95 {
   background: rgba(14, 10, 40, 0.96) !important;
   border-color: rgba(255,255,255,.14) !important;
 }
+
+/* ═══ LIGHT MODE (Aurora Porcelain) ═══ */
+html[data-trivia-v2="1"][data-trivia-mode="light"] body {
+  background-color: #F6F4FF;
+  color: #140E2E;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root {
+  background-color: #F6F4FF !important;
+  color: #140E2E !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-aurora {
+  background:
+    radial-gradient(460px 340px at 88% -4%, rgba(124,92,255,.14), transparent 64%),
+    radial-gradient(380px 300px at -8% 42%, rgba(255,122,89,.10), transparent 62%),
+    radial-gradient(360px 280px at 72% 102%, rgba(46,230,166,.10), transparent 64%);
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-glass {
+  background: rgba(255,255,255,.88) !important;
+  border-color: rgba(20,14,46,.10) !important;
+  box-shadow: 0 6px 20px rgba(20,14,46,.055);
+  color: #140E2E;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-dock {
+  background: rgba(255,255,255,.94) !important;
+  border-color: rgba(20,14,46,.10) !important;
+  box-shadow: 0 12px 32px rgba(20,14,46,.14) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-\[\#A69FC9\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-\[\#A69FC9\] {
+  color: #5E5682 !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-\[\#DDD7FA\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-\[\#CBC5E8\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-\[\#DDD7FA\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-\[\#CBC5E8\] {
+  color: #2C2350 !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-\[\#2EE6A6\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-\[\#2EE6A6\] {
+  color: #059669 !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-\[\#FFC832\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-\[\#FFC832\] {
+  color: #B45309 !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white {
+  color: #140E2E !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/85,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/80,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/75,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/70,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/85,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/80,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/75,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/70 {
+  color: rgba(20,14,46,.82) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/65,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/60,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/55,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/50,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/45,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .text-white\/40,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/65,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/60,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/55,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/50,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/45,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .text-white\/40 {
+  color: rgba(20,14,46,.56) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-white\/10,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-white\/15,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-white\/5,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-white\/\[0\.04\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-white\/\[0\.06\],
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .bg-black\/25,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .bg-white\/10,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .bg-white\/5,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .bg-white\/\[0\.06\] {
+  background-color: rgba(20,14,46,.06) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-root .border-white\/10,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box .border-white\/10 {
+  border-color: rgba(20,14,46,.10) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box {
+  background:
+    radial-gradient(320px 220px at 90% 0%, rgba(124,92,255,.10), transparent 62%),
+    radial-gradient(280px 220px at 0% 100%, rgba(255,107,74,.07), transparent 60%),
+    #FFFFFF !important;
+  color: #140E2E !important;
+  border-color: rgba(20,14,46,.10) !important;
+  box-shadow: 0 24px 64px rgba(20,14,46,.18) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box input:not([type="range"]),
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box select,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box textarea {
+  background: rgba(20,14,46,.045) !important;
+  border-color: rgba(20,14,46,.14) !important;
+  color: #140E2E !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-sheet-box select option {
+  background: #FFFFFF;
+  color: #140E2E;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 {
+  background: rgba(255,255,255,.98) !important;
+  color: #140E2E !important;
+  border-color: rgba(20,14,46,.12) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white\/90,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white\/80,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white {
+  color: #140E2E !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white\/50,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white\/40 {
+  color: rgba(20,14,46,.55) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-voucher,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-voucher * {
+  color: #140E2E !important;
+}
 `;
 
 function LadderPills({ level, max }: { level: number; max: number }) {
@@ -266,7 +392,8 @@ export default function V2View(P: ViewProps) {
   const {
     token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, saveRun,
     user, run, runOver, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily,
-    shareRun, signOut, start, answer, lifeline, next, checkpointChoice, setRun, setRunOver, setResult, flash
+    shareRun, signOut, start, answer, lifeline, next, checkpointChoice, setRun, setRunOver, setResult, flash,
+    colorMode, toggleColorMode, setTheme
   } = P;
 
   const [previewLanding, setPreviewLanding] = useState(false);
@@ -331,8 +458,12 @@ export default function V2View(P: ViewProps) {
   }, [user?.coins, user?.hearts, user]);
   useEffect(() => {
     document.documentElement.dataset.triviaV2 = '1';
-    return () => { delete document.documentElement.dataset.triviaV2; };
-  }, []);
+    document.documentElement.dataset.triviaMode = colorMode;
+    return () => {
+      delete document.documentElement.dataset.triviaV2;
+      delete document.documentElement.dataset.triviaMode;
+    };
+  }, [colorMode]);
 
   useEffect(() => {
     if (!result && user) {
@@ -403,7 +534,7 @@ export default function V2View(P: ViewProps) {
   const activeCombo = result?.correct ? (result.combo ?? 1) : (run?.combo ?? 0);
 
   return (
-    <div className="relative min-h-screen bg-[#09061A] text-[#F7F5FF] font-sans overflow-x-hidden">
+    <div className="v2-root relative min-h-screen bg-[#09061A] text-[#F7F5FF] font-sans overflow-x-hidden">
       <style>{CSS}</style>
       <div className={`pointer-events-none fixed inset-0 v2-aurora ${q ? 'opacity-65' : 'opacity-100'}`} />
       {isUrgent && <div className="pointer-events-none fixed inset-0 z-20 v2-urgent-vignette" />}
@@ -433,9 +564,6 @@ export default function V2View(P: ViewProps) {
             <a href="/trivia/" className="v2-font-disp text-2xl font-extrabold tracking-tight">
               3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span>
             </a>
-            {user?.isAdmin && (
-              <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-extrabold uppercase tracking-wider">v2</span>
-            )}
           </div>
 
           {showLanding ? (
@@ -443,11 +571,29 @@ export default function V2View(P: ViewProps) {
               {previewLanding && (
                 <button onClick={() => setPreviewLanding(false)} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#FFC832]">← Back to Home</button>
               )}
+              <button
+                type="button"
+                onClick={() => { tap(8); toggleColorMode(); }}
+                aria-label={colorMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={colorMode === 'dark' ? 'Light mode' : 'Dark mode'}
+                className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#DDD7FA] active:scale-95 transition"
+              >
+                {colorMode === 'dark' ? <Sun className="w-4 h-4 text-[#FFC832]" /> : <Moon className="w-4 h-4 text-[#7C5CFF]" />}
+              </button>
               <span className="px-3 py-1.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA]">🇳🇬 Nigeria only</span>
             </div>
           ) : user && (
-            <div className="flex items-center gap-2">
-              <button onClick={() => setPanel('hearts')} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => { tap(8); toggleColorMode(); }}
+                aria-label={colorMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={colorMode === 'dark' ? 'Light mode' : 'Dark mode'}
+                className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#DDD7FA] active:scale-95 transition"
+              >
+                {colorMode === 'dark' ? <Sun className="w-4 h-4 text-[#FFC832]" /> : <Moon className="w-4 h-4 text-[#7C5CFF]" />}
+              </button>
+              <button onClick={() => setPanel('hearts')} className="px-2.5 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
                 <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[#FFC832]" />{user.streak}d · <Heart className="w-3.5 h-3.5 text-[#FF6B6B]" />{user.hearts ?? 5}/{user.maxHearts ?? 5}</span>
               </button>
               <NotificationBell
@@ -689,11 +835,18 @@ export default function V2View(P: ViewProps) {
               </div>
             </div>
 
-            {user.isAdmin && (
-              <div className="mt-4 flex justify-center text-xs font-bold">
+            <div className="mt-4 flex items-center justify-center gap-3 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => { tap(8); setTheme('neo'); }}
+                className="py-1.5 px-3 rounded-full v2-glass text-[#A69FC9] hover:text-white transition"
+              >
+                Switch to v1 view
+              </button>
+              {user.isAdmin && (
                 <button onClick={() => setPreviewLanding(true)} className="py-1.5 px-3 rounded-full text-white/40 hover:text-white/80 transition">👁️ Preview Landing</button>
-              </div>
-            )}
+              )}
+            </div>
           </section>
         )}
 
@@ -990,7 +1143,7 @@ export default function V2View(P: ViewProps) {
           aria-label="Quick navigation"
           className="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
         >
-          <div className="pointer-events-auto max-w-[440px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[24px] bg-[#120D2D]/85 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
+          <div className="v2-dock pointer-events-auto max-w-[440px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[24px] bg-[#120D2D]/85 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
             <button
               onClick={() => { tap(10); openLeaders(); }}
               className="flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"

@@ -55,7 +55,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Friend Challenge:</b> Create a 5-question challenge link and dare your friends or family to beat your score on the exact same 5 questions.</li>
+            <li><b>⚔️ Challenge a Friend (₦100 Duel):</b> Pick any friend or player, choose a Category and Level (1–15), and compete on the exact same 5 questions — highest score wins <b>₦100 airtime</b>!</li>
           </ul>
         </Section>
 
@@ -69,7 +69,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="6. Coins, Airtime & Weekly Prizes 📱">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>🪙 coin pill</b> at the top to redeem anytime.</li>
+            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>Airtime Recharge Card</b> on Home or the <b>Rewards</b> tab on the bottom dock to redeem anytime.</li>
             <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next <b>₦100 airtime</b>.</li>
             <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
             <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). Winners get a congratulatory claim card in the app after the week closes — enter the phone number there, and recent numbers are suggested for one-tap reuse.</li>
@@ -94,7 +94,8 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA Legend.</li>
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
-            <li><b>Settings & Feedback:</b> Tap your avatar to switch UI themes, toggle music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
+            <li><b>Dark / Light Mode & Views:</b> Tap the <b>☀️ / 🌙</b> button at the top (or open <b>Settings</b> under your avatar) to switch between <b>Dark</b> and <b>Light</b> mode, or toggle between <b>v2</b> and <b>v1</b> views anytime.</li>
+            <li><b>Settings & Feedback:</b> Tap your avatar to toggle music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
           </ul>
         </Section>
         <Section title="9. Your Feedback Matters to Us 💬">
