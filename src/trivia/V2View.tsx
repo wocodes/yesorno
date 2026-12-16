@@ -36,6 +36,7 @@ function praiseFor(combo: number, level: number) {
   return ['Sharp!', 'Spot on!', 'Correct!'][level % 3];
 }
 
+const tap = (ms = 10) => { try { navigator.vibrate?.(ms); } catch { /* ignore */ } };
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
 const CSS = `
@@ -366,7 +367,7 @@ export default function V2View(P: ViewProps) {
             </h1>
 
             {/* Luminous Recharge Card Voucher */}
-            <button onClick={() => setPanel('redeem')} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher active:scale-[.99] transition relative overflow-hidden">
+            <button onClick={() => { tap(12); setPanel('redeem'); }} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher active:scale-[.99] transition relative overflow-hidden">
               <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
               <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
                 <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
@@ -396,7 +397,7 @@ export default function V2View(P: ViewProps) {
               <LadderPills level={nextStartLevel} max={homeTierMax} />
             </div>
 
-            <button disabled={busy} onClick={start} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
+            <button disabled={busy} onClick={() => { tap(15); start(); }} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : <span className="inline-flex items-center justify-center gap-2"><Play className="w-4 h-4 fill-current" />Play level {nextStartLevel}</span>}
             </button>
 
@@ -475,7 +476,7 @@ export default function V2View(P: ViewProps) {
                     <button
                       key={i}
                       disabled={o.removed || busy}
-                      onClick={() => answer(i)}
+                      onClick={() => { tap(10); answer(i); }}
                       className={`min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${o.removed ? 'opacity-20' : 'hover:bg-white/10'}`}
                     >
                       <span className="w-7 h-7 shrink-0 rounded-[10px] bg-white/10 grid place-items-center text-xs font-extrabold text-[#DDD7FA]">{LETTERS[i]}</span>
@@ -490,19 +491,19 @@ export default function V2View(P: ViewProps) {
                   )}
                   <FriendHelpStatus token={token} run={run} onRun={P.onRun} flash={flash} />
                 <div className="grid grid-cols-4 gap-1.5">
-                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => { tap(12); lifeline('fifty'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>50:50</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 30'}</div>
                     </button>
-                    <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || !!run.frozen} onClick={() => { tap(12); lifeline('freeze'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>+15 sec</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
                     </button>
-                    <button disabled={busy || !openAskFriend} onClick={openAskFriend} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || !openAskFriend} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Ask friend</div>
                       <div className="text-[#2EE6A6]">Free</div>
                     </button>
-                    <button disabled={busy} onClick={() => lifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy} onClick={() => { tap(12); lifeline('skip'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 60'}</div>
                     </button>
@@ -566,7 +567,7 @@ export default function V2View(P: ViewProps) {
                 )}
 
                 <div className="mt-auto pt-5">
-                  <button disabled={busy} onClick={next} className="w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                  <button disabled={busy} onClick={() => { tap(10); next(); }} className="w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
                     {busy ? 'Loading…' : 'Next question ▶'}
                   </button>
                   <div className="mt-3 flex justify-between text-xs font-bold text-[#A69FC9]">
@@ -628,7 +629,7 @@ export default function V2View(P: ViewProps) {
                       <div className="text-xs font-bold opacity-80">{coins.toLocaleString()} coins</div>
                       <div className="v2-font-disp text-2xl font-extrabold">{coinsToNext} more for ₦{nextNaira.toLocaleString()}</div>
                     </div>
-                    <button disabled={busy} onClick={start} className="w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                    <button disabled={busy} onClick={() => { tap(15); start(); }} className="w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
                       Play again from level {nextStartLevel}
                     </button>
                     <button onClick={shareRun} className="mt-2.5 w-full min-h-[48px] rounded-[16px] v2-glass font-bold text-sm">
