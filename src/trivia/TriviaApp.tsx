@@ -496,7 +496,7 @@ interface ViewProps {
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
 }
 
-function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
+function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo' | 'v2'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
   const cls = 'fixed bottom-4 z-40 min-h-[44px] px-4 rounded-full bg-black/60 backdrop-blur border border-white/20 text-xs font-bold text-white shadow-lg';
   return (
     <>

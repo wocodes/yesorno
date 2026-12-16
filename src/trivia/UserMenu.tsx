@@ -94,8 +94,10 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   );
 }
 
-export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
-  theme: 'classic' | 'neo';
+export function SettingsSheet({ theme, isAdmin, onSetTheme, onToggleTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
+  theme: 'classic' | 'neo' | 'v2';
+  isAdmin?: boolean;
+  onSetTheme: (t: 'classic' | 'neo' | 'v2') => void;
   onToggleTheme: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
