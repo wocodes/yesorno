@@ -24,6 +24,8 @@ import type { MasteryUp } from './categories';
 import { isSoundOn, setSoundOn, play } from './sound';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } from './motion';
+import { DuelSetupSheet } from './Duel';
+import type { DuelTarget } from './Duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -143,7 +145,7 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [initRating, setInitRating] = useState(0);
@@ -478,7 +480,7 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; runOver: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
@@ -773,9 +775,18 @@ function ClassicView(P: ViewProps) {
 function Overlays({ P }: { P: ViewProps }) {
   const { user, token, panel, setPanel, setUser, flash, toast, reward, setReward, challengeCode, setChallengeCode, run, onRun } = P;
   const v2 = useUIV2();
+  const [duelTarget, setDuelTarget] = useState<DuelTarget | null>(null);
   return (
     <>
-      {panel === 'leaders' && <LeaderboardSheet onClose={() => setPanel(null)} token={token} currentUserId={user?.id} flash={flash} />}
+      {panel === 'leaders' && (
+        <LeaderboardSheet
+          onClose={() => setPanel(null)}
+          token={token}
+          currentUserId={user?.id}
+          flash={flash}
+          onChallenge={target => { setDuelTarget(target); setPanel('duel'); }}
+        />
+      )}
       {panel === 'friends' && user && token && <FriendsSheet token={token} user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'askFriend' && user && token && run && <AskFriendSheet token={token} user={user} run={run} onRun={onRun} onClose={() => setPanel(null)} onOpenFriends={() => setPanel('friends')} flash={flash} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
@@ -784,6 +795,16 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
+      {panel === 'duel' && user && token && duelTarget && (
+        <DuelSetupSheet
+          token={token}
+          user={user}
+          target={duelTarget}
+          onUser={u => setUser(u)}
+          onClose={() => { setDuelTarget(null); setPanel(null); }}
+          flash={flash}
+        />
+      )}
       {panel === 'hearts' && user && token && <HeartsSheet token={token} user={user} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'guide' && user && <GuideSheet user={user} onFeedback={() => setPanel('feedback')} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}

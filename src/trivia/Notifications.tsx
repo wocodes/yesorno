@@ -6,6 +6,7 @@ import { PlayerAvatar } from './Presence';
 import { WeeklyPrizeSheet } from './WeeklyPrize';
 import type { WeeklyPrizeInfo } from './WeeklyPrize';
 import { V2Popover } from './motion';
+import { FriendChallenge } from './FriendChallenge';
 
 export interface NotificationUser {
   id: string;
@@ -43,9 +44,27 @@ export interface AlertRow {
 
 export type WeeklyNotification = WeeklyPrizeInfo & { needsAction?: boolean };
 
+export interface DuelNotification {
+  code: string;
+  status: 'invite' | 'waiting' | 'won' | 'lost' | 'draw' | string;
+  opponentId: string;
+  opponentName: string;
+  opponentAvatar?: string;
+  category: string;
+  level: number;
+  prizeNaira: number;
+  createdAt: number;
+  myScore: number;
+  opponentScore: number;
+  winnerId: string;
+  canClaim: boolean;
+  claimStatus: string;
+}
+
 export interface NotificationsData {
   requests: IncomingRequest[];
   friendRequestsTotal: number;
+  duels: DuelNotification[];
   weekly: WeeklyNotification | null;
   paid: PaidAlert[];
   alerts: AlertRow[];
@@ -82,6 +101,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   const [busy, setBusy] = useState('');
   const [weekly, setWeekly] = useState<WeeklyPrizeInfo | null>(null);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [duelCode, setDuelCode] = useState('');
   const ref = useRef<HTMLDivElement>(null);
 
   const fetchData = useCallback(async () => {
@@ -141,11 +161,12 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   }, [open, token, fetchAndRead]);
 
   const friendTotal = data?.friendRequestsTotal ?? user.friendRequests ?? 0;
+  const duels = data?.duels ?? [];
   const weeklyAction = data?.weekly?.needsAction ? 1 : 0;
   const paidCount = data?.paid.length ?? user.paidAlerts?.length ?? 0;
   const alertCount = data?.alerts.filter(a => !a.read).length ?? 0;
-  const badge = friendTotal + weeklyAction + paidCount + alertCount;
-  const hasItems = friendTotal > 0 || Boolean(data?.weekly) || paidCount > 0 || alertCount > 0 || Boolean(data?.alerts.length);
+  const badge = friendTotal + duels.length + weeklyAction + paidCount + alertCount;
+  const hasItems = friendTotal > 0 || duels.length > 0 || Boolean(data?.weekly) || paidCount > 0 || alertCount > 0 || Boolean(data?.alerts.length);
 
   const respond = async (requestId: number, action: 'accept' | 'decline') => {
     if (!token || busy) return;
@@ -263,6 +284,50 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               </>
             )}
 
+            {duels.length > 0 && (
+              <>
+                <Section>⚔️ Duels</Section>
+                <div className="grid gap-1.5">
+                  {duels.map(d => {
+                    const title = d.status === 'invite'
+                      ? `${d.opponentName} challenged you`
+                      : d.status === 'waiting'
+                        ? `Waiting for ${d.opponentName}`
+                        : d.status === 'won'
+                          ? `You won ${money(d.prizeNaira)} airtime`
+                          : d.status === 'lost'
+                            ? `${d.opponentName} won ${money(d.prizeNaira)}`
+                            : 'Duel ended in a draw';
+                    const sub = d.status === 'invite'
+                      ? `${d.category} · Level ${d.level} · 5 rounds · ${money(d.prizeNaira)} prize`
+                      : `${d.category} · Level ${d.level} · You ${d.myScore}/5 · ${d.opponentName} ${d.opponentScore}/5`;
+                    const action = d.status === 'invite' ? 'Play' : d.status === 'won' && d.canClaim ? 'Claim' : 'View';
+                    return (
+                      <button
+                        key={d.code}
+                        onClick={() => { setOpen(false); setDuelCode(d.code); }}
+                        className="w-full rounded-2xl border border-fuchsia-400/25 bg-fuchsia-500/10 p-2.5 text-left transition hover:bg-fuchsia-500/15"
+                      >
+                        <div className="flex items-center gap-2">
+                          {d.opponentAvatar
+                            ? <PlayerAvatar src={d.opponentAvatar} name={d.opponentName} className="h-9 w-9" />
+                            : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[11px] font-black text-fuchsia-200" aria-hidden="true">{initials(d.opponentName)}</span>}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-black text-fuchsia-100">{title}</div>
+                            <div className="mt-0.5 truncate text-[10px] text-white/55">{sub}</div>
+                            <div className="mt-0.5 text-[9px] text-white/30">{timeAgo(d.createdAt)}</div>
+                          </div>
+                          <span className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-black ${action === 'View' ? 'bg-white/10 text-white/75' : 'bg-amber-400 text-slate-900'}`}>
+                            {action}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
             {data?.weekly && (
               <>
                 <Section>Weekly prize</Section>
@@ -292,9 +357,9 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
                   {data.paid.map(row => (
                     <div key={row.id} className="rounded-2xl border border-emerald-400/25 bg-emerald-500/10 p-2.5">
                       <div className="flex items-start gap-2">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-400/15 text-sm">{row.kind === 'weekly' ? '🏆' : '📱'}</span>
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-400/15 text-sm">{row.kind === 'weekly' ? '🏆' : row.kind === 'duel' ? '⚔️' : '📱'}</span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-black text-emerald-200">{row.kind === 'weekly' ? 'Weekly prize paid' : 'Airtime paid'}</div>
+                          <div className="text-xs font-black text-emerald-200">{row.kind === 'weekly' ? 'Weekly prize paid' : row.kind === 'duel' ? 'Duel prize paid' : 'Airtime paid'}</div>
                           <div className="text-[10px] text-white/55">{money(row.naira)} {row.network} sent · {timeAgo(row.created_at)}</div>
                         </div>
                         <button onClick={() => dismissPaid(row)} aria-label="Dismiss payout notification" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/5 text-[10px] text-white/45">✕</button>
@@ -347,6 +412,20 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
             } : prev);
           }}
           onClose={() => setWeeklyOpen(false)}
+        />
+      )}
+
+      {duelCode && token && (
+        <FriendChallenge
+          token={token}
+          user={user}
+          initialCode={duelCode}
+          onUser={onUser}
+          onClose={() => {
+            setDuelCode('');
+            void fetchData().then(setData).catch(() => undefined);
+          }}
+          flash={flash}
         />
       )}
     </div>

@@ -4,6 +4,8 @@ import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
 import { PlayerProfileSheet, shortPlayerName } from './PlayerProfile';
+import type { DuelTarget } from './Duel';
+import { useUIV2 } from './motion';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
@@ -19,12 +21,14 @@ function useCountdown(endsAt?: number) {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
 
-export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
+export function LeaderboardSheet({ onClose, token, currentUserId, flash, onChallenge }: {
   onClose: () => void;
   token?: string | null;
   currentUserId?: string;
   flash?: (m: string) => void;
+  onChallenge?: (target: DuelTarget) => void;
 }) {
+  const v2 = useUIV2();
   const [period, setPeriod] = useState<'week' | 'all' | 'states'>('week');
   const [rows, setRows] = useState<Leader[]>([]);
   const [prizes, setPrizes] = useState<number[]>([]);
@@ -34,10 +38,13 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
   const left = useCountdown(endsAt);
 
   useEffect(() => {
+    let alive = true;
     setLoading(true);
     api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${period}`, { token })
-      .then(r => { setRows(r.leaders); setPrizes(r.prizes || []); setEndsAt(r.endsAt); })
-      .catch(() => setRows([])).finally(() => setLoading(false));
+      .then(r => { if (!alive) return; setRows(r.leaders); setPrizes(r.prizes || []); setEndsAt(r.endsAt); })
+      .catch(() => { if (alive) setRows([]); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
   }, [period, token]);
 
   return (
@@ -75,6 +82,17 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash }: {
               )}
               {period !== 'states' && l.id && l.id !== currentUserId && (
                 <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+              )}
+              {v2 && onChallenge && token && l.id && l.id !== currentUserId && (
+                <button
+                  type="button"
+                  onClick={() => l.id && onChallenge({ id: l.id, name: shortPlayerName(l.name), avatar: l.avatar, online: l.online, bestLevel: l.best_level })}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fuchsia-500/20 text-sm text-fuchsia-200 transition hover:bg-fuchsia-500/30 active:scale-95"
+                  aria-label={`Play against ${shortPlayerName(l.name)}`}
+                  title="Play against"
+                >
+                  ⚔️
+                </button>
               )}
             </div>
             {period === 'states' ? <div className="text-[11px] text-white/50">{l.players} player{l.players === 1 ? '' : 's'}</div> : (
@@ -443,11 +461,12 @@ export function RewardsHistorySheet({ token, onShare, onClose }: { token: string
       <div className="grid gap-2.5">
         {rows.map(r => {
           const weekly = r.kind === 'weekly';
+          const duel = r.kind === 'duel';
           return (
             <div key={r.id} className="rounded-2xl bg-white/5 p-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-bold text-sm">{weekly ? '🏆 Weekly prize · ' : ''}₦{r.naira.toLocaleString()} · {r.network}</div>
-                <div className="text-xs text-white/50">{new Date(r.created_at * 1000).toLocaleDateString()} · {weekly ? `Week of ${r.week_start} · Finished #${r.week_rank}` : `${r.coins} coins`}</div>
+                <div className="font-bold text-sm">{weekly ? '🏆 Weekly prize · ' : duel ? '⚔️ Duel prize · ' : ''}₦{r.naira.toLocaleString()} · {r.network}</div>
+                <div className="text-xs text-white/50">{new Date(r.created_at * 1000).toLocaleDateString()} · {weekly ? `Week of ${r.week_start} · Finished #${r.week_rank}` : duel ? '5-round duel' : `${r.coins} coins`}</div>
                 <div className="text-[10px] text-white/40">{r.phone}</div>
               </div>
               <div className="flex shrink-0 items-center gap-2">

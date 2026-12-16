@@ -47,6 +47,7 @@ const CHECKPOINT_NEXT_MULT = 2;
 const SAVE_ME_COST = 50;
 const SAVE_ME_WINDOW = 10;
 const CHALLENGE_QUESTIONS = 5;
+const DUEL_PRIZE_NAIRA = 100;
 const ADMIN_EMAILS = ['william.odiomonafe@gmail.com'];
 const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
 date_default_timezone_set('Africa/Lagos');
@@ -108,7 +109,7 @@ CREATE TABLE IF NOT EXISTS trivia_seen (id INTEGER PRIMARY KEY AUTOINCREMENT, us
 CREATE INDEX IF NOT EXISTS idx_ts_u ON trivia_seen(user_id, seen_at);
 CREATE TABLE IF NOT EXISTS coin_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, delta INTEGER, reason TEXT, created_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_cl_u ON coin_ledger(user_id);
-CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER, kind TEXT DEFAULT 'coins', week_start TEXT, week_rank INTEGER);
+CREATE TABLE IF NOT EXISTS airtime_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, phone TEXT, network TEXT, coins INTEGER, naira INTEGER, status TEXT DEFAULT 'pending', created_at INTEGER, kind TEXT DEFAULT 'coins', week_start TEXT, week_rank INTEGER, challenge_code TEXT);
 CREATE INDEX IF NOT EXISTS idx_ar_user ON airtime_requests(user_id, created_at);
 CREATE TABLE IF NOT EXISTS daily_sets (day TEXT PRIMARY KEY, qids TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS push_subscriptions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, endpoint TEXT UNIQUE, p256dh TEXT, auth TEXT, created_at INTEGER);
@@ -120,7 +121,7 @@ CREATE TABLE IF NOT EXISTS question_reports (id INTEGER PRIMARY KEY AUTOINCREMEN
 CREATE INDEX IF NOT EXISTS idx_qr_status ON question_reports(status, created_at);
 CREATE TABLE IF NOT EXISTS trivia_category_stats (user_id TEXT NOT NULL, category TEXT NOT NULL, attempts INTEGER DEFAULT 0, correct INTEGER DEFAULT 0, tier INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0, PRIMARY KEY(user_id, category));
 CREATE INDEX IF NOT EXISTS idx_tcs_user ON trivia_category_stats(user_id);
-CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id TEXT, qids TEXT, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trivia_challenges (code TEXT PRIMARY KEY, creator_id TEXT, qids TEXT, created_at INTEGER, target_id TEXT DEFAULT '', category TEXT DEFAULT '', level INTEGER DEFAULT 0, difficulty INTEGER DEFAULT 0, prize_naira INTEGER DEFAULT 0, winner_id TEXT DEFAULT '', settled_at INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS challenge_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, user_id TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER DEFAULT 0, score INTEGER DEFAULT 0, status TEXT DEFAULT 'in_progress', completed_at INTEGER, created_at INTEGER, UNIQUE(code, user_id));
 CREATE TABLE IF NOT EXISTS daily_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, day TEXT, qids TEXT, answers TEXT DEFAULT '[]', current_index INTEGER DEFAULT 0, cur_started INTEGER, status TEXT DEFAULT 'in_progress', correct_count INTEGER DEFAULT 0, earned INTEGER DEFAULT 0, completed_at INTEGER, created_at INTEGER, UNIQUE(user_id, day));
 CREATE INDEX IF NOT EXISTS idx_da_user_day ON daily_attempts(user_id, day);
@@ -164,14 +165,23 @@ foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_hel
 $fcols = array_column($pdo->query('PRAGMA table_info(trivia_feedback)')->fetchAll(), 'name');
 if (!in_array('rating', $fcols)) $pdo->exec('ALTER TABLE trivia_feedback ADD COLUMN rating INTEGER DEFAULT 0');
 $acols = array_column($pdo->query('PRAGMA table_info(airtime_requests)')->fetchAll(), 'name');
-foreach (['notified INTEGER DEFAULT 0', "kind TEXT DEFAULT 'coins'", 'week_start TEXT', 'week_rank INTEGER'] as $def) {
+foreach (['notified INTEGER DEFAULT 0', "kind TEXT DEFAULT 'coins'", 'week_start TEXT', 'week_rank INTEGER', 'challenge_code TEXT'] as $def) {
     if (!in_array(explode(' ', $def)[0], $acols)) {
         try { $pdo->exec("ALTER TABLE airtime_requests ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
     }
 }
 $pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_ar_weekly_claim ON airtime_requests(user_id, week_start) WHERE kind='weekly'");
+$pdo->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_ar_duel_claim ON airtime_requests(challenge_code) WHERE kind='duel' AND challenge_code IS NOT NULL");
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_ar_user ON airtime_requests(user_id, created_at)');
+$ccols = array_column($pdo->query('PRAGMA table_info(trivia_challenges)')->fetchAll(), 'name');
+foreach (['target_id TEXT DEFAULT ""', 'category TEXT DEFAULT ""', 'level INTEGER DEFAULT 0', 'difficulty INTEGER DEFAULT 0', 'prize_naira INTEGER DEFAULT 0', 'winner_id TEXT DEFAULT ""', 'settled_at INTEGER DEFAULT 0'] as $def) {
+    if (!in_array(explode(' ', $def)[0], $ccols)) {
+        try { $pdo->exec("ALTER TABLE trivia_challenges ADD COLUMN $def"); }
+        catch (Throwable $e) { /* another concurrent request already added it */ }
+    }
+}
+$pdo->exec('CREATE INDEX IF NOT EXISTS idx_tc_target ON trivia_challenges(target_id, settled_at)');
 $racols = array_column($pdo->query('PRAGMA table_info(rank_alerts)')->fetchAll(), 'name');
 if (!in_array('kind', $racols)) $pdo->exec("ALTER TABLE rank_alerts ADD COLUMN kind TEXT DEFAULT 'rank'");
 
@@ -1551,6 +1561,7 @@ if ($action === 'notifications') {
     out([
         'requests' => $requests,
         'friendRequestsTotal' => friend_request_count($pdo, $uid),
+        'duels' => duel_notifications_payload($pdo, $uid),
         'weekly' => $weeklyItem,
         'paid' => $paid,
         'alerts' => $alerts,
@@ -1608,10 +1619,166 @@ if ($action === 'set_state') {
 }
 
 // ---------- Head-to-head Friend Challenges ----------
-function challenge_view($pdo, $code, $uid) {
-    $cs = $pdo->prepare('SELECT c.*, u.name AS creator_name, u.avatar AS creator_avatar FROM trivia_challenges c LEFT JOIN trivia_users u ON u.id=c.creator_id WHERE c.code=?');
+function duel_level_difficulty($level) {
+    $level = max(1, min(15, (int)$level));
+    return max(1, min(4, (int)ceil($level / 3) - 1));
+}
+function duel_question_ids($pdo, $category, $difficulty) {
+    $ids = [];
+    $seen = [];
+    $add = function ($rows) use (&$ids, &$seen) {
+        foreach ($rows as $r) {
+            $id = (int)$r['id'];
+            if (!isset($seen[$id])) { $seen[$id] = true; $ids[] = $id; }
+            if (count($ids) >= CHALLENGE_QUESTIONS) return;
+        }
+    };
+    $near = array_values(array_unique(array_filter(
+        [(int)$difficulty, (int)$difficulty - 1, (int)$difficulty + 1, 1, 2, 3, 4, 5],
+        fn($d) => $d >= 1 && $d <= 5
+    )));
+    $in = implode(',', $near);
+    $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE category=? AND difficulty IN ($in) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+    $st->execute([$category]);
+    $add($st->fetchAll());
+    if (count($ids) < CHALLENGE_QUESTIONS) {
+        $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN ($in) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+        $st->execute();
+        $add($st->fetchAll());
+    }
+    if (count($ids) < CHALLENGE_QUESTIONS) {
+        $rows = $pdo->query('SELECT id FROM trivia_questions ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
+        $add($rows);
+    }
+    return array_slice($ids, 0, CHALLENGE_QUESTIONS);
+}
+function challenge_claim_row($pdo, $code) {
+    $st = $pdo->prepare("SELECT id, phone, network, naira, status, created_at FROM airtime_requests WHERE kind='duel' AND challenge_code=? ORDER BY id DESC LIMIT 1");
+    $st->execute([$code]);
+    $row = $st->fetch();
+    if (!$row) return null;
+    return [
+        'id' => (int)$row['id'],
+        'phone' => (string)$row['phone'],
+        'network' => (string)$row['network'],
+        'naira' => (int)$row['naira'],
+        'status' => (string)$row['status'],
+        'createdAt' => (int)$row['created_at'],
+    ];
+}
+function duel_notifications_payload($pdo, $uid, $limit = 5) {
+    $limit = max(1, min(10, (int)$limit));
+    $now = time();
+    $st = $pdo->prepare("SELECT c.*, cu.name AS creator_name, cu.avatar AS creator_avatar, tu.name AS target_name, tu.avatar AS target_avatar,
+            mine.score AS my_score, mine.status AS my_status, opp.score AS opp_score, opp.status AS opp_status
+        FROM trivia_challenges c
+        LEFT JOIN trivia_users cu ON cu.id=c.creator_id
+        LEFT JOIN trivia_users tu ON tu.id=c.target_id
+        LEFT JOIN challenge_attempts mine ON mine.code=c.code AND mine.user_id=?
+        LEFT JOIN challenge_attempts opp ON opp.code=c.code AND opp.user_id<>?
+        WHERE c.target_id<>'' AND (c.creator_id=? OR c.target_id=?)
+          AND c.created_at>=?
+          AND (c.settled_at=0 OR c.settled_at>=?)
+        ORDER BY c.created_at DESC LIMIT $limit");
+    $st->execute([$uid, $uid, $uid, $uid, $now - 7 * 86400, $now - 86400]);
+    $out = [];
+    foreach ($st->fetchAll() as $c) {
+        $isTarget = (string)$c['target_id'] === (string)$uid;
+        $settled = (int)$c['settled_at'] > 0;
+        $myCompleted = ($c['my_status'] ?? '') === 'completed';
+        $oppCompleted = ($c['opp_status'] ?? '') === 'completed';
+        $winnerId = (string)($c['winner_id'] ?? '');
+        $claim = challenge_claim_row($pdo, (string)$c['code']);
+        $status = '';
+        if ($settled) {
+            if ($winnerId === (string)$uid) {
+                if ($claim && in_array($claim['status'], ['pending', 'paid'], true)) continue;
+                $status = 'won';
+            } elseif ($winnerId === '') {
+                if ((int)$c['settled_at'] < $now - 86400) continue;
+                $status = 'draw';
+            } else {
+                if ((int)$c['settled_at'] < $now - 86400) continue;
+                $status = 'lost';
+            }
+        } elseif ($isTarget && !$myCompleted) {
+            $status = 'invite';
+        } elseif ($myCompleted && !$oppCompleted) {
+            $status = 'waiting';
+        } else {
+            continue;
+        }
+        $opponentName = $isTarget ? ($c['creator_name'] ?: 'A player') : ($c['target_name'] ?: 'A player');
+        $out[] = [
+            'code' => (string)$c['code'],
+            'status' => $status,
+            'opponentId' => $isTarget ? (string)$c['creator_id'] : (string)$c['target_id'],
+            'opponentName' => short_player_name($opponentName),
+            'opponentAvatar' => $isTarget ? (string)($c['creator_avatar'] ?? '') : (string)($c['target_avatar'] ?? ''),
+            'category' => (string)$c['category'],
+            'level' => (int)$c['level'],
+            'prizeNaira' => (int)$c['prize_naira'],
+            'createdAt' => (int)$c['created_at'],
+            'myScore' => (int)($c['my_score'] ?? 0),
+            'opponentScore' => (int)($c['opp_score'] ?? 0),
+            'winnerId' => $winnerId,
+            'canClaim' => $status === 'won' && (!$claim || $claim['status'] === 'rejected'),
+            'claimStatus' => $claim['status'] ?? '',
+        ];
+    }
+    return $out;
+}
+function challenge_settle($pdo, $ch, $dataDir) {
+    if (empty($ch['target_id']) || (int)($ch['settled_at'] ?? 0) > 0) return;
+    $code = (string)$ch['code'];
+    $creatorId = (string)$ch['creator_id'];
+    $targetId = (string)$ch['target_id'];
+    $st = $pdo->prepare('SELECT user_id, score, status FROM challenge_attempts WHERE code=? AND user_id IN (?,?)');
+    $st->execute([$code, $creatorId, $targetId]);
+    $by = [];
+    foreach ($st->fetchAll() as $row) $by[(string)$row['user_id']] = $row;
+    $creator = $by[$creatorId] ?? null;
+    $target = $by[$targetId] ?? null;
+    if (!$creator || !$target || $creator['status'] !== 'completed' || $target['status'] !== 'completed') return;
+    $creatorScore = (int)$creator['score'];
+    $targetScore = (int)$target['score'];
+    $winner = $creatorScore > $targetScore ? $creatorId : ($targetScore > $creatorScore ? $targetId : '');
+    $now = time();
+    $upd = $pdo->prepare('UPDATE trivia_challenges SET winner_id=?, settled_at=? WHERE code=? AND settled_at=0');
+    $upd->execute([$winner, $now, $code]);
+    if ($upd->rowCount() !== 1) return;
+
+    $ns = $pdo->prepare('SELECT id, name FROM trivia_users WHERE id IN (?,?)');
+    $ns->execute([$creatorId, $targetId]);
+    $names = [];
+    foreach ($ns->fetchAll() as $row) $names[(string)$row['id']] = (string)($row['name'] ?: 'Player');
+    $messages = [];
+    if ($winner === '') {
+        $messages[$creatorId] = ['🤝 Duel ended in a draw', 'No airtime was awarded. Rematch anytime.'];
+        $messages[$targetId] = ['🤝 Duel ended in a draw', 'No airtime was awarded. Rematch anytime.'];
+    } else {
+        $loserId = $winner === $creatorId ? $targetId : $creatorId;
+        $winnerName = $names[$winner] ?? 'Player';
+        $messages[$winner] = ['🏆 You won your 3VIA duel!', 'Claim your ₦' . DUEL_PRIZE_NAIRA . ' airtime in 3VIA.'];
+        $messages[$loserId] = ['⚔️ Duel complete', $winnerName . ' won the ₦' . DUEL_PRIZE_NAIRA . ' airtime duel.'];
+    }
+    foreach ($messages as $recipient => $msg) {
+        if (!$recipient) continue;
+        try { deliver_push_alert($pdo, $recipient, $msg[0], $msg[1], $dataDir, false); } catch (Throwable $e) { /* best effort */ }
+    }
+}
+function challenge_view($pdo, $code, $uid, $dataDir = null) {
+    $cs = $pdo->prepare('SELECT c.*, u.name AS creator_name, u.avatar AS creator_avatar, t.name AS target_name, t.avatar AS target_avatar
+        FROM trivia_challenges c
+        LEFT JOIN trivia_users u ON u.id=c.creator_id
+        LEFT JOIN trivia_users t ON t.id=c.target_id
+        WHERE c.code=?');
     $cs->execute([$code]); $ch = $cs->fetch();
     if (!$ch) fail('Challenge not found', 404);
+    if (!empty($ch['target_id'])) {
+        challenge_settle($pdo, $ch, $dataDir);
+        $cs->execute([$code]); $ch = $cs->fetch();
+    }
     $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
     $opps = $pdo->prepare('SELECT a.user_id, u.name, u.avatar, u.last_seen, a.score, a.status, a.answers FROM challenge_attempts a LEFT JOIN trivia_users u ON u.id=a.user_id WHERE a.code=? ORDER BY a.score DESC, a.completed_at ASC');
     $opps->execute([$code]); $players = $opps->fetchAll();
@@ -1619,6 +1786,40 @@ function challenge_view($pdo, $code, $uid) {
     $qids = json_decode($ch['qids'], true) ?: [];
     $out = ['code' => $code, 'creatorName' => $ch['creator_name'] ?: 'A friend', 'total' => count($qids), 'seconds' => QUESTION_SECONDS,
         'players' => array_map(fn($p) => ['id' => $p['user_id'], 'name' => $p['name'], 'avatar' => $p['avatar'], 'online' => user_is_online((int)($p['last_seen'] ?? 0)), 'score' => (int)$p['score'], 'status' => $p['status'], 'isMe' => $p['user_id'] === $uid, 'friendStatus' => $p['user_id'] === $uid ? 'self' : ($friendStatus[(string)$p['user_id']] ?? 'none')], $players)];
+    if (!empty($ch['target_id'])) {
+        $creatorId = (string)$ch['creator_id'];
+        $targetId = (string)$ch['target_id'];
+        $byId = [];
+        foreach ($players as $p) $byId[(string)$p['user_id']] = $p;
+        $creatorAttempt = $byId[$creatorId] ?? null;
+        $targetAttempt = $byId[$targetId] ?? null;
+        $bothCompleted = $creatorAttempt && $targetAttempt && $creatorAttempt['status'] === 'completed' && $targetAttempt['status'] === 'completed';
+        $winnerId = (string)($ch['winner_id'] ?? '');
+        $settled = (int)($ch['settled_at'] ?? 0) > 0;
+        $claim = challenge_claim_row($pdo, $code);
+        $isCreator = (string)$uid === $creatorId;
+        $isTarget = (string)$uid === $targetId;
+        $opponentName = $isCreator ? ($ch['target_name'] ?: 'Player') : ($ch['creator_name'] ?: 'A friend');
+        $out['duel'] = [
+            'creatorId' => $creatorId,
+            'creatorName' => short_player_name($ch['creator_name'] ?: 'A friend'),
+            'targetId' => $targetId,
+            'targetName' => short_player_name($ch['target_name'] ?: 'Player'),
+            'opponentId' => $isCreator ? $targetId : $creatorId,
+            'opponentName' => short_player_name($opponentName),
+            'category' => (string)$ch['category'],
+            'level' => (int)$ch['level'],
+            'difficulty' => (int)$ch['difficulty'],
+            'prizeNaira' => (int)$ch['prize_naira'],
+            'settled' => $settled,
+            'bothCompleted' => (bool)$bothCompleted,
+            'winnerId' => $winnerId,
+            'winnerName' => $winnerId !== '' && isset($byId[$winnerId]) ? short_player_name($byId[$winnerId]['name'] ?: 'Player') : '',
+            'tie' => $settled && $winnerId === '',
+            'canClaim' => $settled && $winnerId === (string)$uid && (!$claim || $claim['status'] === 'rejected'),
+            'claim' => $claim,
+        ];
+    }
     if ($mine) {
         $out['status'] = $mine['status'];
         $out['score'] = (int)$mine['score'];
@@ -1640,6 +1841,39 @@ function challenge_view($pdo, $code, $uid) {
     return $out;
 }
 
+if ($action === 'duel_create') {
+    if (!is_admin_email($user['email'] ?? '')) fail('Duel preview is admin-only', 403);
+    $b = body();
+    $targetId = trim((string)($b['targetId'] ?? ''));
+    $category = trim((string)($b['category'] ?? ''));
+    $level = (int)($b['level'] ?? 0);
+    if ($targetId === '' || $targetId === (string)$uid) fail('Pick another player');
+    if (!in_array($category, CATEGORIES, true)) fail('Pick a valid category');
+    if ($level < 1 || $level > 15) fail('Pick a level from 1 to 15');
+    $ts = $pdo->prepare('SELECT id, name FROM trivia_users WHERE id=?'); $ts->execute([$targetId]); $target = $ts->fetch();
+    if (!$target) fail('Player not found', 404);
+    $friends = friend_status_map($pdo, $uid);
+    if (($friends[$targetId] ?? '') === 'blocked') fail('You cannot challenge this player');
+    $now = time();
+    $dup = $pdo->prepare("SELECT code FROM trivia_challenges WHERE creator_id=? AND target_id=? AND settled_at=0 AND created_at>=? LIMIT 1");
+    $dup->execute([$uid, $targetId, $now - 7 * 86400]);
+    if ($dup->fetch()) fail('You already have an active duel with this player. Finish it first.', 409);
+    $cnt = $pdo->prepare("SELECT COUNT(*) c FROM trivia_challenges WHERE creator_id=? AND target_id<>'' AND settled_at=0 AND created_at>=?");
+    $cnt->execute([$uid, $now - 7 * 86400]);
+    if ((int)$cnt->fetch()['c'] >= 5) fail('You have too many active duels. Finish one first.', 429);
+    $difficulty = duel_level_difficulty($level);
+    $qids = duel_question_ids($pdo, $category, $difficulty);
+    if (count($qids) < CHALLENGE_QUESTIONS) fail('Not enough questions in that category yet', 503);
+    $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+    $pdo->prepare('INSERT INTO trivia_challenges (code,creator_id,qids,created_at,target_id,category,level,difficulty,prize_naira) VALUES (?,?,?,?,?,?,?,?,?)')
+        ->execute([$code, $uid, json_encode($qids), $now, $targetId, $category, $level, $difficulty, DUEL_PRIZE_NAIRA]);
+    $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, $now, $now]);
+    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
+    $body = '5 rounds of ' . $category . ' · Level ' . $level . '. Winner gets ₦' . DUEL_PRIZE_NAIRA . ' airtime.';
+    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a 3VIA duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
+    out(challenge_view($pdo, $code, $uid, $dataDir));
+}
+
 if ($action === 'challenge_create') {
     $rows = $pdo->query('SELECT id FROM trivia_questions WHERE difficulty BETWEEN 1 AND 4 ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
     if (count($rows) < CHALLENGE_QUESTIONS) $rows = $pdo->query('SELECT id FROM trivia_questions ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
@@ -1648,21 +1882,24 @@ if ($action === 'challenge_create') {
     $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
     $pdo->prepare('INSERT INTO trivia_challenges (code,creator_id,qids,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, json_encode($qids), time()]);
     $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, time(), time()]);
-    out(challenge_view($pdo, $code, $uid));
+    out(challenge_view($pdo, $code, $uid, $dataDir));
 }
 
 if ($action === 'challenge_join') {
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(body()['code'] ?? ($_GET['code'] ?? ''))));
     if (!$code) fail('Missing challenge code');
-    $cs = $pdo->prepare('SELECT code FROM trivia_challenges WHERE code=?'); $cs->execute([$code]);
-    if (!$cs->fetch()) fail('Challenge not found', 404);
+    $cs = $pdo->prepare('SELECT * FROM trivia_challenges WHERE code=?'); $cs->execute([$code]); $ch = $cs->fetch();
+    if (!$ch) fail('Challenge not found', 404);
+    if (!empty($ch['target_id']) && (string)$uid !== (string)$ch['creator_id'] && (string)$uid !== (string)$ch['target_id']) {
+        fail('This duel is for another player', 403);
+    }
     $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
     if (!$mine) {
         $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, time(), time()]);
     } elseif ($mine['status'] === 'in_progress' && empty($mine['cur_started'])) {
         $pdo->prepare('UPDATE challenge_attempts SET cur_started=? WHERE id=?')->execute([time(), $mine['id']]);
     }
-    out(challenge_view($pdo, $code, $uid));
+    out(challenge_view($pdo, $code, $uid, $dataDir));
 }
 
 if ($action === 'challenge_answer') {
@@ -1670,6 +1907,9 @@ if ($action === 'challenge_answer') {
     if (!$code || !is_int($choice) || $choice < 0 || $choice > 3) fail('Bad choice');
     $cs = $pdo->prepare('SELECT * FROM trivia_challenges WHERE code=?'); $cs->execute([$code]); $ch = $cs->fetch();
     if (!$ch) fail('Challenge not found', 404);
+    if (!empty($ch['target_id']) && (string)$uid !== (string)$ch['creator_id'] && (string)$uid !== (string)$ch['target_id']) {
+        fail('This duel is for another player', 403);
+    }
     $at = $pdo->prepare('SELECT * FROM challenge_attempts WHERE code=? AND user_id=?'); $at->execute([$code, $uid]); $mine = $at->fetch();
     if (!$mine || $mine['status'] !== 'in_progress') fail('Challenge not active', 409);
     $qids = json_decode($ch['qids'], true) ?: []; $idx = (int)$mine['current_index'];
@@ -1688,7 +1928,43 @@ if ($action === 'challenge_answer') {
     $exp = trim((string)($q['explanation'] ?? ''));
     if ($exp === '' && isset($qOpts[$correctPos])) $exp = 'The correct answer is: ' . $qOpts[$correctPos];
     out(['correct' => $right, 'correctIndex' => $correctPos, 'timedOut' => $timedOut, 'explanation' => $exp,
-        'state' => challenge_view($pdo, $code, $uid), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+        'state' => challenge_view($pdo, $code, $uid, $dataDir), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+if ($action === 'duel_claim') {
+    $b = body();
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')));
+    $phone = preg_replace('/\s+/', '', (string)($b['phone'] ?? ''));
+    $network = (string)($b['network'] ?? '');
+    if ($code === '') fail('Missing duel code');
+    if (!preg_match('/^(\+234|0)[789][01]\d{8}$/', $phone)) fail('Enter a valid Nigerian phone number');
+    if (!in_array($network, ['MTN', 'Airtel', 'Glo', '9mobile'], true)) fail('Pick a network');
+    $cs = $pdo->prepare('SELECT * FROM trivia_challenges WHERE code=?'); $cs->execute([$code]); $ch = $cs->fetch();
+    if (!$ch || empty($ch['target_id'])) fail('Duel not found', 404);
+    if ((int)($ch['settled_at'] ?? 0) <= 0) fail('This duel is not complete yet', 409);
+    if ((string)($ch['winner_id'] ?? '') !== (string)$uid) fail('Only the duel winner can claim this prize', 403);
+    $naira = (int)($ch['prize_naira'] ?? 0);
+    if ($naira <= 0) fail('This duel has no airtime prize', 409);
+    $existing = $pdo->prepare("SELECT * FROM airtime_requests WHERE kind='duel' AND challenge_code=? ORDER BY id DESC LIMIT 1");
+    $existing->execute([$code]); $row = $existing->fetch();
+    if ($row && $row['status'] === 'paid') fail('This duel prize has already been paid', 409);
+    $now = time();
+    if ($row && $row['status'] === 'pending') {
+        $pdo->prepare("UPDATE airtime_requests SET phone=?, network=?, created_at=? WHERE id=? AND user_id=? AND status='pending'")
+            ->execute([$phone, $network, $now, $row['id'], $uid]);
+    } elseif ($row) {
+        $upd = $pdo->prepare("UPDATE airtime_requests SET phone=?, network=?, coins=0, naira=?, status='pending', created_at=?, notified=0, kind='duel', challenge_code=? WHERE id=? AND user_id=? AND status='rejected'");
+        $upd->execute([$phone, $network, $naira, $now, $code, $row['id'], $uid]);
+        if ($upd->rowCount() !== 1) fail('Could not update your duel prize claim', 409);
+    } else {
+        try {
+            $pdo->prepare("INSERT INTO airtime_requests (user_id,phone,network,coins,naira,status,created_at,notified,kind,challenge_code) VALUES (?,?,?,0,?,'pending',?,0,'duel',?)")
+                ->execute([$uid, $phone, $network, $naira, $now, $code]);
+        } catch (PDOException $e) {
+            if (!str_contains($e->getMessage(), 'UNIQUE')) fail('Could not save your duel prize claim', 500);
+        }
+    }
+    out(['claim' => challenge_claim_row($pdo, $code), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'category_mastery') {
