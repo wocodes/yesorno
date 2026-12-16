@@ -922,7 +922,7 @@ if ($action === 'user_profile') {
     out(['profile' => user_profile_payload($pdo, $target, optional_user_id($pdo))]);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email, u.last_seen FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -1077,6 +1077,42 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             'coverage' => ['total' => $total, 'withExplanation' => $withWhy, 'withSource' => $withSource]]);
     }
     if ($action === 'admin_seed') out(['added' => seed_questions($pdo, __DIR__ . '/trivia-seed.php')]);
+    if ($action === 'admin_export_questions') {
+        $rows = $pdo->query('SELECT id, category, difficulty, question, options, answer, explanation, source FROM trivia_questions ORDER BY id ASC')->fetchAll();
+        out(['total' => count($rows), 'questions' => $rows]);
+    }
+    if ($action === 'admin_cleanup_questions') {
+        $b = body();
+        $delIds = array_values(array_unique(array_filter(array_map('intval', (array)($b['deleteIds'] ?? [])), fn($x) => $x > 0)));
+        $deleted = 0;
+        if ($delIds) {
+            $delQ = $pdo->prepare("DELETE FROM trivia_questions WHERE id=? AND NOT EXISTS (SELECT 1 FROM trivia_runs r WHERE r.status='active' AND r.cur_qid=trivia_questions.id)");
+            $resRep = $pdo->prepare("UPDATE question_reports SET status='resolved' WHERE qid=?");
+            foreach ($delIds as $qid) {
+                $delQ->execute([$qid]);
+                if ($delQ->rowCount() > 0) { $deleted++; $resRep->execute([$qid]); }
+            }
+        }
+        $updated = 0;
+        foreach ((array)($b['updates'] ?? []) as $u) {
+            $qid = (int)($u['id'] ?? 0);
+            if ($qid <= 0) continue;
+            $fields = []; $vals = [];
+            if (isset($u['question']) && trim((string)$u['question']) !== '') { $fields[] = 'question=?'; $vals[] = trim((string)$u['question']); }
+            if (isset($u['options']) && is_array($u['options']) && count($u['options']) === 4) { $fields[] = 'options=?'; $vals[] = json_encode(array_values($u['options']), JSON_UNESCAPED_UNICODE); }
+            if (isset($u['answer']) && (int)$u['answer'] >= 0 && (int)$u['answer'] <= 3) { $fields[] = 'answer=?'; $vals[] = (int)$u['answer']; }
+            if (isset($u['difficulty']) && (int)$u['difficulty'] >= 1 && (int)$u['difficulty'] <= 5) { $fields[] = 'difficulty=?'; $vals[] = (int)$u['difficulty']; }
+            if (isset($u['explanation'])) { $fields[] = 'explanation=?'; $vals[] = trim((string)$u['explanation']); }
+            if ($fields) {
+                $vals[] = $qid;
+                $st = $pdo->prepare('UPDATE trivia_questions SET ' . implode(',', $fields) . ' WHERE id=?');
+                $st->execute($vals);
+                $updated += $st->rowCount();
+            }
+        }
+        $rem = (int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'];
+        out(['deleted' => $deleted, 'updated' => $updated, 'remaining' => $rem]);
+    }
     if ($action === 'admin_trim') {
         $cat = (string)($_GET['category'] ?? '');
         if (!in_array($cat, CATEGORIES, true)) fail('Bad category');
@@ -1842,7 +1878,6 @@ function challenge_view($pdo, $code, $uid, $dataDir = null) {
 }
 
 if ($action === 'duel_create') {
-    if (!is_admin_email($user['email'] ?? '')) fail('Duel preview is admin-only', 403);
     $b = body();
     $targetId = trim((string)($b['targetId'] ?? ''));
     $category = trim((string)($b['category'] ?? ''));
