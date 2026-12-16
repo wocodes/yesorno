@@ -22,7 +22,8 @@ import { CheckpointCard, SaveMeCard } from './CheckpointCard';
 import { AnimatedNumber, haptic } from './Juice';
 import { CATEGORIES, masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
-import { isSoundOn, setSoundOn, play } from './sound';
+import { isSoundOn, setSoundOn, play, getAudioContext } from './sound';
+import { isAndroidApp, nativeGoogleSignIn, nativeGoogleSignOut } from './nativeBridge';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } from './motion';
 import { DuelSetupSheet } from './Duel';
@@ -166,7 +167,31 @@ export default function TriviaApp() {
     try { localStorage.setItem(UI_V2_STORAGE_KEY, next ? '1' : '0'); } catch { /* storage can be unavailable */ }
     flash(next ? '✨ UI v2 motion preview enabled' : 'UI v2 preview disabled');
   };
-  const signOut = useCallback(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); setRun(null); setRunOver(null); }, []);
+  const signOut = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    nativeGoogleSignOut();
+    setToken(null); setUser(null); setRun(null); setRunOver(null);
+  }, []);
+
+  // Native Android back button & background audio lifecycle hooks
+  useEffect(() => {
+    window.ThreeViaHandleBack = () => {
+      if (panel) { setPanel(null); return true; }
+      if (dailyOpen) { setDailyOpen(false); return true; }
+      return false;
+    };
+    window.ThreeViaOnPause = () => {
+      try { void getAudioContext()?.suspend(); } catch { /* ignore */ }
+    };
+    window.ThreeViaOnResume = () => {
+      try { void getAudioContext()?.resume(); } catch { /* ignore */ }
+    };
+    return () => {
+      window.ThreeViaHandleBack = undefined;
+      window.ThreeViaOnPause = undefined;
+      window.ThreeViaOnResume = undefined;
+    };
+  }, [panel, dailyOpen]);
 
   // Start the ambient loop as soon as the app opens (browsers start it on first tap if autoplay is blocked).
   useEffect(() => { startMusic(); }, []);
@@ -196,9 +221,40 @@ export default function TriviaApp() {
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
-  // Google button
+  // Google button (native Android sign-in inside Flutter WebView, GSI on web)
   useEffect(() => {
     if (token) return;
+    const completeLogin = async (idToken: string) => {
+      try {
+        const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken, ref: getRef(), guestBonus: getGuestBonus() } });
+        localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
+        if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
+        if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); }
+      } catch (e: any) { flash(e.message); }
+    };
+
+    if (isAndroidApp()) {
+      const el = btnRef.current;
+      if (!el) return;
+      el.innerHTML = '';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'w-full min-h-[46px] px-5 rounded-full bg-white text-slate-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow active:scale-95 transition';
+      b.innerHTML = '<span style="font-weight:900;color:#4285F4">G</span><span>Continue with Google</span>';
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const idToken = await nativeGoogleSignIn();
+          await completeLogin(idToken);
+        } catch (e: any) {
+          if (e?.message) flash(e.message);
+        }
+        b.disabled = false;
+      };
+      el.appendChild(b);
+      return () => { el.innerHTML = ''; };
+    }
+
     let timer: number;
     const init = () => {
       const g = (window as any).google?.accounts?.id;
@@ -206,14 +262,7 @@ export default function TriviaApp() {
       g.initialize({
         client_id: CLIENT_ID,
         auto_select: true,
-        callback: async (resp: { credential: string }) => {
-          try {
-            const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: resp.credential, ref: getRef(), guestBonus: getGuestBonus() } });
-            localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
-            if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
-            if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); }
-          } catch (e: any) { flash(e.message); }
-        }
+        callback: async (resp: { credential: string }) => { await completeLogin(resp.credential); }
       });
       g.prompt();
       if (btnRef.current) g.renderButton(btnRef.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with' });

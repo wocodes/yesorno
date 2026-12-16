@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './TriviaApp';
+import { isAndroidApp } from './nativeBridge';
 
 interface BeforeInstallEvent extends Event {
   prompt: () => Promise<void>;
@@ -7,7 +8,7 @@ interface BeforeInstallEvent extends Event {
 }
 
 const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
+  isAndroidApp() || window.matchMedia?.('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
 

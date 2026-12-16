@@ -381,7 +381,7 @@ export default function V2View(P: ViewProps) {
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">
             <a href="/trivia/" className="v2-font-disp text-2xl font-extrabold tracking-tight">
-              3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">Via</span>
+              3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span>
             </a>
             {user?.isAdmin && (
               <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-extrabold uppercase tracking-wider">v2</span>
@@ -608,13 +608,13 @@ export default function V2View(P: ViewProps) {
             <PwaInstallBanner />
 
             <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
-              <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3Via so far?</div>
+              <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA so far?</div>
               <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
-                Share 3Via with friends & family — you both earn <b className="text-[#FFC832]">🪙100 coins</b> when they play.
+                Share 3VIA with friends & family — you both earn <b className="text-[#FFC832]">🪙100 coins</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
-                  <span className="text-[11px] text-[#DDD7FA] font-semibold">Rate 3Via:</span>
+                  <span className="text-[11px] text-[#DDD7FA] font-semibold">Rate 3VIA:</span>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map(n => (
                       <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-[#FFC832] active:scale-90 transition">★</button>
@@ -626,7 +626,7 @@ export default function V2View(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = "🧠 I've been playing 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
                     void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
                   }}
                   className="min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs active:scale-95 transition"

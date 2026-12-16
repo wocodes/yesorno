@@ -7,6 +7,7 @@ import { FriendButton } from './FriendButton';
 import { PlayerProfileSheet, shortPlayerName } from './PlayerProfile';
 import type { DuelTarget } from './Duel';
 import { useUIV2 } from './motion';
+import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
@@ -191,6 +192,10 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
 }
 
 export async function shareText(text: string, url: string, file?: File) {
+  if (isAndroidApp()) {
+    if (file && (await nativeShareFile(file, text, url))) return 'shared';
+    if (nativeShare(text, url)) return 'shared';
+  }
   try {
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (file && nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], text: `${text}\n${url}` }); return 'shared'; }
