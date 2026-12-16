@@ -83,9 +83,6 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                     {period !== 'states' && l.id && l.id !== currentUserId && (
                       <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
                     )}
-                    {onChallenge && token && l.id && l.id !== currentUserId && (
-                      <button type="button" onClick={() => l.id && onChallenge({ id: l.id, name: shortPlayerName(l.name), avatar: l.avatar, online: l.online, bestLevel: l.best_level })} className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-fuchsia-500/20 text-xs text-fuchsia-200 hover:bg-fuchsia-500/30" title="Play against">⚔️</button>
-                    )}
                   </div>
                   <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
                 </div>
@@ -109,9 +106,6 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                     )}
                     {period !== 'states' && l.id && l.id !== currentUserId && (
                       <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
-                    )}
-                    {onChallenge && token && l.id && l.id !== currentUserId && (
-                      <button type="button" onClick={() => l.id && onChallenge({ id: l.id, name: shortPlayerName(l.name), avatar: l.avatar, online: l.online, bestLevel: l.best_level })} className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-fuchsia-500/20 text-xs text-fuchsia-200 hover:bg-fuchsia-500/30" title="Play against">⚔️</button>
                     )}
                   </div>
                 </div>

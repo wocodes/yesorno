@@ -825,7 +825,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
-      {panel === 'duel' && user && token && duelTarget && (
+      {panel === 'duel' && user && token && (
         <DuelSetupSheet
           token={token}
           user={user}
