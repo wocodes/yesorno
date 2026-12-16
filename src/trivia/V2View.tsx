@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight, ChevronDown } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
@@ -208,6 +208,56 @@ function LadderPills({ level, max }: { level: number; max: number }) {
           />
         );
       })}
+    </div>
+  );
+}
+
+function QuestionReviewToggle({
+  text,
+  options,
+  correctIndex,
+  picked,
+}: {
+  text: string;
+  options: { text: string; removed?: boolean }[];
+  correctIndex: number;
+  picked: number | null;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => { tap(8); setOpen(v => !v); }}
+        className="w-full px-3.5 py-2.5 rounded-[16px] v2-glass flex items-center justify-between text-xs font-bold text-[#DDD7FA] hover:bg-white/10 active:scale-[.99] transition"
+      >
+        <span>{open ? 'Hide question & options' : 'View question & options'}</span>
+        <ChevronDown className={`w-4 h-4 text-[#A69FC9] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="mt-2 p-3.5 rounded-[18px] v2-glass text-left v2-pop">
+          <div className="text-sm font-bold leading-snug text-white mb-2.5">{text}</div>
+          <div className="grid gap-1.5">
+            {options.map((o, i) => {
+              const isCorrect = i === correctIndex;
+              const isWrongPick = picked === i && !isCorrect;
+              const cls = isCorrect
+                ? 'bg-[#2EE6A6]/15 border-[#2EE6A6]/50 text-[#2EE6A6]'
+                : isWrongPick
+                  ? 'bg-[#FF6B6B]/15 border-[#FF6B6B]/50 text-[#FF6B6B]'
+                  : 'bg-white/[0.04] border-white/10 text-[#CBC5E8]';
+              return (
+                <div key={i} className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2.5 ${cls} ${o.removed ? 'opacity-40' : ''}`}>
+                  <span className="w-5 h-5 shrink-0 rounded-md bg-black/25 grid place-items-center text-[10px] font-extrabold">{LETTERS[i]}</span>
+                  <span className="flex-1">{o.removed ? '—' : o.text}</span>
+                  {isCorrect && <span className="shrink-0 font-extrabold">✓</span>}
+                  {isWrongPick && <span className="shrink-0 font-extrabold">✕</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -770,6 +820,14 @@ export default function V2View(P: ViewProps) {
                   {result.champion && <div className="mt-1 text-sm font-extrabold text-[#FFC832]">🏆 Champion Milestone Cleared!</div>}
                 </div>
 
+                <QuestionReviewToggle
+                  key={`rev-ok-${q.id || q.text}`}
+                  text={q.text}
+                  options={q.options}
+                  correctIndex={result.correctIndex}
+                  picked={picked}
+                />
+
                 <ExplanationCard
                   explanation={result.explanation}
                   source={result.source}
@@ -870,6 +928,14 @@ export default function V2View(P: ViewProps) {
                       : `Just ${user.bestLevel - run.level + 1} levels from a new personal best — you’ve got this!`}
                   </div>
                 )}
+
+                <QuestionReviewToggle
+                  key={`rev-miss-${q.id || q.text}`}
+                  text={q.text}
+                  options={q.options}
+                  correctIndex={result.correctIndex}
+                  picked={picked}
+                />
 
                 <ExplanationCard
                   explanation={result.explanation}
