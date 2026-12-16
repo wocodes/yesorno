@@ -3,6 +3,10 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
+import { NotificationBell } from './Notifications';
+import { MasteryUpCard } from './MasteryBadge';
+import { FriendHelpStatus } from './Friends';
+import { WeeklyPrizeBanner } from './WeeklyPrize';
 import { PwaInstallBanner } from './GrowthWidgets';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 
@@ -65,6 +69,14 @@ html[data-trivia-v2="1"] .v2-sheet-box select option {
   background: #0E0A28;
   color: #F7F5FF;
 }
+html[data-trivia-v2="1"] .v2-sheet-box .bg-white\/5,
+html[data-trivia-v2="1"] .v2-sheet-box .bg-white\/10 {
+  border-color: rgba(255,255,255,.10);
+}
+html[data-trivia-v2="1"] .v2-sheet-box .bg-amber-400 {
+  background: linear-gradient(90deg,#FFC832,#FFA62E) !important;
+  color: #140E2E !important;
+}
 html[data-trivia-v2="1"] .bg-slate-900\/95 {
   background: rgba(14, 10, 40, 0.96) !important;
   border-color: rgba(255,255,255,.14) !important;
@@ -97,9 +109,9 @@ function LadderPills({ level, max }: { level: number; max: number }) {
 
 export default function V2View(P: ViewProps) {
   const {
-    reportQuestion, shareMilestoneForLifeline, ackPaidAlert, saveRun,
-    user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily,
-    shareRun, signOut, start, answer, lifeline, next, setRun, setResult
+    token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, saveRun,
+    user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily,
+    shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash
   } = P;
 
   const [previewLanding, setPreviewLanding] = useState(false);
@@ -173,6 +185,16 @@ export default function V2View(P: ViewProps) {
               <button onClick={() => setPanel('hearts')} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
                 🔥 {user.streak}d · ❤️ {user.hearts ?? 5}/{user.maxHearts ?? 5}
               </button>
+              <NotificationBell
+                token={token}
+                user={user}
+                onOpenFriends={() => setPanel('friends')}
+                onOpenHistory={() => setPanel('history')}
+                onUser={P.setUser}
+                ackPaidAlert={ackPaidAlert}
+                flash={flash}
+                className="v2-glass"
+              />
               <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
             </div>
           )}
@@ -248,6 +270,7 @@ export default function V2View(P: ViewProps) {
               </div>
             )}
 
+            {token && <WeeklyPrizeBanner token={token} user={user} />}
             {user.paidAlerts && user.paidAlerts.length > 0 && (
               <div className="mb-3 grid gap-2">
                 {user.paidAlerts.map(a => (
@@ -314,6 +337,17 @@ export default function V2View(P: ViewProps) {
               <span className="text-xs font-semibold text-[#A69FC9]">Same 5 questions</span>
             </button>
 
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              <button onClick={() => setPanel('mastery')} className="min-h-[52px] px-3.5 rounded-[18px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
+                <span className="font-bold text-xs">🎯 Mastery</span>
+                <span className="text-[11px] text-[#FFC832] font-bold">→</span>
+              </button>
+              <button onClick={() => setPanel('friends')} className="min-h-[52px] px-3.5 rounded-[18px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
+                <span className="font-bold text-xs">👥 Friends</span>
+                <span className="text-[11px] text-[#2EE6A6] font-bold">→</span>
+              </button>
+            </div>
+
             <PwaInstallBanner />
 
             <div className="mt-auto pt-6 flex items-center justify-between text-xs font-bold text-[#CBC5E8]">
@@ -371,7 +405,8 @@ export default function V2View(P: ViewProps) {
                   {(user.freeLifelines ?? 0) > 0 && (
                     <p className="mb-2 text-center text-xs font-bold text-[#2EE6A6]">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready</p>
                   )}
-                  <div className="grid grid-cols-3 gap-2">
+                  <FriendHelpStatus token={token} run={run} onRun={P.onRun} flash={flash} />
+                <div className="grid grid-cols-4 gap-1.5">
                     <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>50:50</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 30'}</div>
@@ -379,6 +414,10 @@ export default function V2View(P: ViewProps) {
                     <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>+15 sec</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
+                    </button>
+                    <button disabled={busy || !openAskFriend} onClick={openAskFriend} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
+                      <div>Ask friend</div>
+                      <div className="text-[#2EE6A6]">Free</div>
                     </button>
                     <button disabled={busy} onClick={() => lifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
@@ -425,6 +464,7 @@ export default function V2View(P: ViewProps) {
                   </div>
                 )}
 
+                {result.masteryUp && <div className="mt-3"><MasteryUpCard up={result.masteryUp} /></div>}
                 {result.milestoneLifeline && (
                   <div className="mt-3 p-3.5 rounded-[18px] border border-[#2EE6A6]/35 bg-[#2EE6A6]/10 text-center">
                     <div className="text-xs font-extrabold text-[#2EE6A6]">⭐ Checkpoint! +1 Free Lifeline earned</div>

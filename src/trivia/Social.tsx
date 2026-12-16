@@ -63,7 +63,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
       {loading && <p className="text-white/50 text-sm">Loading…</p>}
       {!loading && rows.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
       {period === 'states' && <p className="text-xs text-white/60 mb-2">Weekly State Wars · resets in {left}</p>}
-      {isV2 && period === 'week' ? (
+      {isV2 ? (
         <div className="grid gap-2">
           {rows.slice(0, 3).map((l, i) => (
             <div key={i} className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'}`}>
@@ -71,10 +71,10 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                 <span className="text-lg">{['🥇', '🥈', '🥉'][i]}</span>
                 <div className="min-w-0">
                   <div className="font-bold text-sm truncate">{l.name}</div>
-                  <div className="text-xs text-[#A69FC9]">{(l.score ?? 0).toLocaleString()} coins</div>
+                  <div className="text-xs text-[#A69FC9]">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
                 </div>
               </div>
-              <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{prizes[i] ? `₦${prizes[i].toLocaleString()}` : `🪙${l.score}`}</span>
+              <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : `🪙${(l.score ?? 0).toLocaleString()}`}</span>
             </div>
           ))}
           {rows.slice(3).map((l, i) => (
@@ -83,11 +83,11 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                 <span className="w-6 text-xs font-bold text-[#A69FC9]">{i + 4}</span>
                 <span className="truncate font-semibold">{l.name}</span>
               </div>
-              <span className="text-xs font-bold text-[#A69FC9]">{(l.score ?? 0).toLocaleString()}</span>
+              <span className="text-xs font-bold text-[#A69FC9]">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
             </div>
           ))}
           {(() => {
-            if (!currentUserName) return null;
+            if (!currentUserName || period === 'states') return null;
             const myIdx = rows.findIndex(r => r.name === currentUserName);
             const above = myIdx > 0 ? rows[myIdx - 1] : null;
             const me = myIdx >= 0 ? rows[myIdx] : null;

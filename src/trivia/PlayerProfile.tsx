@@ -59,11 +59,13 @@ function Stat({ icon, label, value, sub }: { icon: string; label: string; value:
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="text-[10px] font-bold uppercase tracking-wide text-white/45">{label}</div>
-      <div className="mt-0.5 truncate text-base font-black text-white"><span className="mr-1">{icon}</span>{value}</div>
+      <div className="v2-kpi-num mt-0.5 truncate text-lg font-black text-white"><span className="mr-1">{icon}</span>{value}</div>
       {sub && <div className="mt-0.5 truncate text-[11px] text-white/40">{sub}</div>}
     </div>
   );
 }
+
+const checkV2 = () => typeof document !== 'undefined' && document.documentElement.dataset.triviaV2 === '1';
 
 export function PlayerProfileSheet({ userId, token, onClose, flash }: {
   userId: string;
@@ -95,6 +97,13 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
       {!profile && !error && <p className="py-8 text-center text-sm text-white/50">Loading profile…</p>}
       {error && <p className="py-8 text-center text-sm text-red-300">{error}</p>}
       {profile && (
+        <>{checkV2() && profile.weeklyRank > 0 && (
+          <div className="mb-3 p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+            <div className="text-xs font-extrabold opacity-80">This week</div>
+            <div className="v2-font-disp text-4xl font-extrabold leading-none my-1">#{profile.weeklyRank}</div>
+            <div className="text-xs font-bold opacity-85">{profile.weeklyScore.toLocaleString()} coins</div>
+          </div>
+        )}
         <>
           <div className="flex items-start gap-3">
             <PlayerAvatar src={profile.avatar} name={name} online={profile.online} className="h-16 w-16" dotSize="h-3 w-3" />
@@ -128,6 +137,7 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
             <div className="mt-1.5 flex items-center justify-between gap-3"><span>Daily challenges</span><span className="font-bold text-white/80">{profile.dailyCompleted.toLocaleString()}</span></div>
           </div>
           {profile.isSelf && <p className="mt-3 text-center text-[11px] text-white/35">This is your public player card.</p>}
+        </>
         </>
       )}
     </Sheet>
