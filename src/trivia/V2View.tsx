@@ -4,6 +4,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
+import { playComboCorrect } from './sound';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
 import { FriendHelpStatus } from './Friends';
@@ -17,6 +18,21 @@ const CAT_EMOJI: Record<string, string> = {
   'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
   'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
 };
+
+
+function timeGreeting(firstName: string) {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return `Good morning, ${firstName} ☀️`;
+  if (h >= 12 && h < 17) return `Good afternoon, ${firstName} 👋`;
+  if (h >= 17 && h < 22) return `Good evening, ${firstName} ✨`;
+  return `Late-night grind, ${firstName} 🌙`;
+}
+
+function praiseFor(combo: number, level: number) {
+  if (combo >= 5) return ['Unstoppable!', 'E choke!', 'On fire!'][level % 3];
+  if (combo >= 3) return ['You sabi book!', 'No dulling!', 'Smooth!'][level % 3];
+  return ['Sharp!', 'Spot on!', 'Correct!'][level % 3];
+}
 
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
 
@@ -121,17 +137,36 @@ export default function V2View(P: ViewProps) {
   const [saveDeclined, setSaveDeclined] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const confettiFor = useRef<typeof result>(null);
+  const prevBestRef = useRef<number>(user?.bestLevel ?? 0);
+  const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 500) * 100);
+  const [newBestHit, setNewBestHit] = useState(false);
+  const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   useEffect(() => {
     document.documentElement.dataset.triviaV2 = '1';
     return () => { delete document.documentElement.dataset.triviaV2; };
   }, []);
 
   useEffect(() => {
+    if (!result && user) {
+      prevBestRef.current = user.bestLevel;
+      prevNairaRef.current = Math.floor(user.coins / 500) * 100;
+      setNewBestHit(false);
+      setAirtimeUnlocked(false);
+    }
+  }, [result, user]);
+
+  useEffect(() => {
     if (!result || confettiFor.current === result) return;
     confettiFor.current = result;
     if (result.correct) {
-      confetti({ particleCount: result.champion ? 200 : 55, spread: result.champion ? 120 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
-      navigator.vibrate?.(30);
+      const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
+      const newReady = Math.floor(result.state.user.coins / 500) * 100;
+      const hitNaira = newReady > prevNairaRef.current;
+      setNewBestHit(hitBest);
+      setAirtimeUnlocked(hitNaira);
+      playComboCorrect(result.combo ?? 1);
+      confetti({ particleCount: result.champion || hitBest || hitNaira ? 160 : 55, spread: result.champion || hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
+      navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
     } else {
       navigator.vibrate?.([60, 40, 60]);
       setSaveDeclined(false);
@@ -291,8 +326,9 @@ export default function V2View(P: ViewProps) {
               </div>
             )}
 
+            <div className="text-xs font-semibold text-[#A69FC9] mb-1">{timeGreeting(user.name.split(' ')[0])}</div>
             <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
-              {user.name.split(' ')[0]}, you’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
+              You’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
             </h1>
 
             {/* Luminous Recharge Card Voucher */}
@@ -445,7 +481,13 @@ export default function V2View(P: ViewProps) {
             {result && result.correct && (
               <div className="flex-1 flex flex-col pt-6 v2-pop">
                 <div className="text-center">
-                  <div className="v2-font-disp inline-flex items-center justify-center gap-2 text-[30px] font-extrabold text-[#2EE6A6]"><CheckCircle2 className="w-7 h-7" />Correct! +{result.earned}</div>
+                  <div className="v2-font-disp inline-flex items-center justify-center gap-2 text-[30px] font-extrabold text-[#2EE6A6]"><CheckCircle2 className="w-7 h-7" />{praiseFor(result.combo ?? 1, run.level)} +{result.earned}</div>
+                  {(newBestHit || airtimeUnlocked) && (
+                    <div className="mt-2 flex justify-center gap-2 flex-wrap">
+                      {newBestHit && <span className="px-3 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/40 text-[#FFC832] text-xs font-extrabold">🏆 New Personal Best · Level {result.state.user.bestLevel}!</span>}
+                      {airtimeUnlocked && <span className="px-3 py-1 rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-xs font-extrabold">🎉 +₦100 Airtime Unlocked!</span>}
+                    </div>
+                  )}
                   {result.champion && <div className="mt-1 text-sm font-extrabold text-[#FFC832]">🏆 Champion Milestone Cleared!</div>}
                 </div>
 

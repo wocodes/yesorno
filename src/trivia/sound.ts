@@ -51,3 +51,12 @@ export function play(s: Sfx, combo = 0) {
     case 'win': [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.12, 0.25, 'triangle', 0.17)); break;
   }
 }
+
+const COMBO_NOTES = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]; // C5 D5 E5 G5 A5 C6
+export function playComboCorrect(combo: number) {
+  if (!enabled) return;
+  const idx = Math.max(0, Math.min(COMBO_NOTES.length - 1, (combo || 1) - 1));
+  const f = COMBO_NOTES[idx];
+  tone(f, 0, 0.13, 'triangle', 0.17);
+  tone(f * 1.25, 0.1, 0.22, 'triangle', 0.17);
+}
