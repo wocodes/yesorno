@@ -2,6 +2,7 @@ import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
 import { CATEGORIES } from './categories';
+import { triggerAppTour } from './AppTour';
 
 export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; onFeedback: () => void; onClose: () => void; flash: (m: string) => void }) {
   const shareApp = async () => {
@@ -104,6 +105,13 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           </p>
           <button onClick={onFeedback} className="mt-3 w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition">
             💬 Send Feedback Now
+          </button>
+          <button
+            type="button"
+            onClick={() => { onClose(); window.setTimeout(() => triggerAppTour(), 250); }}
+            className="mt-2 w-full min-h-[42px] rounded-xl bg-amber-400/15 border border-amber-400/35 text-amber-300 font-bold text-xs active:scale-95 transition"
+          >
+            🎯 Replay Interactive App Tour
           </button>
         </Section>
       </div>

@@ -15,6 +15,7 @@ import { inviteLink, shareText } from './Social';
 import { CheckpointCard } from './CheckpointCard';
 import { RunRecap } from './RunRecap';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
+import { AppTour } from './AppTour';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -584,16 +585,18 @@ export default function V2View(P: ViewProps) {
             </div>
           ) : user && (
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => { tap(8); toggleColorMode(); }}
-                aria-label={colorMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={colorMode === 'dark' ? 'Light mode' : 'Dark mode'}
-                className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#DDD7FA] active:scale-95 transition"
-              >
-                {colorMode === 'dark' ? <Sun className="w-4 h-4 text-[#FFC832]" /> : <Moon className="w-4 h-4 text-[#7C5CFF]" />}
-              </button>
-              <button onClick={() => setPanel('hearts')} className="px-2.5 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
+              <div data-tour="menu" className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { tap(8); toggleColorMode(); }}
+                  aria-label={colorMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  title={colorMode === 'dark' ? 'Light mode' : 'Dark mode'}
+                  className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#DDD7FA] active:scale-95 transition"
+                >
+                  {colorMode === 'dark' ? <Sun className="w-4 h-4 text-[#FFC832]" /> : <Moon className="w-4 h-4 text-[#7C5CFF]" />}
+                </button>
+              </div>
+              <button data-tour="hearts" onClick={() => setPanel('hearts')} className="px-2.5 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
                 <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[#FFC832]" />{user.streak}d · <Heart className="w-3.5 h-3.5 text-[#FF6B6B]" />{user.hearts ?? 5}/{user.maxHearts ?? 5}</span>
               </button>
               <NotificationBell
@@ -736,7 +739,7 @@ export default function V2View(P: ViewProps) {
             </h1>
 
             {/* Luminous Recharge Card Voucher */}
-            <button onClick={() => { tap(12); setPanel('redeem'); }} className={`mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer ${readyNaira > 0 ? 'v2-voucher-ready' : ''} active:scale-[.99] transition relative overflow-hidden`}>
+            <button data-tour="voucher" onClick={() => { tap(12); setPanel('redeem'); }} className={`mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer ${readyNaira > 0 ? 'v2-voucher-ready' : ''} active:scale-[.99] transition relative overflow-hidden`}>
               <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
               <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
                 <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
@@ -766,27 +769,29 @@ export default function V2View(P: ViewProps) {
               <LadderPills level={nextStartLevel} max={homeTierMax} />
             </div>
 
-            <button disabled={busy} onClick={() => { tap(15); start(); }} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
+            <button data-tour="play" disabled={busy} onClick={() => { tap(15); start(); }} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : <span className="inline-flex items-center justify-center gap-2"><Play className="w-4 h-4 fill-current" />Play level {nextStartLevel}</span>}
             </button>
 
-            <button onClick={openDaily} className="mt-3 w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
-              <Calendar className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
-              <span className="relative z-10 flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#FFC832]/15 text-[#FFC832] grid place-items-center shrink-0"><Calendar className="w-4 h-4" /></span>
-                <span><span className="block font-bold text-sm">Daily challenge</span><span className="block text-xs text-[#A69FC9]">5 questions · {user.dailyStreak ?? 0}d streak</span></span>
-              </span>
-              <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
-            </button>
+            <div data-tour="modes" className="mt-3 grid gap-2.5">
+              <button onClick={openDaily} className="w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
+                <Calendar className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+                <span className="relative z-10 flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[#FFC832]/15 text-[#FFC832] grid place-items-center shrink-0"><Calendar className="w-4 h-4" /></span>
+                  <span><span className="block font-bold text-sm">Daily challenge</span><span className="block text-xs text-[#A69FC9]">5 questions · {user.dailyStreak ?? 0}d streak</span></span>
+                </span>
+                <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
+              </button>
 
-            <button onClick={() => setPanel('duel')} className="mt-2.5 w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
-              <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
-              <span className="relative z-10 flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">5 questions · ₦100 prize</span></span>
-              </span>
-              <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
-            </button>
+              <button onClick={() => setPanel('duel')} className="w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
+                <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+                <span className="relative z-10 flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
+                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">5 questions · ₦100 prize</span></span>
+                </span>
+                <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
+              </button>
+            </div>
 
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
               <button onClick={() => setPanel('mastery')} className="p-3.5 rounded-[18px] v2-glass relative overflow-hidden text-left active:scale-[.99] transition">
@@ -1143,7 +1148,7 @@ export default function V2View(P: ViewProps) {
           aria-label="Quick navigation"
           className="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
         >
-          <div className="v2-dock pointer-events-auto max-w-[440px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[24px] bg-[#120D2D]/85 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
+          <div data-tour="dock" className="v2-dock pointer-events-auto max-w-[440px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[24px] bg-[#120D2D]/85 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
             <button
               onClick={() => { tap(10); openLeaders(); }}
               className="flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
@@ -1179,6 +1184,8 @@ export default function V2View(P: ViewProps) {
           </div>
         </nav>
       )}
+
+      <AppTour active={!showLanding && !!user && !q && !runOver && !P.panel} />
 
       <Overlays P={P} />
     </div>
