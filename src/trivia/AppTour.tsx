@@ -17,8 +17,8 @@ interface TourStep {
 const STEPS: TourStep[] = [
   {
     id: 'voucher',
-    title: 'Your Airtime Wallet 📱',
-    body: 'Every 500 coins = ₦100 real airtime (MTN, Airtel, Glo & 9mobile). Tap this card anytime to redeem.',
+    title: '✨ Welcome to the new 3VIA!',
+    body: 'We gave 3VIA a fresh new look! Here is your Airtime Wallet: every 500 coins = ₦100 real airtime (MTN, Airtel, Glo & 9mobile). Tap this card anytime to redeem.',
   },
   {
     id: 'play',
