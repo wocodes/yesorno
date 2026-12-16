@@ -4,7 +4,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
-import { playComboCorrect } from './sound';
+import { playComboCorrect, playHeartbeat } from './sound';
 import { AnimatedNumber } from './Juice';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
@@ -52,9 +52,57 @@ const CSS = `
 }
 .v2-glass { background: rgba(255,255,255,.055); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.11); }
 .v2-voucher { background: linear-gradient(135deg,#FFD447 0%,#FFB82E 60%,#FF9F38 100%); color: #140E2E; box-shadow: 0 16px 38px rgba(255,190,46,.26); }
+.v2-voucher-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.36) 50%, transparent 62%);
+  transform: translateX(-70%);
+  animation: v2-shimmer 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.v2-voucher-ready { animation: v2-ready-glow 2.8s ease-in-out infinite; }
 .v2-btn-gold { background: linear-gradient(90deg,#FFC832,#FFA62E); color: #140E2E; box-shadow: 0 12px 28px rgba(255,196,46,.28); }
 @keyframes v2-pop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes v2-shimmer { 0%, 62% { transform: translateX(-75%); } 100% { transform: translateX(75%); } }
+@keyframes v2-ready-glow { 0%, 100% { box-shadow: 0 16px 38px rgba(255,190,46,.28), 0 0 0 0 rgba(255,200,50,.35); } 50% { box-shadow: 0 20px 44px rgba(255,190,46,.42), 0 0 0 6px rgba(255,200,50,.0); } }
+@keyframes v2-opt-in { 0% { opacity: 0; transform: translateY(12px) scale(.98); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes v2-lock-pulse { 0% { transform: scale(.97); } 55% { transform: scale(1.018); } 100% { transform: scale(1); } }
+@keyframes v2-shake { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(-9px); } 36% { transform: translateX(8px); } 54% { transform: translateX(-6px); } 72% { transform: translateX(4px); } 88% { transform: translateX(-2px); } }
+@keyframes v2-heart-crack { 0% { transform: scale(.5) rotate(0deg); opacity: 0; } 30% { transform: scale(1.22) rotate(-10deg); opacity: 1; } 55% { transform: scale(1.08) rotate(10deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+@keyframes v2-timer-thump { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.22); } }
+@keyframes v2-urgent-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+@keyframes v2-coin-fly {
+  0% { opacity: 0; transform: translate(var(--dx, 0px), 160px) scale(.65) rotate(0deg); }
+  18% { opacity: 1; transform: translate(calc(var(--dx, 0px) * .8), 115px) scale(1.1) rotate(90deg); }
+  85% { opacity: 1; transform: translate(calc(var(--dx, 0px) * .12), -36px) scale(.95) rotate(320deg); }
+  100% { opacity: 0; transform: translate(0px, -68px) scale(.55) rotate(420deg); }
+}
+@keyframes v2-wallet-bump { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.032); } }
+@keyframes v2-fire-pulse { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,168,46,.32), 0 0 22px rgba(255,122,45,.18); } 50% { box-shadow: 0 0 0 1px rgba(255,200,50,.65), 0 0 32px rgba(255,122,45,.36); } }
+@keyframes v2-ember { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 30% { opacity: .95; } 100% { transform: translateY(-28px) scale(.2); opacity: 0; } }
 .v2-pop { animation: v2-pop .26s ease-out; }
+.v2-opt-in { animation: v2-opt-in .22s cubic-bezier(.22,1,.36,1) both; }
+.v2-lock-in { animation: v2-lock-pulse .22s ease-out; border-color: rgba(255,200,50,.8) !important; background: rgba(255,200,50,.16) !important; box-shadow: 0 0 24px rgba(255,200,50,.28); }
+.v2-shake { animation: v2-shake .34s ease-out; }
+.v2-heart-crack { animation: v2-heart-crack .45s cubic-bezier(.22,1,.36,1); }
+.v2-timer-thump { animation: v2-timer-thump .55s ease-out infinite; }
+.v2-urgent-vignette {
+  background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(255,68,68,.26) 100%);
+  animation: v2-urgent-pulse .9s ease-in-out infinite;
+}
+.v2-coin-orb { animation: v2-coin-fly .72s cubic-bezier(.22,.85,.36,1) both; }
+.v2-wallet-bump { animation: v2-wallet-bump .36s ease-out .38s; }
+.v2-fire-aura { border-color: rgba(255,180,50,.45) !important; box-shadow: 0 0 24px rgba(255,140,40,.18); }
+.v2-fire-blaze { animation: v2-fire-pulse 1.5s ease-in-out infinite; }
+.v2-ember { animation: v2-ember 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .v2-pop, .v2-opt-in, .v2-lock-in, .v2-shake, .v2-heart-crack, .v2-timer-thump,
+  .v2-urgent-vignette, .v2-coin-orb, .v2-wallet-bump, .v2-fire-blaze, .v2-ember,
+  .v2-voucher-ready, .v2-voucher-shimmer::after {
+    animation: none !important;
+  }
+}
 html[data-trivia-v2="1"] .v2-sheet-box {
   background:
     radial-gradient(320px 220px at 90% 0%, rgba(124,92,255,.28), transparent 62%),
@@ -149,6 +197,9 @@ export default function V2View(P: ViewProps) {
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   const [awayMsg, setAwayMsg] = useState<string | null>(null);
   const checkedAwayRef = useRef(false);
+  const [lockingIdx, setLockingIdx] = useState<number | null>(null);
+  const [coinBurst, setCoinBurst] = useState<{ id: number; earned: number } | null>(null);
+  const lastBeatRef = useRef<number>(-1);
 
   useEffect(() => {
     if (!user || checkedAwayRef.current) return;
@@ -184,18 +235,32 @@ export default function V2View(P: ViewProps) {
       prevNairaRef.current = Math.floor(user.coins / 500) * 100;
       setNewBestHit(false);
       setAirtimeUnlocked(false);
+      setLockingIdx(null);
     }
-  }, [result, user]);
+  }, [result, user, q?.id, q?.text]);
+
+  useEffect(() => {
+    if (!q || !run || result || run.paused || left <= 0 || left > 5) {
+      lastBeatRef.current = -1;
+      return;
+    }
+    if (lastBeatRef.current !== left) {
+      lastBeatRef.current = left;
+      playHeartbeat(6 - left);
+    }
+  }, [q, run, result, left]);
 
   useEffect(() => {
     if (!result || confettiFor.current === result) return;
     confettiFor.current = result;
+    setLockingIdx(null);
     if (result.correct) {
       const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
       const newReady = Math.floor(result.state.user.coins / 500) * 100;
       const hitNaira = newReady > prevNairaRef.current;
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
+      setCoinBurst({ id: Date.now(), earned: result.earned });
       playComboCorrect(result.combo ?? 1);
       confetti({ particleCount: result.champion || hitBest || hitNaira ? 160 : 55, spread: result.champion || hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
       navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
@@ -206,6 +271,12 @@ export default function V2View(P: ViewProps) {
       else setSaveLeft(0);
     }
   }, [result, user?.coins]);
+
+  useEffect(() => {
+    if (!coinBurst) return;
+    const t = setTimeout(() => setCoinBurst(null), 1000);
+    return () => clearTimeout(t);
+  }, [coinBurst]);
 
   useEffect(() => {
     if (saveLeft <= 0) return;
@@ -223,11 +294,14 @@ export default function V2View(P: ViewProps) {
   const homeTierMax = Math.max(15, Math.ceil(nextStartLevel / 5) * 5);
 
   const showLanding = !user || previewLanding;
+  const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && left > 0 && left <= 5;
+  const activeCombo = result?.correct ? (result.combo ?? 1) : (run?.combo ?? 0);
 
   return (
     <div className="relative min-h-screen bg-[#09061A] text-[#F7F5FF] font-sans overflow-x-hidden">
       <style>{CSS}</style>
       <div className={`pointer-events-none fixed inset-0 v2-aurora ${q ? 'opacity-65' : 'opacity-100'}`} />
+      {isUrgent && <div className="pointer-events-none fixed inset-0 z-20 v2-urgent-vignette" />}
 
       <div className="relative z-10 max-w-md mx-auto px-5 pb-12 min-h-screen flex flex-col">
         {/* Header */}
@@ -393,7 +467,7 @@ export default function V2View(P: ViewProps) {
             </h1>
 
             {/* Luminous Recharge Card Voucher */}
-            <button onClick={() => { tap(12); setPanel('redeem'); }} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher active:scale-[.99] transition relative overflow-hidden">
+            <button onClick={() => { tap(12); setPanel('redeem'); }} className={`mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer ${readyNaira > 0 ? 'v2-voucher-ready' : ''} active:scale-[.99] transition relative overflow-hidden`}>
               <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
               <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
                 <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
@@ -504,9 +578,22 @@ export default function V2View(P: ViewProps) {
         {!showLanding && user && q && run && (
           <section className="flex-1 flex flex-col v2-pop">
             {/* Top progress */}
-            <div className="flex items-center justify-between mb-2">
-              <span className="v2-font-disp text-lg font-extrabold">Level {run.level}</span>
-              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA]">
+            <div className="flex items-center justify-between mb-2 gap-2">
+              <div className="flex items-center gap-2">
+                <span className="v2-font-disp text-lg font-extrabold">Level {run.level}</span>
+                {activeCombo >= 3 && (
+                  <span className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${activeCombo >= 5 ? 'bg-gradient-to-r from-[#FF7A59] to-[#FFC832] text-[#140E2E] v2-fire-blaze' : 'bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832]'}`}>
+                    🔥 {activeCombo}x
+                    {activeCombo >= 5 && (
+                      <>
+                        <span className="pointer-events-none absolute -top-1 left-2 w-1.5 h-1.5 rounded-full bg-[#FFC832] v2-ember" />
+                        <span className="pointer-events-none absolute -top-1 right-2 w-1.5 h-1.5 rounded-full bg-[#FF7A59] v2-ember" style={{ animationDelay: '0.45s' }} />
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate">
                 {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} 🪙
               </span>
             </div>
@@ -516,7 +603,7 @@ export default function V2View(P: ViewProps) {
             {!result && (
               <>
                 <div className="mt-3.5 flex items-center gap-3">
-                  <span className={`font-mono text-sm font-extrabold ${left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>{left}s</span>
+                  <span className={`font-mono text-sm font-extrabold inline-block ${isUrgent ? 'text-[#FF6B6B] v2-timer-thump' : left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>{left}s</span>
                   <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-1000 linear ${left <= 5 ? 'bg-[#FF6B6B]' : left <= 12 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
@@ -525,17 +612,20 @@ export default function V2View(P: ViewProps) {
                   </div>
                 </div>
 
-                <h2 className="v2-font-disp mt-8 mb-6 text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                <div className={`mt-6 mb-5 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
+                  <h2 className="v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                </div>
 
-                <div className="mt-auto grid gap-2.5">
+                <div key={q.id || q.text} className="mt-auto grid gap-2.5">
                   {q.options.map((o, i) => (
                     <button
                       key={i}
                       disabled={o.removed || busy}
-                      onClick={() => { tap(10); answer(i); }}
-                      className={`min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${o.removed ? 'opacity-20' : 'hover:bg-white/10'}`}
+                      onClick={() => { tap(12); setLockingIdx(i); answer(i); }}
+                      style={{ animationDelay: `${i * 35}ms` }}
+                      className={`v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? 'opacity-20' : 'hover:bg-white/10'}`}
                     >
-                      <span className="w-7 h-7 shrink-0 rounded-[10px] bg-white/10 grid place-items-center text-xs font-extrabold text-[#DDD7FA]">{LETTERS[i]}</span>
+                      <span className={`w-7 h-7 shrink-0 rounded-[10px] grid place-items-center text-xs font-extrabold ${lockingIdx === i ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10 text-[#DDD7FA]'}`}>{LETTERS[i]}</span>
                       <span className="flex-1">{o.removed ? '—' : o.text}</span>
                     </button>
                   ))}
@@ -591,14 +681,30 @@ export default function V2View(P: ViewProps) {
                 />
 
                 {/* Luminous Airtime Progress Voucher */}
-                <div className="mt-4 p-4 rounded-[22px] v2-voucher relative overflow-hidden">
+                <div className={`mt-4 p-4 rounded-[22px] v2-voucher v2-voucher-shimmer ${coinBurst ? 'v2-wallet-bump' : ''} relative overflow-hidden`}>
+                  {coinBurst && (
+                    <div key={coinBurst.id} className="pointer-events-none fixed inset-x-0 top-[42%] z-40 flex justify-center">
+                      {[-58, -32, -10, 14, 36, 62].map((dx, idx) => (
+                        <span
+                          key={idx}
+                          className="v2-coin-orb absolute text-xl drop-shadow-[0_4px_12px_rgba(255,200,50,.65)]"
+                          style={{ ['--dx' as any]: `${dx}px`, animationDelay: `${idx * 55}ms` }}
+                        >
+                          🪙
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <Smartphone className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
                   <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
                   <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
-                    <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
+                    <div className="h-full bg-[#140E2E] rounded-full transition-all duration-500" style={{ width: `${pctToNext}%` }} />
                   </div>
-                  <div className="text-xs font-bold">{coinsToNext} coins to ₦{nextNaira.toLocaleString()}.</div>
+                  <div className="flex justify-between items-center text-xs font-bold">
+                    <span>{coinsToNext} coins to ₦{nextNaira.toLocaleString()}.</span>
+                    <span><AnimatedNumber value={coins} /> 🪙</span>
+                  </div>
                 </div>
 
                 {((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
@@ -649,9 +755,12 @@ export default function V2View(P: ViewProps) {
             {/* MISS STATE (TEACH FIRST → SAVE MY RUN → RUN COMPLETE) */}
             {result && !result.correct && (
               <div className="flex-1 flex flex-col pt-5 v2-pop">
-                <h2 className="v2-font-disp text-[28px] font-extrabold leading-tight">
-                  {result.timedOut ? "Time’s up!" : `So close. It’s ${q.options[result.correctIndex]?.text || 'the highlighted answer'}.`}
-                </h2>
+                <div className="v2-shake flex items-start gap-3">
+                  <span className="v2-heart-crack shrink-0 w-11 h-11 rounded-2xl bg-[#FF6B6B]/15 border border-[#FF6B6B]/35 grid place-items-center text-2xl">💔</span>
+                  <h2 className="v2-font-disp text-[26px] font-extrabold leading-tight">
+                    {result.timedOut ? "Time’s up!" : `So close. It’s ${q.options[result.correctIndex]?.text || 'the highlighted answer'}.`}
+                  </h2>
+                </div>
 
                 {picked !== null && picked >= 0 && q.options[picked] && (
                   <div className="mt-3 text-xs font-bold text-[#FF6B6B]">You picked {q.options[picked].text}</div>

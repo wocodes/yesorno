@@ -60,3 +60,10 @@ export function playComboCorrect(combo: number) {
   tone(f, 0, 0.13, 'triangle', 0.17);
   tone(f * 1.25, 0.1, 0.22, 'triangle', 0.17);
 }
+
+export function playHeartbeat(intensity = 1) {
+  if (!enabled) return;
+  const v = Math.min(0.22, 0.1 + intensity * 0.02);
+  tone(92, 0, 0.09, 'sine', v, 54);
+  tone(78, 0.13, 0.11, 'sine', v * 0.85, 48);
+}
