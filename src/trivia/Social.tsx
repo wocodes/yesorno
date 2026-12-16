@@ -67,29 +67,61 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
       {isV2 ? (
         <div className="grid gap-2">
           {rows.slice(0, 3).map((l, i) => (
-            <div key={i} className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'}`}>
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="text-lg">{['🥇', '🥈', '🥉'][i]}</span>
-                <div className="min-w-0">
-                  <div className="font-bold text-sm truncate">{l.name}</div>
-                  <div className="text-xs text-[#A69FC9]">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
+            <div key={i} className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'}`}>
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="text-base shrink-0">{['🥇', '🥈', '🥉'][i]}</span>
+                {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-9 h-9 shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 min-w-0">
+                    {period === 'states' ? (
+                      <span className="font-bold text-sm truncate">{l.name}</span>
+                    ) : (
+                      <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
+                        {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                      </button>
+                    )}
+                    {period !== 'states' && l.id && l.id !== currentUserId && (
+                      <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+                    )}
+                    {onChallenge && token && l.id && l.id !== currentUserId && (
+                      <button type="button" onClick={() => l.id && onChallenge({ id: l.id, name: shortPlayerName(l.name), avatar: l.avatar, online: l.online, bestLevel: l.best_level })} className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-fuchsia-500/20 text-xs text-fuchsia-200 hover:bg-fuchsia-500/30" title="Play against">⚔️</button>
+                    )}
+                  </div>
+                  <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
                 </div>
               </div>
               <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : `🪙${(l.score ?? 0).toLocaleString()}`}</span>
             </div>
           ))}
           {rows.slice(3).map((l, i) => (
-            <div key={i + 3} className="flex items-center justify-between px-2 py-2 text-sm border-b border-white/10">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-6 text-xs font-bold text-[#A69FC9]">{i + 4}</span>
-                <span className="truncate font-semibold">{l.name}</span>
+            <div key={i + 3} className="flex items-center justify-between gap-2 px-1.5 py-2 text-sm border-b border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="w-5 text-xs font-bold text-[#A69FC9] shrink-0">{i + 4}</span>
+                {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-7 h-7 shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 min-w-0">
+                    {period === 'states' ? (
+                      <span className="truncate font-semibold">{l.name}</span>
+                    ) : (
+                      <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
+                        {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                      </button>
+                    )}
+                    {period !== 'states' && l.id && l.id !== currentUserId && (
+                      <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+                    )}
+                    {onChallenge && token && l.id && l.id !== currentUserId && (
+                      <button type="button" onClick={() => l.id && onChallenge({ id: l.id, name: shortPlayerName(l.name), avatar: l.avatar, online: l.online, bestLevel: l.best_level })} className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-fuchsia-500/20 text-xs text-fuchsia-200 hover:bg-fuchsia-500/30" title="Play against">⚔️</button>
+                    )}
+                  </div>
+                </div>
               </div>
-              <span className="text-xs font-bold text-[#A69FC9]">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
+              <span className="text-xs font-bold text-[#A69FC9] shrink-0">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
             </div>
           ))}
           {(() => {
             if (!currentUserName || period === 'states') return null;
-            const myIdx = rows.findIndex(r => r.name === currentUserName);
+            const myIdx = rows.findIndex(r => r.id === currentUserId || r.name === currentUserName);
             const above = myIdx > 0 ? rows[myIdx - 1] : null;
             const me = myIdx >= 0 ? rows[myIdx] : null;
             const gap = above && me ? Math.max(1, (above.score ?? 0) - (me.score ?? 0) + 1) : null;
@@ -97,12 +129,12 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
               <div className="mt-3">
                 <div className="relative overflow-hidden p-4 rounded-[20px] bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20">
                   <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
-                  <div className="flex justify-between font-extrabold text-sm">
+                  <div className="relative z-10 flex justify-between font-extrabold text-sm">
                     <span>{myIdx >= 0 ? `${myIdx + 1} · You` : 'You'}</span>
-                    <span>{me ? (me.score ?? 0).toLocaleString() : '—'}</span>
+                    <span>{me ? (period === 'all' ? `L${me.best_level}` : (me.score ?? 0).toLocaleString()) : '—'}</span>
                   </div>
-                  <div className="text-xs font-bold opacity-85 mt-1">
-                    {gap && above ? `${gap.toLocaleString()} more coins to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1 this week! Defend your lead.' : 'Play a run to climb onto this week’s board!'}
+                  <div className="relative z-10 text-xs font-bold opacity-85 mt-1">
+                    {gap && above && period === 'week' ? `${gap.toLocaleString()} more coins to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1! Defend your lead.' : 'Play a run to climb higher!'}
                   </div>
                 </div>
                 {onPlay && <button onClick={onPlay} className="mt-2.5 w-full min-h-[48px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Play to climb</button>}

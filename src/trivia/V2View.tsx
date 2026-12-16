@@ -10,7 +10,10 @@ import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
 import { FriendHelpStatus } from './Friends';
 import { WeeklyPrizeBanner } from './WeeklyPrize';
-import { PwaInstallBanner } from './GrowthWidgets';
+import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
+import { inviteLink, shareText } from './Social';
+import { CheckpointCard } from './CheckpointCard';
+import { RunRecap } from './RunRecap';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 
 const CAT_EMOJI: Record<string, string> = {
@@ -130,8 +133,8 @@ function LadderPills({ level, max }: { level: number; max: number }) {
 export default function V2View(P: ViewProps) {
   const {
     token, reportQuestion, shareMilestoneForLifeline, ackPaidAlert, saveRun,
-    user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily,
-    shareRun, signOut, start, answer, lifeline, next, setRun, setResult, flash
+    user, run, runOver, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openAskFriend, openDaily,
+    shareRun, signOut, start, answer, lifeline, next, checkpointChoice, setRun, setRunOver, setResult, flash
   } = P;
 
   const [previewLanding, setPreviewLanding] = useState(false);
@@ -316,8 +319,24 @@ export default function V2View(P: ViewProps) {
           </section>
         )}
 
+        {/* RUN OVER RECAP */}
+        {!showLanding && user && !q && runOver && (
+          <section className="flex-1 flex flex-col pt-2 v2-pop">
+            <RunRecap
+              run={runOver}
+              user={user}
+              champion={runOver.status === 'won'}
+              onPlayAgain={() => { setRunOver(null); start(); }}
+              onShare={shareRun}
+              onMenu={() => setRunOver(null)}
+              busy={busy}
+              neo
+            />
+          </section>
+        )}
+
         {/* 02 · HOME */}
-        {!showLanding && user && !q && (
+        {!showLanding && user && !q && !runOver && (
           <section className="flex-1 flex flex-col v2-pop">
             {!P.notifyOn && !dismissedNotify && (
               <div className="mb-3 rounded-2xl border border-[#FFC832]/35 bg-[#FFC832]/10 p-3.5 text-left">
@@ -335,6 +354,7 @@ export default function V2View(P: ViewProps) {
               </div>
             )}
 
+            <LivePulseBar />
             {token && <WeeklyPrizeBanner token={token} user={user} />}
             {user.paidAlerts && user.paidAlerts.length > 0 && (
               <div className="mb-3 grid gap-2">
@@ -361,7 +381,13 @@ export default function V2View(P: ViewProps) {
                 <button onClick={() => setAwayMsg(null)} aria-label="Dismiss" className="text-white/50 hover:text-white px-1">✕</button>
               </div>
             )}
-            <div className="text-xs font-semibold text-[#A69FC9] mb-1">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</div>
+            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</span>
+              <div className="flex items-center gap-1.5">
+                {user.rank && <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[11px] font-bold">{user.rank.badge} {user.rank.title}</span>}
+                <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
+              </div>
+            </div>
             <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
               You’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
             </h1>
@@ -434,6 +460,38 @@ export default function V2View(P: ViewProps) {
 
             <PwaInstallBanner />
 
+            <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
+              <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3Via so far?</div>
+              <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
+                Share 3Via with friends & family — you both earn <b className="text-[#FFC832]">🪙100 coins</b> when they play.
+              </p>
+              {!user.appRating && (
+                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
+                  <span className="text-[11px] text-[#DDD7FA] font-semibold">Rate 3Via:</span>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(n => (
+                      <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-[#FFC832] active:scale-90 transition">★</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    const link = inviteLink(user);
+                    const msg = "🧠 I've been playing 3Via — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
+                  }}
+                  className="min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs active:scale-95 transition"
+                >
+                  Share Everywhere
+                </button>
+                <button onClick={() => setPanel('feedback')} className="min-h-[42px] rounded-xl v2-glass font-bold text-xs active:scale-95 transition">
+                  Send Feedback
+                </button>
+              </div>
+            </div>
+
             <div className="mt-auto pt-6 flex items-center justify-between text-xs font-bold text-[#CBC5E8]">
               <button onClick={openLeaders} className="py-2 inline-flex items-center gap-1.5 hover:text-[#FFC832]"><Trophy className="w-3.5 h-3.5 text-[#FFC832]" />Ranks</button>
               {user.isAdmin && (
@@ -499,9 +557,9 @@ export default function V2View(P: ViewProps) {
                       <div>+15 sec</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
                     </button>
-                    <button disabled={busy || !openAskFriend} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || !openAskFriend || !!run.help || !!run.paused} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Ask friend</div>
-                      <div className="text-[#2EE6A6]">Free</div>
+                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? '🪙 10' : 'FREE'}</div>
                     </button>
                     <button disabled={busy} onClick={() => { tap(12); lifeline('skip'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
@@ -557,6 +615,18 @@ export default function V2View(P: ViewProps) {
                 )}
 
                 {result.masteryUp && <div className="mt-3"><MasteryUpCard up={result.masteryUp} /></div>}
+                {result.state.checkpoint && (
+                  <div className="mt-3">
+                    <CheckpointCard
+                      checkpoint={result.state.checkpoint}
+                      chest={result.chest}
+                      busy={busy}
+                      onBank={() => checkpointChoice('bank')}
+                      onPush={() => checkpointChoice('push')}
+                      neo
+                    />
+                  </div>
+                )}
                 {result.milestoneLifeline && (
                   <div className="mt-3 p-3.5 rounded-[18px] border border-[#2EE6A6]/35 bg-[#2EE6A6]/10 text-center">
                     <div className="text-xs font-extrabold text-[#2EE6A6]">⭐ Checkpoint! +1 Free Lifeline earned</div>
@@ -624,20 +694,17 @@ export default function V2View(P: ViewProps) {
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-auto pt-5">
-                    <div className="p-4 rounded-[22px] v2-voucher mb-3">
-                      <div className="text-xs font-bold opacity-80">{coins.toLocaleString()} coins</div>
-                      <div className="v2-font-disp text-2xl font-extrabold">{coinsToNext} more for ₦{nextNaira.toLocaleString()}</div>
-                    </div>
-                    <button disabled={busy} onClick={() => { tap(15); start(); }} className="w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
-                      Play again from level {nextStartLevel}
-                    </button>
-                    <button onClick={shareRun} className="mt-2.5 w-full min-h-[48px] rounded-[16px] v2-glass font-bold text-sm">
-                      📤 Share my run
-                    </button>
-                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full py-2 text-xs font-bold text-[#A69FC9]">
-                      Back to home
-                    </button>
+                  <div className="mt-4">
+                    <RunRecap
+                      run={result.state}
+                      user={result.state.user}
+                      champion={!!result.champion}
+                      onPlayAgain={() => { tap(15); start(); }}
+                      onShare={shareRun}
+                      onMenu={() => { setRun(null); setResult(null); }}
+                      busy={busy}
+                      neo
+                    />
                   </div>
                 )}
               </div>
