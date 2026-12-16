@@ -36,9 +36,38 @@ html[data-trivia-v2="1"] .v2-sheet-box {
   border: 1px solid rgba(255,255,255,.12);
   box-shadow: 0 28px 80px rgba(0,0,0,.65);
 }
+html[data-trivia-v2="1"] h1,
+html[data-trivia-v2="1"] h2,
+html[data-trivia-v2="1"] h3,
+html[data-trivia-v2="1"] h4,
+html[data-trivia-v2="1"] .v2-font-disp,
 html[data-trivia-v2="1"] .v2-sheet-title {
-  font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
-  font-size: 1.35rem;
+  font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif !important;
+  letter-spacing: -0.02em;
+}
+html[data-trivia-v2="1"] .v2-sheet-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+html[data-trivia-v2="1"] .v2-kpi-num {
+  font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif !important;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html[data-trivia-v2="1"] .v2-sheet-box input:not([type="range"]),
+html[data-trivia-v2="1"] .v2-sheet-box select,
+html[data-trivia-v2="1"] .v2-sheet-box textarea {
+  background: rgba(255,255,255,.06) !important;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 14px;
+}
+html[data-trivia-v2="1"] .v2-sheet-box select option {
+  background: #0E0A28;
+  color: #F7F5FF;
+}
+html[data-trivia-v2="1"] .bg-slate-900\/95 {
+  background: rgba(14, 10, 40, 0.96) !important;
+  border-color: rgba(255,255,255,.14) !important;
 }
 `;
 

@@ -111,7 +111,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   };
 
   return (
-    <Sheet title="🛡️ 3VIA Admin" onClose={onClose}>
+    <Sheet title={isV2 ? "Admin" : "🛡️ 3VIA Admin"} onClose={onClose}>
       {!isAdmin ? (
         <div className="py-4 text-center">
           <p className="text-sm text-white/75">Admin access is restricted to the authorized administrator account.</p>
@@ -120,7 +120,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       ) : selectedUser ? (
         <div className="grid gap-3 text-xs">
           <button onClick={() => setSelectedUser(null)} className="self-start px-3 py-1.5 rounded-xl bg-white/10 font-bold text-xs">← Back to Admin</button>
-          <div className="rounded-2xl bg-white/5 p-3.5 flex items-center gap-3">
+          <div className={`rounded-[20px] p-4 flex items-center gap-3 ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
             <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
             <div className="min-w-0">
               <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
@@ -137,8 +137,8 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
           {userTab === 'overview' ? (
             <>
               <div className="grid grid-cols-2 gap-2 text-center">
-                <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="font-black text-base text-emerald-300">{fmtDur(selectedUser.profile.timeTodaySec)}</div><div className="text-[10px] text-white/60">⏱️ Time Today</div></div>
-                <div className="rounded-xl bg-indigo-500/20 py-2.5"><div className="font-black text-base text-indigo-200">{fmtDur(selectedUser.profile.timeTotalSec)}</div><div className="text-[10px] text-white/60">🕒 Time Overall</div></div>
+                <div className="rounded-xl bg-emerald-500/15 py-2.5"><div className="v2-kpi-num font-black text-xl text-[#2EE6A6]">{fmtDur(selectedUser.profile.timeTodaySec)}</div><div className="text-[10px] text-white/60">⏱️ Time Today</div></div>
+                <div className="rounded-xl bg-indigo-500/20 py-2.5"><div className="v2-kpi-num font-black text-xl text-indigo-200">{fmtDur(selectedUser.profile.timeTotalSec)}</div><div className="text-[10px] text-white/60">🕒 Time Overall</div></div>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-sm">L{selectedUser.profile.bestLevel}</div><div className="text-[10px] text-white/50">Best Level</div></div>
@@ -157,7 +157,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                 <div className="max-h-52 overflow-y-auto grid gap-1.5">
                   {selectedUser.activity.length === 0 && <p className="text-white/50">No activity recorded yet.</p>}
                   {selectedUser.activity.map(a => (
-                    <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                    <div key={a.id} className={isV2 ? "px-1 py-2.5 border-b border-white/10 flex items-center justify-between gap-2" : "rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2"}>
                       <div><div className="font-bold">{a.reason}</div><div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div></div>
                       <span className={`font-black ${a.delta >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{a.delta >= 0 ? `+${a.delta}` : a.delta} 🪙</span>
                     </div>
@@ -167,7 +167,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
             </>
           ) : (
             <div className="grid gap-2">
-              <div className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+              <div className={isV2 ? "px-1 py-2.5 border-b border-white/10 flex items-center justify-between gap-2" : "rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2"}>
                 <span className="text-white/60">Referral code</span>
                 <span className="font-mono font-black text-amber-300">{selectedUser.profile.refCode || '—'}</span>
               </div>
@@ -200,9 +200,13 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
         </div>
       ) : (
         <div>
-          <div className="grid grid-cols-3 gap-1.5 mb-4 text-[11px] font-bold">
-            {([['analytics', '📊 Analytics'], ['payouts', '💰 Payouts'], ['reports', '🚩 Reports'], ['feedback', '💬 Feedback'], ['winners', '🏆 Winners'], ['stats', '📚 Bank']] as const).map(([id, label]) => (
-              <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-xl ${tab === id ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
+          <div className={`grid grid-cols-3 gap-2 mb-4 text-xs font-bold`}>
+            {([['analytics', isV2 ? 'Overview' : '📊 Analytics'], ['payouts', isV2 ? 'Payouts' : '💰 Payouts'], ['reports', isV2 ? 'Reports' : '🚩 Reports'], ['feedback', isV2 ? 'Feedback' : '💬 Feedback'], ['winners', isV2 ? 'Winners' : '🏆 Winners'], ['stats', isV2 ? 'Bank' : '📚 Bank']] as const).map(([id, label]) => (
+              <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-[14px] transition ${
+                tab === id
+                  ? (isV2 ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold shadow-md shadow-amber-500/20' : 'bg-amber-400 text-slate-900')
+                  : (isV2 ? 'bg-white/[0.055] border border-white/10 text-[#CBC5E8] hover:bg-white/10' : 'bg-white/10')
+              }`}>{label}</button>
             ))}
           </div>
           {busy && <p className="text-xs text-white/50 mb-2">Loading…</p>}
@@ -220,6 +224,22 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   <button onClick={() => setTab('payouts')} className="mt-2.5 w-full min-h-[42px] rounded-xl bg-[#140E2E] text-white font-extrabold text-xs">Review payouts</button>
                 </div>
               )}
+              {isV2 ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px]">{analytics.kpis.totalUsers}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Total users</div></div>
+                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px] text-[#2EE6A6]">{analytics.kpis.active24h}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Active in 24h</div></div>
+                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px]">{analytics.kpis.totalRuns}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Runs played</div></div>
+                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px] text-[#2EE6A6]">₦{analytics.kpis.paidNaira.toLocaleString()}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Paid out</div></div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="rounded-[14px] bg-white/[0.045] border border-white/10 py-2 px-1"><div className="v2-kpi-num text-sm text-[#FFC832]">+{analytics.kpis.newToday}</div><div className="text-[10px] text-[#A69FC9]">New 24h</div></div>
+                    <div className="rounded-[14px] bg-white/[0.045] border border-white/10 py-2 px-1"><div className="v2-kpi-num text-sm">{analytics.kpis.dailyCompleted}</div><div className="text-[10px] text-[#A69FC9]">Daily</div></div>
+                    <div className="rounded-[14px] bg-white/[0.045] border border-white/10 py-2 px-1"><div className="v2-kpi-num text-sm">{analytics.kpis.pushSubs}</div><div className="text-[10px] text-[#A69FC9]">Push</div></div>
+                    <div className="rounded-[14px] bg-white/[0.045] border border-white/10 py-2 px-1"><div className="v2-kpi-num text-sm text-[#FFC832]">⭐{analytics.kpis.avgRating || '—'}</div><div className="text-[10px] text-[#A69FC9]">({analytics.kpis.ratingCount || 0})</div></div>
+                  </div>
+                </>
+              ) : (
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.totalUsers}</div><div className="text-[10px] text-white/50">Total Users</div></div>
                 <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base text-emerald-300">{analytics.kpis.active24h}</div><div className="text-[10px] text-white/50">Active 24h</div></div>
@@ -231,6 +251,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                 <div className="rounded-xl bg-amber-500/15 py-2.5"><div className="font-black text-base text-amber-300">₦{analytics.kpis.pendingNaira.toLocaleString()}</div><div className="text-[10px] text-white/60">Pending</div></div>
                 <div className="rounded-xl bg-amber-400/15 py-2.5"><div className="font-black text-base text-amber-300">⭐ {analytics.kpis.avgRating || '—'}</div><div className="text-[10px] text-white/60">Rating ({analytics.kpis.ratingCount || 0})</div></div>
               </div>
+              )}
 
               <div className="grid grid-cols-2 gap-1.5 pt-1">
                 <button onClick={() => setActView('feed')} className={`min-h-[34px] rounded-xl font-bold ${actView === 'feed' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>Recent Activity</button>
@@ -240,7 +261,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
               {actView === 'feed' ? (
                 <div className="max-h-60 overflow-y-auto grid gap-1.5">
                   {analytics.activity.map(a => (
-                    <div key={a.id} className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                    <div key={a.id} className={isV2 ? "px-1 py-2.5 border-b border-white/10 flex items-center justify-between gap-2" : "rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between gap-2"}>
                       <div className="min-w-0">
                         <div className="font-bold truncate"><button onClick={() => inspectUser(a.user_id)} className="underline decoration-white/30 hover:text-amber-300">{a.name || 'Player'}{a.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button> <span className="font-normal text-white/50">· {a.reason}</span></div>
                         <div className="text-[10px] text-white/40">{new Date(a.created_at * 1000).toLocaleString()}</div>
@@ -272,7 +293,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                 const weekly = p.kind === 'weekly';
                 const duel = p.kind === 'duel';
                 return (
-                  <div key={p.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+                  <div key={p.id} className={`rounded-[18px] p-3.5 text-sm ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
                     <div className="flex justify-between items-center">
                       <span className="font-bold">{weekly ? '🏆 Weekly prize' : duel ? '⚔️ Duel prize' : '🪙 Coin reward'} · ₦{p.naira.toLocaleString()} · {p.network} · {p.phone}</span>
                       <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${p.status === 'paid' ? 'bg-emerald-500/20 text-emerald-300' : p.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>{p.status}</span>
@@ -294,7 +315,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
             <div className="grid gap-2.5">
               {reports.length === 0 && <p className="text-sm text-white/60">No open question reports.</p>}
               {reports.map(r => (
-                <div key={r.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+                <div key={r.id} className={`rounded-[18px] p-3.5 text-sm ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
                   <div className="text-xs text-amber-300 font-bold">{r.category} · D{r.difficulty} · reported by <button onClick={() => inspectUser(r.user_id)} className="underline hover:text-white">{r.reporter || 'player'}{r.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button></div>
                   <p className="mt-1 font-semibold">{r.question || '(Question deleted)'}</p>
                   <p className="text-xs text-red-300 mt-1">Reason: {r.reason}</p>
@@ -311,7 +332,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
             <div className="grid gap-2.5">
               {feedback.length === 0 && <p className="text-sm text-white/60">No user feedback yet.</p>}
               {feedback.map(f => (
-                <div key={f.id} className="rounded-2xl bg-white/5 p-3 text-sm">
+                <div key={f.id} className={`rounded-[18px] p-3.5 text-sm ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-xs font-bold text-amber-300">{f.rating ? `⭐${f.rating} · ` : ''}{f.category} · <button onClick={() => inspectUser(f.user_id)} className="underline hover:text-white">{f.name || 'Player'}{f.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button></span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${f.status === 'resolved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-fuchsia-500/20 text-fuchsia-300'}`}>{f.status}</span>
@@ -357,9 +378,9 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
           {tab === 'stats' && stats && (
             <div className="grid gap-3 text-sm">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-lg">{stats.coverage.total}</div><div className="text-[11px] text-white/50">Total</div></div>
-                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-lg">{stats.coverage.withExplanation}</div><div className="text-[11px] text-white/50">Explained</div></div>
-                <div className="rounded-xl bg-white/10 py-2"><div className="font-black text-lg">{stats.coverage.withSource}</div><div className="text-[11px] text-white/50">Sourced</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="v2-kpi-num font-black text-xl">{stats.coverage.total}</div><div className="text-[11px] text-white/50">Total</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="v2-kpi-num font-black text-xl text-[#2EE6A6]">{stats.coverage.withExplanation}</div><div className="text-[11px] text-white/50">Explained</div></div>
+                <div className="rounded-xl bg-white/10 py-2"><div className="v2-kpi-num font-black text-xl text-[#FFC832]">{stats.coverage.withSource}</div><div className="text-[11px] text-white/50">Sourced</div></div>
               </div>
               <div className="text-xs text-white/70 max-h-60 overflow-y-auto">
                 {Object.entries(stats.questions.reduce<Record<string, number>>((acc, q) => { acc[q.category] = (acc[q.category] || 0) + q.n; return acc; }, {})).map(([cat, n]) => (
