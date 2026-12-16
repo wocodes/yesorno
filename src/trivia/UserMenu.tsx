@@ -113,14 +113,27 @@ export function SettingsSheet({ theme, onToggleTheme, soundOn, onToggleSound, mu
   return (
     <Sheet title="⚙️ Settings" onClose={onClose}>
       <div className="grid gap-3">
-        <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">
-          <div>
-            <div className="font-bold text-sm">Interface Theme</div>
-            <div className="text-xs text-white/50">{theme === 'neo' ? 'New UI (Aurora Glass)' : 'Classic UI'}</div>
+        <div className="rounded-2xl bg-white/5 p-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="font-bold text-sm">Interface Theme</div>
+              <div className="text-xs text-white/50">{theme === 'v2' ? 'v2 Aurora Hybrid (Admin Preview)' : theme === 'neo' ? 'New UI (Aurora Glass)' : 'Classic UI'}</div>
+            </div>
+            {!isAdmin && (
+              <button onClick={onToggleTheme} className="min-h-[40px] px-3.5 rounded-xl bg-amber-400 text-slate-900 font-bold text-xs">
+                {theme === 'neo' ? 'Switch to Classic' : 'Switch to New UI'}
+              </button>
+            )}
           </div>
-          <button onClick={onToggleTheme} className="min-h-[40px] px-3.5 rounded-xl bg-amber-400 text-slate-900 font-bold text-xs">
-            {theme === 'neo' ? 'Switch to Classic' : 'Switch to New UI'}
-          </button>
+          {isAdmin && (
+            <div className="mt-3 grid grid-cols-3 gap-1.5 text-xs font-bold">
+              {([['neo', 'Current'], ['classic', 'Classic'], ['v2', '✨ v2 Preview']] as const).map(([id, label]) => (
+                <button key={id} onClick={() => onSetTheme(id)} className={`min-h-[38px] rounded-xl ${theme === id ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">

@@ -2046,6 +2046,22 @@ if ($action === 'claim_weekly_prize') {
     out(['ok' => true, 'prize' => weekly_prize_payload($pdo, $uid), 'user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
+if ($action === 'save_run') {
+    $last = $pdo->prepare("SELECT * FROM trivia_runs WHERE user_id=? AND status='lost' ORDER BY id DESC LIMIT 1");
+    $last->execute([$uid]); $r = $last->fetch();
+    if (!$r) fail('No recent lost run to save', 409);
+    if ((int)($r['saved_once'] ?? 0) > 0) fail('Already saved once in this run', 409);
+    if (balance($pdo, $uid) < 50) fail('Need 50 coins to save this run', 402);
+    credit($pdo, $uid, -50, 'save_run');
+    $hs = sync_hearts($pdo, $user);
+    $newH = min(MAX_HEARTS, $hs['hearts'] + 1);
+    $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=? WHERE id=?')->execute([$newH, $newH >= MAX_HEARTS ? 0 : time(), $uid]);
+    $pdo->prepare("UPDATE trivia_runs SET status='active', saved_once=1 WHERE id=?")->execute([$r['id']]);
+    $r['status'] = 'active'; $r['saved_once'] = 1;
+    next_question($pdo, $r, $uid, false);
+    out(run_view($pdo, $r, reload_user($pdo, $uid)));
+}
+
 if ($action === 'start') {
     $run = active_run($pdo, $uid);
     if (!$run) {
@@ -2555,7 +2571,7 @@ if ($action === 'answer') {
         $newH = max(0, $hs['hearts'] - 1);
         $newUpd = ($hs['hearts'] >= MAX_HEARTS) ? time() : (int)($user['hearts_updated_at'] ?: time());
         $pdo->prepare('UPDATE trivia_users SET hearts=?, hearts_updated_at=?, hearts_full_at=0 WHERE id=?')->execute([$newH, $newUpd, $uid]);
-        $res['heartLost'] = true;
+        $res['heartLost'] = true; $res['canSaveRun'] = ((int)($run['saved_once'] ?? 0) === 0);
         $res['fellTo'] = checkpoint_floor((int)$run['level']);
         $run['run_answered'] = (int)($run['run_answered'] ?? 0) + 1;
         $saveable = ((int)$run['level'] >= 6 && (int)($run['save_used'] ?? 0) === 0);

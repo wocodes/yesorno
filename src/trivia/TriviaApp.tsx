@@ -1,4 +1,5 @@
 import NeoView from './NeoView';
+import V2View from './V2View';
 import DailyChallenge from './DailyChallenge';
 import { AdminPanel } from './AdminPanel';
 import { AvatarMenu, SettingsSheet } from './UserMenu';
@@ -83,7 +84,7 @@ export interface SaveMeOffer {
   seconds: number;
 }
 export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null; summary?: RunSummary; checkpoint?: RunCheckpoint | null; nextMult?: number }
-interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; doubleBonus?: number; nextMult?: number; chest?: ChestReward | null; saveMe?: SaveMeOffer | null; milestoneLifeline?: boolean; heartLost?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; championRepeat?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState; }
+interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; doubleBonus?: number; nextMult?: number; chest?: ChestReward | null; saveMe?: SaveMeOffer | null; milestoneLifeline?: boolean; heartLost?: boolean; canSaveRun?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; championRepeat?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState; }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -100,7 +101,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const NAIRA_PER_500 = 100;
 
 export default function TriviaApp() {
-  const [theme, setTheme] = useState<'classic' | 'neo'>(() => (localStorage.getItem('3via_theme') === 'classic' ? 'classic' : 'neo'));
+  const [theme, setThemeState] = useState<'classic' | 'neo' | 'v2'>(() => { const v = localStorage.getItem('3via_theme'); return v === 'classic' || v === 'v2' ? v : 'neo'; });
+  const setTheme = (n: 'classic' | 'neo' | 'v2') => { localStorage.setItem('3via_theme', n); setThemeState(n); };
   const [uiV2, setUIV2] = useState(() => {
     try { return localStorage.getItem(UI_V2_STORAGE_KEY) === '1' || INITIAL_PARAMS.motionV2; } catch { return INITIAL_PARAMS.motionV2; }
   });
@@ -126,7 +128,7 @@ export default function TriviaApp() {
     applyNotifyState(on);
     return on;
   };
-  const toggleTheme = () => setTheme(t => { const n = t === 'neo' ? 'classic' : 'neo'; localStorage.setItem('3via_theme', n); return n; });
+  const toggleTheme = () => setTheme(theme === 'neo' ? 'classic' : 'neo');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
   const canUseUIV2 = Boolean(user?.isAdmin);
@@ -322,6 +324,13 @@ export default function TriviaApp() {
     try { const r = await api<{ user: TUser }>('ack_paid_alert', { token, body: { id } }); setUser(r.user); } catch { /* ignore */ }
   };
 
+  const saveRun = async () => {
+    setBusy(true);
+    try { applyState(await api<RunState>('save_run', { token, body: {} })); flash('💓 Run saved! Heart restored.'); }
+    catch (e: any) { flash(e.message); }
+    setBusy(false);
+  };
+
   const reportQuestion = async (qid: number) => {
     if (!token || !qid) return;
     try { await api('report_question', { token, body: { qid, reason: 'Flagged by player' } }); flash('Question reported for review. Thanks!'); }
@@ -361,10 +370,10 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  const P: ViewProps = { openRate, initRating, setTheme, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   return (
     <UIV2Provider enabled={effectiveUIV2}>
-      {theme === 'neo' ? <NeoView {...P} /> : <ClassicView {...P} />}
+      {theme === 'v2' && user?.isAdmin ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
       <HelpInbox token={token} flash={flash} />
       <ReturnNudge
@@ -484,7 +493,7 @@ interface ViewProps {
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo'; toggleTheme: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -810,7 +819,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'settings' && <SettingsSheet theme={P.theme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsSheet theme={P.theme} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
       {v2 ? (
         <AnimatePresence mode="wait">
           {toast && (

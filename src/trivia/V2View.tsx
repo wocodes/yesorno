@@ -1,0 +1,468 @@
+import { useEffect, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
+import type { ViewProps } from './TriviaApp';
+import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
+import { AvatarMenu } from './UserMenu';
+import { PwaInstallBanner } from './GrowthWidgets';
+import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
+
+const CAT_EMOJI: Record<string, string> = {
+  'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
+  'Naija Culture': '🇳🇬', 'World Facts': '🌍', 'History': '🏛️', 'Geography': '🗺️', 'Technology': '💻',
+  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
+  'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
+};
+
+const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
+
+const CSS = `
+.v2-font-disp { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; }
+.v2-aurora {
+  background:
+    radial-gradient(420px 320px at 88% -4%, rgba(124,92,255,.38), transparent 62%),
+    radial-gradient(360px 280px at -8% 42%, rgba(255,107,74,.20), transparent 60%),
+    radial-gradient(340px 260px at 72% 102%, rgba(46,230,166,.13), transparent 62%);
+}
+.v2-glass { background: rgba(255,255,255,.055); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.11); }
+.v2-voucher { background: linear-gradient(135deg,#FFD447 0%,#FFB82E 60%,#FF9F38 100%); color: #140E2E; box-shadow: 0 16px 38px rgba(255,190,46,.26); }
+.v2-btn-gold { background: linear-gradient(90deg,#FFC832,#FFA62E); color: #140E2E; box-shadow: 0 12px 28px rgba(255,196,46,.28); }
+@keyframes v2-pop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.v2-pop { animation: v2-pop .26s ease-out; }
+`;
+
+function LadderPills({ level, max }: { level: number; max: number }) {
+  return (
+    <div className="flex items-center gap-1">
+      {Array.from({ length: max }).map((_, i) => {
+        const n = i + 1;
+        const done = n < level;
+        const cur = n === level;
+        return (
+          <span
+            key={n}
+            className={`flex-1 rounded-full transition-all ${
+              cur
+                ? 'h-2.5 bg-[#FFC832] shadow-[0_0_12px_rgba(255,200,50,.75)]'
+                : done
+                  ? 'h-1.5 bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'
+                  : 'h-1.5 bg-white/15'
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export default function V2View(P: ViewProps) {
+  const {
+    reportQuestion, shareMilestoneForLifeline, ackPaidAlert, saveRun,
+    user, run, q, result, picked, left, busy, btnRef, setPanel, openLeaders, openDaily,
+    shareRun, signOut, start, answer, lifeline, next, setRun, setResult
+  } = P;
+
+  const [previewLanding, setPreviewLanding] = useState(false);
+  const [trialOpen, setTrialOpen] = useState(false);
+  const [saveLeft, setSaveLeft] = useState(0);
+  const [saveDeclined, setSaveDeclined] = useState(false);
+  const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
+  const confettiFor = useRef<typeof result>(null);
+
+  useEffect(() => {
+    if (!result || confettiFor.current === result) return;
+    confettiFor.current = result;
+    if (result.correct) {
+      confetti({ particleCount: result.champion ? 200 : 55, spread: result.champion ? 120 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
+      navigator.vibrate?.(30);
+    } else {
+      navigator.vibrate?.([60, 40, 60]);
+      setSaveDeclined(false);
+      if (result.canSaveRun && (user?.coins ?? 0) >= 50) setSaveLeft(6);
+      else setSaveLeft(0);
+    }
+  }, [result, user?.coins]);
+
+  useEffect(() => {
+    if (saveLeft <= 0) return;
+    const t = setInterval(() => setSaveLeft(s => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [saveLeft]);
+
+  const coins = user?.coins ?? 0;
+  const readyNaira = Math.floor(coins / 500) * 100;
+  const nextNaira = readyNaira + 100;
+  const remCoins = coins % 500;
+  const coinsToNext = 500 - remCoins;
+  const pctToNext = Math.min(100, Math.round((remCoins / 500) * 100));
+  const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
+  const homeTierMax = Math.max(15, Math.ceil(nextStartLevel / 5) * 5);
+
+  const showLanding = !user || previewLanding;
+
+  return (
+    <div className="relative min-h-screen bg-[#09061A] text-[#F7F5FF] font-sans overflow-x-hidden">
+      <style>{CSS}</style>
+      <div className={`pointer-events-none fixed inset-0 v2-aurora ${q ? 'opacity-65' : 'opacity-100'}`} />
+
+      <div className="relative z-10 max-w-md mx-auto px-5 pb-12 min-h-screen flex flex-col">
+        {/* Header */}
+        <header className="flex items-center justify-between py-4">
+          <div className="flex items-center gap-2">
+            <a href="/trivia/" className="v2-font-disp text-2xl font-extrabold tracking-tight">
+              3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">Via</span>
+            </a>
+            {user?.isAdmin && (
+              <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-extrabold uppercase tracking-wider">v2</span>
+            )}
+          </div>
+
+          {showLanding ? (
+            <div className="flex items-center gap-2">
+              {previewLanding && (
+                <button onClick={() => setPreviewLanding(false)} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#FFC832]">← Back to Home</button>
+              )}
+              <span className="px-3 py-1.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA]">🇳🇬 Nigeria only</span>
+            </div>
+          ) : user && (
+            <div className="flex items-center gap-2">
+              <button onClick={() => setPanel('hearts')} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
+                🔥 {user.streak}d · ❤️ {user.hearts ?? 5}/{user.maxHearts ?? 5}
+              </button>
+              <AvatarMenu user={user} onOpen={p => setPanel(p)} onSignOut={signOut} />
+            </div>
+          )}
+        </header>
+
+        {/* 01 · LANDING */}
+        {showLanding && (
+          <section className="pt-2 v2-pop">
+            <h1 className="v2-font-disp text-[42px] font-extrabold leading-[1.03] tracking-tight">
+              Think fast.<br />
+              <span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">Win airtime.</span>
+            </h1>
+            <p className="mt-3 text-sm text-[#A69FC9] leading-relaxed">
+              Answer questions, earn coins, and swap them for real airtime. 500 coins = ₦100.
+            </p>
+
+            {!trialOpen ? (
+              <>
+                <div
+                  onClick={() => setTrialOpen(true)}
+                  className="mt-5 p-4 rounded-[22px] border border-[#7C5CFF]/40 bg-gradient-to-br from-[#7C5CFF]/20 to-white/[0.04] backdrop-blur-md -rotate-1 cursor-pointer active:scale-[.99] transition"
+                >
+                  <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider text-[#FFC832] mb-2">
+                    <span>🍲 Food & Drinks</span>
+                    <span>Try 1 →</span>
+                  </div>
+                  <div className="v2-font-disp text-[17px] font-bold leading-snug mb-3">
+                    What dried flower is used to brew Zobo?
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Jasmine</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#2EE6A6]/15 border border-[#2EE6A6] text-[#2EE6A6]">Hibiscus ✓</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Lavender</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Chamomile</div>
+                  </div>
+                </div>
+
+                <button onClick={() => setTrialOpen(true)} className="mt-5 w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                  ▶ Try 3 free questions
+                </button>
+              </>
+            ) : (
+              <GuestTrialCard onFinish={() => undefined} />
+            )}
+
+            {!user && (
+              <div className="mt-3 v2-glass rounded-[18px] p-3 flex justify-center">
+                <div ref={btnRef} />
+              </div>
+            )}
+
+            <RecentPayoutsFeed />
+            <p className="mt-4 text-xs text-[#A69FC9] font-medium">19 categories · 2,200+ verified questions</p>
+          </section>
+        )}
+
+        {/* 02 · HOME */}
+        {!showLanding && user && !q && (
+          <section className="flex-1 flex flex-col v2-pop">
+            {!P.notifyOn && !dismissedNotify && (
+              <div className="mb-3 rounded-2xl border border-[#FFC832]/35 bg-[#FFC832]/10 p-3.5 text-left">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-[#FFC832]">🔔 Turn on Rank & Streak Alerts?</div>
+                    <p className="mt-0.5 text-[11px] text-white/75">Get notified when someone overtakes your spot or weekly prizes drop.</p>
+                  </div>
+                  <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} className="text-white/40 text-xs px-1">✕</button>
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button onClick={() => { void P.handleToggleNotify(); setDismissedNotify(true); }} className="flex-1 min-h-[36px] rounded-xl bg-[#FFC832] text-[#140E2E] font-extrabold text-xs">Turn On</button>
+                  <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} className="px-3 min-h-[36px] rounded-xl bg-white/10 text-white/70 font-bold text-xs">Not now</button>
+                </div>
+              </div>
+            )}
+
+            {user.paidAlerts && user.paidAlerts.length > 0 && (
+              <div className="mb-3 grid gap-2">
+                {user.paidAlerts.map(a => (
+                  <div key={a.id} className="v2-pop rounded-2xl border border-[#2EE6A6]/40 bg-[#2EE6A6]/15 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-extrabold text-[#2EE6A6]">🎉 Airtime Paid!</div>
+                        <p className="mt-0.5 text-xs text-white/85">Your <b>₦{a.naira.toLocaleString()} {a.network}</b> reward has been sent.</p>
+                      </div>
+                      <button onClick={() => ackPaidAlert(a.id)} className="text-white/50 text-xs px-1">✕</button>
+                    </div>
+                    <button onClick={() => ackPaidAlert(a.id, { naira: a.naira, network: a.network })} className="mt-3 w-full min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs">
+                      📤 Share Your Win Card
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
+              {user.name.split(' ')[0]}, you’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
+            </h1>
+
+            {/* Luminous Recharge Card Voucher */}
+            <button onClick={() => setPanel('redeem')} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher active:scale-[.99] transition relative overflow-hidden">
+              <div className="flex justify-between text-xs font-extrabold opacity-85">
+                <span>{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
+                <span>{readyNaira > 0 ? 'Redeem →' : `${pctToNext}%`}</span>
+              </div>
+              <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
+                ₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}
+              </div>
+              {readyNaira === 0 && (
+                <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden mb-3">
+                  <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
+                </div>
+              )}
+              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between text-xs font-bold">
+                <span>{coins.toLocaleString()} coins</span>
+                <span>500 coins = ₦100</span>
+              </div>
+            </button>
+
+            {/* Ladder Progress Card */}
+            <div className="mt-3.5 p-4 rounded-[20px] v2-glass">
+              <div className="flex justify-between items-center text-sm mb-2.5">
+                <span className="font-extrabold">Level {nextStartLevel} of {homeTierMax}</span>
+                <span className="text-xs font-semibold text-[#A69FC9]">Best: {user.bestLevel}</span>
+              </div>
+              <LadderPills level={nextStartLevel} max={homeTierMax} />
+            </div>
+
+            <button disabled={busy} onClick={start} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
+              {busy ? 'Loading…' : `▶ Play level ${nextStartLevel}`}
+            </button>
+
+            <button onClick={openDaily} className="mt-3 w-full min-h-[56px] px-4 rounded-[20px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
+              <span className="font-bold text-sm">📅 Daily challenge</span>
+              <span className="text-xs font-semibold text-[#A69FC9]">5 questions · 🔥 {user.dailyStreak ?? 0}</span>
+            </button>
+
+            <button onClick={() => setPanel('challenge')} className="mt-2.5 w-full min-h-[56px] px-4 rounded-[20px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
+              <span className="font-bold text-sm">⚔️ Challenge a friend</span>
+              <span className="text-xs font-semibold text-[#A69FC9]">Same 5 questions</span>
+            </button>
+
+            <PwaInstallBanner />
+
+            <div className="mt-auto pt-6 flex items-center justify-between text-xs font-bold text-[#CBC5E8]">
+              <button onClick={openLeaders} className="py-2 hover:text-[#FFC832]">🏆 Ranks</button>
+              {user.isAdmin && (
+                <button onClick={() => setPreviewLanding(true)} className="py-2 text-white/40 hover:text-white/80">👁️ Landing</button>
+              )}
+              <button onClick={() => setPanel('invite')} className="py-2 hover:text-[#FFC832]">🎁 Invite · +100 🪙</button>
+            </div>
+          </section>
+        )}
+
+        {/* 03 / 04 / 05 · GAMEPLAY */}
+        {!showLanding && user && q && run && (
+          <section className="flex-1 flex flex-col v2-pop">
+            {/* Top progress */}
+            <div className="flex items-center justify-between mb-2">
+              <span className="v2-font-disp text-lg font-extrabold">Level {run.level}</span>
+              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA]">
+                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} 🪙
+              </span>
+            </div>
+            <LadderPills level={run.level} max={run.maxLevel} />
+
+            {/* QUESTION STATE */}
+            {!result && (
+              <>
+                <div className="mt-3.5 flex items-center gap-3">
+                  <span className={`font-mono text-sm font-extrabold ${left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>{left}s</span>
+                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-1000 linear ${left <= 5 ? 'bg-[#FF6B6B]' : left <= 12 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
+                      style={{ width: `${Math.max(0, (left / run.seconds) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <h2 className="v2-font-disp mt-8 mb-6 text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+
+                <div className="mt-auto grid gap-2.5">
+                  {q.options.map((o, i) => (
+                    <button
+                      key={i}
+                      disabled={o.removed || busy}
+                      onClick={() => answer(i)}
+                      className={`min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${o.removed ? 'opacity-20' : 'hover:bg-white/10'}`}
+                    >
+                      <span className="w-7 h-7 shrink-0 rounded-[10px] bg-white/10 grid place-items-center text-xs font-extrabold text-[#DDD7FA]">{LETTERS[i]}</span>
+                      <span className="flex-1">{o.removed ? '—' : o.text}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-5">
+                  {(user.freeLifelines ?? 0) > 0 && (
+                    <p className="mb-2 text-center text-xs font-bold text-[#2EE6A6]">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready</p>
+                  )}
+                  <div className="grid grid-cols-3 gap-2">
+                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                      <div>50:50</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 30'}</div>
+                    </button>
+                    <button disabled={busy || !!run.frozen} onClick={() => lifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                      <div>+15 sec</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
+                    </button>
+                    <button disabled={busy} onClick={() => lifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                      <div>Skip</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 60'}</div>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* CORRECT ANSWER STATE */}
+            {result && result.correct && (
+              <div className="flex-1 flex flex-col pt-6 v2-pop">
+                <div className="text-center">
+                  <div className="v2-font-disp text-[32px] font-extrabold text-[#2EE6A6]">Correct! +{result.earned} coins</div>
+                  {result.champion && <div className="mt-1 text-sm font-extrabold text-[#FFC832]">🏆 Champion Milestone Cleared!</div>}
+                </div>
+
+                <ExplanationCard
+                  explanation={result.explanation}
+                  source={result.source}
+                  sourceUrl={result.sourceUrl}
+                  share={{ user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: true, timedOut: false, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run.level}` }}
+                  flash={P.flash}
+                />
+
+                {/* Luminous Airtime Progress Voucher */}
+                <div className="mt-4 p-4 rounded-[22px] v2-voucher">
+                  <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
+                  <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
+                  <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
+                    <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
+                  </div>
+                  <div className="text-xs font-bold">{coinsToNext} coins to ₦{nextNaira.toLocaleString()}.</div>
+                </div>
+
+                {((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
+                  <div className="mt-3 p-3.5 rounded-[18px] v2-glass flex items-center justify-between text-xs font-bold">
+                    <div className="flex gap-2 flex-wrap">
+                      {(result.speedBonus ?? 0) > 0 && <span className="text-[#FFC832]">⚡ Fast Fingers +{result.speedBonus}</span>}
+                      {(result.comboBonus ?? 0) > 0 && <span className="text-orange-300">🔥 {result.combo}x Combo +{result.comboBonus}</span>}
+                    </div>
+                    <span className="text-[#2EE6A6]">Bonus</span>
+                  </div>
+                )}
+
+                {result.milestoneLifeline && (
+                  <div className="mt-3 p-3.5 rounded-[18px] border border-[#2EE6A6]/35 bg-[#2EE6A6]/10 text-center">
+                    <div className="text-xs font-extrabold text-[#2EE6A6]">⭐ Checkpoint! +1 Free Lifeline earned</div>
+                    <button onClick={() => shareMilestoneForLifeline(run.level)} className="mt-2 w-full min-h-[40px] rounded-xl bg-[#2EE6A6] text-[#140E2E] font-extrabold text-xs">
+                      📤 Share milestone for +1 Bonus Free Lifeline
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-auto pt-5">
+                  <button disabled={busy} onClick={next} className="w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                    {busy ? 'Loading…' : 'Next question ▶'}
+                  </button>
+                  <div className="mt-3 flex justify-between text-xs font-bold text-[#A69FC9]">
+                    <button onClick={shareRun}>📤 Share progress</button>
+                    {q.id && <button onClick={() => reportQuestion(q.id!)}>🚩 Report question</button>}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MISS STATE (TEACH FIRST → SAVE MY RUN → RUN COMPLETE) */}
+            {result && !result.correct && (
+              <div className="flex-1 flex flex-col pt-5 v2-pop">
+                <h2 className="v2-font-disp text-[28px] font-extrabold leading-tight">
+                  {result.timedOut ? "Time’s up!" : `So close. It’s ${q.options[result.correctIndex]?.text || 'the highlighted answer'}.`}
+                </h2>
+
+                {picked !== null && picked >= 0 && q.options[picked] && (
+                  <div className="mt-3 text-xs font-bold text-[#FF6B6B]">You picked {q.options[picked].text}</div>
+                )}
+
+                <ExplanationCard
+                  explanation={result.explanation}
+                  source={result.source}
+                  sourceUrl={result.sourceUrl}
+                  share={{ user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: false, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run.level}` }}
+                  flash={P.flash}
+                />
+
+                {saveLeft > 0 && !saveDeclined && result.canSaveRun && coins >= 50 ? (
+                  <div className="mt-auto pt-5">
+                    <div className="p-4 rounded-[20px] v2-glass border-[#FFC832]/35">
+                      <div className="flex justify-between items-center text-sm font-extrabold">
+                        <span>Save this run?</span>
+                        <span className="text-[#FFC832]">{saveLeft}s</span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#A69FC9]">Get your heart back and a fresh question at Level {run.level}. Once per run.</p>
+                      <div className="mt-3 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-[#FFC832] to-[#FFA62E] transition-all duration-1000 linear" style={{ width: `${(saveLeft / 6) * 100}%` }} />
+                      </div>
+                    </div>
+                    <button disabled={busy} onClick={saveRun} className="mt-3 w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-sm active:scale-95 transition">
+                      💓 Save my run for 50 coins
+                    </button>
+                    <button onClick={() => setSaveDeclined(true)} className="mt-2.5 w-full py-2 text-xs font-bold text-[#A69FC9]">
+                      End run
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-auto pt-5">
+                    <div className="p-4 rounded-[22px] v2-voucher mb-3">
+                      <div className="text-xs font-bold opacity-80">{coins.toLocaleString()} coins</div>
+                      <div className="v2-font-disp text-2xl font-extrabold">{coinsToNext} more for ₦{nextNaira.toLocaleString()}</div>
+                    </div>
+                    <button disabled={busy} onClick={start} className="w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                      Play again from level {nextStartLevel}
+                    </button>
+                    <button onClick={shareRun} className="mt-2.5 w-full min-h-[48px] rounded-[16px] v2-glass font-bold text-sm">
+                      📤 Share my run
+                    </button>
+                    <button onClick={() => { setRun(null); setResult(null); }} className="mt-2 w-full py-2 text-xs font-bold text-[#A69FC9]">
+                      Back to home
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      <Overlays P={P} />
+    </div>
+  );
+}

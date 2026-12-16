@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3Via Redesign Preview (v3 — Aurora Hybrid)</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#09061A; --ink:#F7F5FF; --mute:#A69FC9; --line:rgba(255,255,255,.11);
+    --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.09);
+    --gold:#FFC832; --gold2:#FFA62E; --gold-ink:#140E2E;
+    --mint:#2EE6A6; --coral:#FF6B6B; --violet:#7C5CFF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:#04020C;color:var(--ink);padding:36px 20px 80px}
+  .hdr{text-align:center;max-width:740px;margin:0 auto 28px}
+  .hdr h1{font-family:'Bricolage Grotesque';font-size:30px;font-weight:800;letter-spacing:-.02em}
+  .hdr p{color:var(--mute);font-size:14px;margin-top:6px;line-height:1.5}
+  .tabs{display:flex;justify-content:center;gap:8px;margin-bottom:32px;flex-wrap:wrap}
+  .tab{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--mute);font-weight:700;font-size:12px;cursor:pointer;backdrop-filter:blur(10px)}
+  .tab.on{background:linear-gradient(90deg,var(--gold),var(--gold2));color:var(--gold-ink);border-color:transparent;box-shadow:0 6px 20px rgba(255,200,50,.28)}
+  .grid{display:flex;flex-wrap:wrap;gap:36px;justify-content:center}
+  .col{display:flex;flex-direction:column;align-items:center}
+  .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:10px;font-weight:700}
+  .phone{width:375px;height:812px;border-radius:46px;background:var(--bg);border:9px solid #1A1536;overflow:hidden;position:relative;box-shadow:0 36px 96px rgba(124,92,255,.22)}
+  .aurora{position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(360px 280px at 88% -4%, rgba(124,92,255,.38), transparent 62%),
+    radial-gradient(320px 260px at -8% 42%, rgba(255,107,74,.20), transparent 60%),
+    radial-gradient(300px 240px at 70% 102%, rgba(46,230,166,.13), transparent 62%)}
+  .aurora.calm{opacity:.65}
+  .scr{position:relative;z-index:1;height:100%;overflow-y:auto;padding:20px 20px 26px;display:flex;flex-direction:column;scrollbar-width:none}
+  .scr::-webkit-scrollbar{display:none}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .brand{font-family:'Bricolage Grotesque';font-weight:800;font-size:23px;letter-spacing:-.02em}
+  .brand b{background:linear-gradient(90deg,var(--gold),#FF7A59);-webkit-background-clip:text;color:transparent}
+  .meta{font-size:12px;color:var(--mute);font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:11px;font-weight:700;color:#DDD7FA;backdrop-filter:blur(12px)}
+  .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--violet),#FF7A59);border:2px solid rgba(255,200,50,.65);display:grid;place-items:center;font-weight:800;font-size:13px;box-shadow:0 0 18px rgba(124,92,255,.4)}
+  h2.big{font-family:'Bricolage Grotesque';font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+  h2.hero{font-family:'Bricolage Grotesque';font-size:42px;line-height:1.02;font-weight:800;letter-spacing:-.03em}
+  h2.hero em{font-style:normal;background:linear-gradient(90deg,var(--gold),#FF7A59);-webkit-background-clip:text;color:transparent}
+  .sub{font-size:14px;color:var(--mute);line-height:1.45;margin-top:8px}
+
+  /* Luminous Recharge Voucher */
+  .voucher{margin-top:16px;padding:18px 20px;border-radius:24px;
+    background:linear-gradient(135deg,#FFD447 0%,#FFB82E 60%,#FF9F38 100%);
+    color:var(--gold-ink);box-shadow:0 16px 38px rgba(255,190,46,.26);position:relative;overflow:hidden}
+  .voucher::after{content:"";position:absolute;inset:0;background:radial-gradient(200px 120px at 95% 0%,rgba(255,255,255,.35),transparent 65%);pointer-events:none}
+  .voucher .vtop{display:flex;justify-content:space-between;font-size:12px;font-weight:800;opacity:.85;position:relative}
+  .voucher .vamt{font-family:'Bricolage Grotesque';font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:4px 0 12px;position:relative}
+  .voucher .dash{border-top:2px dashed rgba(20,14,46,.24);padding-top:10px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;position:relative}
+  .voucher .vbar{height:8px;border-radius:99px;background:rgba(20,14,46,.16);overflow:hidden;margin:8px 0;position:relative}
+  .voucher .vbar i{display:block;height:100%;background:var(--gold-ink);border-radius:99px}
+  .voucher .vcta{display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;background:var(--gold-ink);color:#fff;font-weight:800;font-size:14px;text-align:center;border:0;position:relative}
+
+  /* Frosted Glass Cards */
+  .glass{margin-top:12px;padding:15px 17px;border-radius:20px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px)}
+  .rowline{display:flex;justify-content:space-between;align-items:center}
+  .btn{display:block;width:100%;padding:16px;border-radius:18px;border:0;font-weight:800;font-size:15px;text-align:center;cursor:pointer;margin-top:12px}
+  .btn-y{background:linear-gradient(90deg,var(--gold),var(--gold2));color:var(--gold-ink);box-shadow:0 12px 28px rgba(255,196,46,.28)}
+  .btn-g{background:#fff;color:#151515;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px}
+
+  /* Tilted Sample Question Card */
+  .qsample{margin-top:16px;padding:16px;border-radius:22px;
+    background:linear-gradient(155deg,rgba(124,92,255,.22),rgba(255,255,255,.04));
+    border:1px solid rgba(124,92,255,.42);transform:rotate(-1.2deg);backdrop-filter:blur(14px)}
+  .qsample .qm{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+  .qsample .qt{font-family:'Bricolage Grotesque';font-size:17px;font-weight:700;line-height:1.25;margin-bottom:10px}
+  .qopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .qopt{padding:10px 12px;border-radius:12px;background:rgba(9,6,26,.55);border:1px solid var(--line);font-size:12px;font-weight:700;color:#CBC5E8}
+  .qopt.ok{background:rgba(46,230,166,.16);color:var(--mint);border-color:var(--mint)}
+
+  /* Ladder & Timer */
+  .pills{display:flex;gap:4px;margin-top:10px}
+  .pills i{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.12)}
+  .pills i.d{background:linear-gradient(90deg,var(--mint),#5CF2C4)}
+  .pills i.c{background:var(--gold);height:11px;margin-top:-2px;box-shadow:0 0 12px rgba(255,200,50,.7)}
+  .tbar{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .tbar span{font-size:13px;font-weight:800;color:var(--mint)}
+  .tbar div{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+  .tbar div i{display:block;height:100%;width:74%;background:linear-gradient(90deg,var(--mint),#5CF2C4);border-radius:99px}
+
+  .ans{padding:16px 18px;border-radius:18px;background:var(--glass);border:1px solid var(--line);display:flex;align-items:center;gap:14px;font-size:15px;font-weight:700;margin-top:10px;backdrop-filter:blur(12px)}
+  .ans b{width:28px;height:28px;border-radius:10px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:12px;color:#DDD7FA;flex:none}
+  .lifes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto;padding-top:16px}
+  .life{padding:11px 6px;border-radius:16px;background:var(--glass);border:1px solid var(--line);text-align:center;backdrop-filter:blur(10px)}
+  .life b{display:block;font-size:13px}
+  .life span{font-size:11px;font-weight:700;color:var(--gold)}
+
+  .stats2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .st{padding:14px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px)}
+  .st b{font-family:'Bricolage Grotesque';display:block;font-size:22px;font-weight:800}
+  .st span{font-size:11px;color:var(--mute);font-weight:600}
+  .payout{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);margin-top:8px;backdrop-filter:blur(12px)}
+  .payout b{display:block;font-size:14px}
+  .payout small{color:var(--mute);font-size:12px}
+  .payout .amt{font-family:'Bricolage Grotesque';font-size:16px;font-weight:800;color:var(--gold)}
+  .footlinks{margin-top:auto;padding-top:16px;display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#CBC5E8}
+  .lbrow{display:flex;align-items:center;justify-content:space-between;padding:10px 6px;font-size:14px;font-weight:600}
+  .lbrow .rk{width:24px;color:var(--mute);font-weight:700}
+  .lbrow .nm{flex:1}
+  .sticky-me{margin-top:auto;padding:14px 16px;border-radius:20px;background:linear-gradient(135deg,#FFD447,#FFA62E);color:var(--gold-ink);box-shadow:0 12px 30px rgba(255,190,46,.24)}
+  .sticky-me .r1{display:flex;justify-content:space-between;font-size:15px;font-weight:800}
+  .sticky-me small{display:block;margin-top:4px;font-size:12px;font-weight:700;opacity:.85}
+  .act{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .act small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>3Via — Aurora Hybrid Preview (v3)</h1>
+  <p>Lush aurora atmosphere, frosted-glass depth & Bricolage Grotesque headlines from v1 — fused with the luminous yellow Airtime Recharge Card, clean hierarchy, Save My Run rescue, sticky leaderboard footer & Pending-Payouts-first Admin from v2.</p>
+</div>
+
+<div class="tabs">
+  <button class="tab on" onclick="filt('all',this)">All 8 screens</button>
+  <button class="tab" onclick="filt('core',this)">Landing, Home & Gameplay</button>
+  <button class="tab" onclick="filt('social',this)">Leaderboard, Rewards & Admin</button>
+</div>
+
+<div class="grid">
+  <!-- 01 LANDING -->
+  <div class="col" data-g="core">
+    <div class="lbl">01 · Landing (signed out)</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="top"><div class="brand">3<b>Via</b></div><span class="pill">🇳🇬 Nigeria only</span></div>
+      <h2 class="hero">Think fast.<br><em>Win airtime.</em></h2>
+      <p class="sub">Answer questions, earn coins, and swap them for real airtime. 500 coins = ₦100.</p>
+
+      <div class="qsample">
+        <div class="qm"><span>🍲 Food & Drinks</span><span>Try 1 →</span></div>
+        <div class="qt">What dried flower is used to brew Zobo?</div>
+        <div class="qopts">
+          <div class="qopt">Jasmine</div><div class="qopt ok">Hibiscus ✓</div>
+          <div class="qopt">Lavender</div><div class="qopt">Chamomile</div>
+        </div>
+      </div>
+
+      <button class="btn btn-y">▶ Try 3 free questions</button>
+      <button class="btn btn-g"><b style="color:#4285F4">G</b> Continue with Google</button>
+
+      <div style="margin-top:20px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)">✅ Verified recent payouts</div>
+      <div class="payout"><div><b>Glory, Lagos</b><small>MTN airtime · 1d ago</small></div><span class="amt">₦500</span></div>
+      <div class="payout"><div><b>Abraham, Kogi</b><small>MTN airtime · 1d ago</small></div><span class="amt">₦300</span></div>
+      <p class="meta" style="margin-top:12px">19 categories · 2,200+ verified questions</p>
+    </div></div>
+  </div>
+
+  <!-- 02 HOME -->
+  <div class="col" data-g="core">
+    <div class="lbl">02 · Home (signed in)</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="top">
+        <div class="brand">3<b>Via</b></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill">🔥 11d · ❤️ 4/5</span>
+          <div class="av" title="Avatar menu: Guide, Settings, State, Feedback, Admin">W</div>
+        </div>
+      </div>
+      <h2 class="big">William, you’re 40 coins from ₦500.</h2>
+
+      <div class="voucher">
+        <div class="vtop"><span>Airtime ready</span><span>MTN · Redeem →</span></div>
+        <div class="vamt">₦400</div>
+        <div class="dash"><span>2,460 coins</span><span>500 coins = ₦100</span></div>
+      </div>
+
+      <div class="glass">
+        <div class="rowline"><b style="font-size:14px">Level 16 of 20</b><span class="meta">Best: 32</span></div>
+        <div class="pills">
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="c"></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <button class="btn btn-y">▶ Play level 16</button>
+
+      <div class="glass rowline"><b style="font-size:14px">📅 Daily challenge</b><span class="meta">5 questions · 🔥 4</span></div>
+      <div class="glass rowline"><b style="font-size:14px">⚔️ Challenge a friend</b><span class="meta">Same 5 questions</span></div>
+
+      <div class="footlinks"><span>🏆 Ranks</span><span>🎁 Invite · +100 🪙</span></div>
+    </div></div>
+  </div>
+
+  <!-- 03 QUESTION -->
+  <div class="col" data-g="core">
+    <div class="lbl">03 · Question</div>
+    <div class="phone"><div class="aurora calm"></div><div class="scr">
+      <div class="top" style="margin-bottom:4px">
+        <b style="font-family:'Bricolage Grotesque';font-size:18px">Level 16</b>
+        <span class="pill">🎵 Music · +35 🪙</span>
+      </div>
+      <div class="pills">
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="c"></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="tbar"><span>22s</span><div><i></i></div></div>
+
+      <h2 class="big" style="margin-top:42px;font-size:27px;line-height:1.2">Which Nigerian singer released the hit ‘Last Last’?</h2>
+
+      <div style="margin-top:auto">
+        <div class="ans"><b>A</b><span>Wizkid</span></div>
+        <div class="ans"><b>B</b><span>Burna Boy</span></div>
+        <div class="ans"><b>C</b><span>Rema</span></div>
+        <div class="ans"><b>D</b><span>Davido</span></div>
+      </div>
+
+      <div class="lifes">
+        <div class="life"><b>50:50</b><span>🪙 30</span></div>
+        <div class="life"><b>+15 sec</b><span>🪙 25</span></div>
+        <div class="life"><b>Skip</b><span>🪙 60</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 04 CORRECT ANSWER -->
+  <div class="col" data-g="core">
+    <div class="lbl">04 · Correct answer</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="pills" style="margin-top:0">
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="c"></i><i></i><i></i><i></i><i></i>
+      </div>
+
+      <div style="text-align:center;margin-top:26px">
+        <div style="font-family:'Bricolage Grotesque';font-size:32px;font-weight:800;color:var(--mint)">Correct! +35 coins</div>
+        <p class="sub" style="color:#E7E3FA">Burna Boy released ‘Last Last’ in 2022 off his album <i>Love, Damini</i>.</p>
+      </div>
+
+      <div class="voucher" style="margin-top:22px">
+        <div class="vtop"><span>Airtime ready</span><span></span></div>
+        <div class="vamt" style="margin-bottom:4px">₦400</div>
+        <div class="vbar"><i style="width:92%"></i></div>
+        <div style="font-size:12px;font-weight:700">40 coins to ₦500. About 2 more right answers.</div>
+      </div>
+
+      <div class="glass rowline" style="margin-top:14px">
+        <div><b style="font-size:14px">⚡ Fast Fingers +5</b><div class="meta" style="margin-top:2px">🔥 3x Combo +10 coins</div></div>
+        <span style="color:var(--mint);font-weight:800;font-size:12px">Bonus</span>
+      </div>
+
+      <div style="margin-top:auto">
+        <button class="btn btn-y">Next question ▶</button>
+        <div class="footlinks" style="padding-top:14px"><span>📤 Share fact</span><span>🚩 Report</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 05 WRONG ANSWER + SAVE RUN -->
+  <div class="col" data-g="core">
+    <div class="lbl">05 · Miss (teach → rescue)</div>
+    <div class="phone"><div class="aurora calm"></div><div class="scr">
+      <div class="pills" style="margin-top:0">
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="c"></i><i></i><i></i><i></i><i></i>
+      </div>
+
+      <h2 class="big" style="margin-top:22px">So close. It’s fermentation.</h2>
+      <div class="glass" style="margin-top:16px">
+        <div style="font-size:12px;font-weight:700;color:var(--coral);margin-bottom:8px">You picked smoke roasting</div>
+        <p style="font-size:14px;line-height:1.5;color:#E7E3FA">Ofada rice gets its distinctive aroma from being soaked and left to ferment before parboiling and milling.</p>
+      </div>
+
+      <div style="margin-top:auto">
+        <div class="glass" style="margin-bottom:0;border-color:rgba(255,200,50,.35)">
+          <div class="rowline"><b style="font-size:15px">Save this run?</b><span style="color:var(--gold);font-weight:800;font-size:14px">6s</span></div>
+          <p class="meta" style="margin-top:6px;line-height:1.45">Keep your heart and get a fresh question at Level 16. Once per run.</p>
+          <div style="height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:62%;background:linear-gradient(90deg,var(--gold),var(--gold2))"></i></div>
+        </div>
+        <button class="btn btn-y">💓 Save my run for 50 coins</button>
+        <div style="text-align:center;margin-top:14px;font-size:13px;font-weight:700;color:var(--mute)">End run</div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 06 LEADERBOARD -->
+  <div class="col" data-g="social">
+    <div class="lbl">06 · Leaderboard (This week)</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="top" style="margin-bottom:6px"><h2 class="big" style="font-size:26px">This week</h2><span class="meta">Close</span></div>
+      <p class="meta" style="margin-bottom:14px">Top 3 win airtime · Resets in 4d 6h</p>
+
+      <div class="payout" style="margin-top:0;border-color:rgba(255,200,50,.35)"><div><b>🥇 Abraham E.</b><small>2,990 coins</small></div><span class="amt">₦2,000</span></div>
+      <div class="payout"><div><b>🥈 Fatimoh M.</b><small>2,450 coins</small></div><span class="amt">₦1,000</span></div>
+      <div class="payout"><div><b>🥉 Mashiyyat E.</b><small>2,325 coins</small></div><span class="amt">₦500</span></div>
+
+      <div style="margin-top:12px">
+        <div class="lbrow"><span class="rk">4</span><span class="nm">Ezra</span><span class="meta">1,200</span></div>
+        <div class="lbrow"><span class="rk">5</span><span class="nm">Abraham U.</span><span class="meta">840</span></div>
+        <div class="lbrow"><span class="rk">6</span><span class="nm">Simon O.</span><span class="meta">535</span></div>
+        <div class="lbrow"><span class="rk">7</span><span class="nm">Ukwubile F.</span><span class="meta">475</span></div>
+      </div>
+
+      <div class="sticky-me">
+        <div class="r1"><span>8 · You</span><span>340</span></div>
+        <small>136 more coins to pass Ukwubile</small>
+      </div>
+      <button class="btn btn-y">Play to climb</button>
+    </div></div>
+  </div>
+
+  <!-- 07 MY REWARDS -->
+  <div class="col" data-g="social">
+    <div class="lbl">07 · My rewards</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="top"><h2 class="big" style="font-size:26px">My rewards</h2><span class="meta">Close</span></div>
+      <div class="voucher" style="margin-top:0">
+        <div class="vtop"><span>Ready to redeem</span><span></span></div>
+        <div class="vamt" style="margin-bottom:2px">₦400</div>
+        <div style="font-size:12px;font-weight:700">Uses 2,000 of your 2,460 coins</div>
+        <button class="vcta">Redeem ₦400 airtime</button>
+      </div>
+
+      <div class="glass rowline">
+        <div><div class="meta">Send to</div><b style="font-size:14px">0803 •••• 419 · MTN</b></div>
+        <span style="color:var(--gold);font-weight:800;font-size:12px">Change</span>
+      </div>
+
+      <div style="margin-top:22px;font-size:14px;font-weight:800">History</div>
+      <div class="payout">
+        <div><b>₦2,000 MTN</b><small>Weekly prize · 1st place</small></div>
+        <div style="text-align:right"><span style="color:var(--mint);font-weight:800;font-size:12px;display:block">Sent</span><small style="color:var(--gold);font-weight:700">Share card</small></div>
+      </div>
+      <div class="payout">
+        <div><b>₦100 MTN</b><small>Redeemed · 3d ago</small></div>
+        <div style="text-align:right"><span style="color:var(--mint);font-weight:800;font-size:12px;display:block">Sent</span><small style="color:var(--gold);font-weight:700">Share card</small></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 08 ADMIN -->
+  <div class="col" data-g="social">
+    <div class="lbl">08 · Admin</div>
+    <div class="phone"><div class="aurora calm"></div><div class="scr">
+      <div class="top"><h2 class="big" style="font-size:26px">Admin</h2><span class="meta">Close</span></div>
+      <div class="voucher" style="margin-top:0">
+        <div class="vtop"><span>Pending payouts</span><span>Needs action</span></div>
+        <div class="vamt" style="margin-bottom:4px">₦400</div>
+        <button class="vcta">Review payouts</button>
+      </div>
+
+      <div class="stats2">
+        <div class="st"><b>35</b><span>Total users</span></div>
+        <div class="st"><b>4</b><span>Active in 24h</span></div>
+        <div class="st"><b>905</b><span>Runs played</span></div>
+        <div class="st"><b>₦10,200</b><span>Paid out</span></div>
+      </div>
+
+      <div class="stats3">
+        <div class="st" style="text-align:center;padding:12px 6px"><b style="font-size:12px">Reports</b></div>
+        <div class="st" style="text-align:center;padding:12px 6px"><b style="font-size:12px">Feedback</b></div>
+        <div class="st" style="text-align:center;padding:12px 6px"><b style="font-size:12px">Bank</b></div>
+      </div>
+
+      <div style="margin-top:18px;font-size:14px;font-weight:800">Recent activity</div>
+      <div class="act"><div><b>Ukwubile F.</b><small>Redeemed airtime · 5:05 PM</small></div><b style="color:var(--coral)">-1,000</b></div>
+      <div class="act"><div><b>Ukwubile F.</b><small>Daily login · 5:03 PM</small></div><b style="color:var(--mint)">+40</b></div>
+      <div class="act" style="border:0"><div><b>Abraham E.</b><small>Redeemed airtime · 9:25 AM</small></div><b style="color:var(--coral)">-500</b></div>
+    </div></div>
+  </div>
+</div>
+
+<script>
+function filt(g, btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  document.querySelectorAll('.col').forEach(c=>{
+    c.classList.toggle('hidden', g!=='all' && c.dataset.g!==g);
+  });
+}
+</script>
+</body>
+</html>

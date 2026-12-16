@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3Via Redesign Preview — Landing & Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0718; --ink:#F6F3FF; --mute:#A39CC2; --line:rgba(255,255,255,.08);
+    --card:rgba(255,255,255,.04); --gold:#FFC83D; --coral:#FF6B4A; --mint:#2EE6A6; --violet:#7C5CFF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:#05030D;color:var(--ink);padding:40px 20px 80px}
+  h1.page{font-family:'Bricolage Grotesque';text-align:center;font-size:28px;margin-bottom:6px}
+  p.sub{text-align:center;color:var(--mute);font-size:14px;margin-bottom:36px}
+  .row{display:flex;gap:48px;justify-content:center;flex-wrap:wrap}
+  .label{text-align:center;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:12px;font-weight:600}
+  .phone{width:390px;height:844px;border-radius:48px;background:var(--bg);border:10px solid #1A1630;overflow:hidden;position:relative;box-shadow:0 40px 100px rgba(124,92,255,.25)}
+  .scroll{height:100%;overflow-y:auto;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  .glow{position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(420px 300px at 85% -5%, rgba(124,92,255,.35), transparent 60%),
+    radial-gradient(360px 280px at -10% 40%, rgba(255,107,74,.18), transparent 60%)}
+  .wrap{position:relative;padding:18px 20px 32px}
+  .status{display:flex;justify-content:space-between;font-size:13px;font-weight:600;padding:4px 6px 14px;opacity:.9}
+  .logo{font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;letter-spacing:-.02em}
+  .logo b{background:linear-gradient(90deg,var(--gold),var(--coral));-webkit-background-clip:text;color:transparent}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600}
+  .live{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(46,230,166,.15)}
+  .hero h2{font-family:'Bricolage Grotesque';font-size:44px;line-height:1;letter-spacing:-.03em;font-weight:800;margin:18px 0 14px}
+  .hero h2 em{font-style:normal;background:linear-gradient(90deg,var(--gold),var(--coral));-webkit-background-clip:text;color:transparent}
+  .hero p{color:var(--mute);font-size:15px;line-height:1.5}
+  .qcard{margin:24px 0 16px;padding:18px;border-radius:24px;background:linear-gradient(160deg,rgba(124,92,255,.18),rgba(255,255,255,.03));border:1px solid rgba(124,92,255,.35);transform:rotate(-1.5deg)}
+  .qmeta{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+  .qtext{font-family:'Bricolage Grotesque';font-size:19px;font-weight:700;line-height:1.25;margin-bottom:14px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opt{padding:12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;font-weight:600}
+  .opt.ok{background:rgba(46,230,166,.15);border-color:var(--mint);color:var(--mint)}
+  .cta{display:block;width:100%;padding:18px;border:0;border-radius:18px;font-weight:800;font-size:16px;color:#1A0E00;background:linear-gradient(90deg,var(--gold),#FF9F45);box-shadow:0 12px 30px rgba(255,200,61,.3);margin-top:8px}
+  .ghost{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;border-radius:18px;background:#fff;color:#1F1F1F;font-weight:600;font-size:14px;margin-top:10px}
+  .tiny{text-align:center;font-size:12px;color:var(--mute);margin-top:10px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:24px 0}
+  .stat{padding:14px 10px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
+  .stat b{display:block;font-family:'Bricolage Grotesque';font-size:20px}
+  .stat span{font-size:11px;color:var(--mute)}
+  .proof{padding:14px 16px;border-radius:18px;background:rgba(46,230,166,.07);border:1px solid rgba(46,230,166,.2)}
+  .proof h4{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mint);margin-bottom:8px}
+  .proof li{list-style:none;display:flex;justify-content:space-between;font-size:13px;padding:5px 0;color:#DCD7F2}
+  .proof li i{font-style:normal;color:var(--mute);font-size:12px}
+  .cats{display:flex;gap:8px;overflow:hidden;margin-top:20px;mask-image:linear-gradient(90deg,#000 80%,transparent)}
+  .cat{flex:none;padding:8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600}
+
+  /* home */
+  .who{display:flex;align-items:center;gap:12px}
+  .av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--violet),var(--coral));display:grid;place-items:center;font-weight:800;border:2px solid rgba(255,255,255,.2)}
+  .who small{display:block;font-size:12px;color:var(--mute)}
+  .who strong{font-size:15px}
+  .chips{display:flex;gap:6px}
+  .chip{padding:7px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700}
+  .chip.coin{color:var(--gold)} .chip.heart{color:#FF5C7A}
+  .climb{margin-top:18px;padding:22px;border-radius:28px;background:
+    radial-gradient(260px 160px at 100% 0%, rgba(255,200,61,.25), transparent 60%),
+    linear-gradient(160deg,#2A1B5E,#160F33);border:1px solid rgba(255,255,255,.1);position:relative;overflow:hidden}
+  .climb .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .climb h3{font-family:'Bricolage Grotesque';font-size:30px;font-weight:800;letter-spacing:-.02em;margin:6px 0 4px}
+  .climb p{font-size:13px;color:#CFC8EE}
+  .ladder{display:flex;gap:4px;margin:18px 0}
+  .ladder i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.1)}
+  .ladder i.d{background:var(--mint)} .ladder i.c{background:var(--gold);box-shadow:0 0 12px var(--gold)}
+  .ladder i.cp{outline:2px solid rgba(255,255,255,.35);outline-offset:1px}
+  .play{width:100%;padding:18px;border:0;border-radius:18px;font-weight:800;font-size:17px;color:#1A0E00;background:linear-gradient(90deg,var(--gold),#FF9F45);display:flex;justify-content:space-between;align-items:center;box-shadow:0 12px 30px rgba(255,200,61,.3)}
+  .goal{margin-top:14px;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+  .goal .t{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:10px}
+  .goal .t span{color:var(--gold)}
+  .bar{height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bar i{display:block;height:100%;width:78%;background:linear-gradient(90deg,var(--gold),var(--coral));border-radius:6px}
+  .goal small{display:block;margin-top:8px;font-size:12px;color:var(--mute)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .tile{padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line);min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+  .tile .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px}
+  .tile b{font-size:15px;display:block;margin-top:10px}
+  .tile small{font-size:12px;color:var(--mute)}
+  .tile .badge{align-self:flex-start;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;margin-top:6px}
+  .sec{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px}
+  .sec h5{font-family:'Bricolage Grotesque';font-size:18px}
+  .sec a{font-size:12px;color:var(--mute);text-decoration:none}
+  .lb li{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;font-size:14px}
+  .lb li.me{background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.25)}
+  .lb .r{width:22px;color:var(--mute);font-weight:700}
+  .lb .n{flex:1;font-weight:600}
+  .lb .s{color:var(--gold);font-weight:700}
+  .nav{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-around;padding:12px;border-radius:24px;background:rgba(20,15,40,.85);backdrop-filter:blur(16px);border:1px solid var(--line);font-size:11px;color:var(--mute);font-weight:600}
+  .nav div{display:flex;flex-direction:column;align-items:center;gap:3px}
+  .nav .on{color:var(--gold)}
+  .notes{max-width:900px;margin:48px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .note{padding:20px;border-radius:20px;background:#0F0B22;border:1px solid var(--line);font-size:13px;line-height:1.6;color:#CFC8EE}
+  .note h6{font-family:'Bricolage Grotesque';font-size:16px;color:var(--ink);margin-bottom:8px}
+  @media(max-width:860px){.notes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1 class="page">3Via — Redesign Preview</h1>
+<p class="sub">Landing page (signed out) and Home (signed in) · mobile-first · dark “night quiz show” aesthetic</p>
+
+<div class="row">
+  <!-- LANDING -->
+  <div>
+    <div class="label">01 · Landing (signed out)</div>
+    <div class="phone"><div class="glow"></div><div class="scroll"><div class="wrap">
+      <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+      <div class="top">
+        <div class="logo">3<b>Via</b></div>
+        <span class="pill"><span class="live"></span> 47 playing now</span>
+      </div>
+
+      <div class="hero">
+        <span class="pill">🇳🇬 Nigeria’s smartest game</span>
+        <h2>Know stuff.<br><em>Get paid.</em></h2>
+        <p>Climb the trivia ladder, learn something new every question, and turn your brainpower into real airtime.</p>
+      </div>
+
+      <div class="qcard">
+        <div class="qmeta"><span>🍲 Food & Drinks</span><span>Try one →</span></div>
+        <div class="qtext">What dried flower is used to brew Zobo?</div>
+        <div class="opts">
+          <div class="opt">Jasmine</div><div class="opt ok">Hibiscus ✓</div>
+          <div class="opt">Lavender</div><div class="opt">Chamomile</div>
+        </div>
+      </div>
+
+      <button class="cta">▶ Play 3 free questions</button>
+      <div class="ghost"><span style="font-weight:800;color:#4285F4">G</span> Continue with Google</div>
+      <div class="tiny">No sign-up needed to try · earn up to 🪙30 starter coins</div>
+
+      <div class="stats">
+        <div class="stat"><b>2,200+</b><span>questions</span></div>
+        <div class="stat"><b>19</b><span>categories</span></div>
+        <div class="stat"><b>₦100</b><span>= 500 coins</span></div>
+      </div>
+
+      <div class="proof">
+        <h4>✅ Recently paid out</h4>
+        <ul>
+          <li><span>Tolu (Lagos) · ₦100 MTN</span><i>2h ago</i></li>
+          <li><span>Chidi (Enugu) · ₦200 Airtel</span><i>5h ago</i></li>
+        </ul>
+      </div>
+
+      <div class="cats">
+        <span class="cat">⚽ Football</span><span class="cat">🇳🇬 Naija Culture</span><span class="cat">🎵 Music</span><span class="cat">🎬 Movies</span><span class="cat">🔬 Science</span>
+      </div>
+    </div></div></div>
+  </div>
+
+  <!-- HOME -->
+  <div>
+    <div class="label">02 · Home (signed in)</div>
+    <div class="phone"><div class="glow"></div><div class="scroll"><div class="wrap" style="padding-bottom:100px">
+      <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+      <div class="top">
+        <div class="who"><div class="av">A</div><div><small>Good evening 👋</small><strong>Ada · ⚡ Sharp Guy</strong></div></div>
+        <div class="chips"><span class="chip heart">❤️ 4</span><span class="chip coin">🪙 390</span></div>
+      </div>
+
+      <div class="climb">
+        <div class="tag">🔥 4-day streak · keep it alive</div>
+        <h3>Continue at Level 11</h3>
+        <p>Your best: Level 13 · 2 away from a new record</p>
+        <div class="ladder">
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d cp"></i>
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d cp"></i>
+          <i class="c"></i><i></i><i></i><i></i><i class="cp"></i>
+        </div>
+        <button class="play"><span>▶ Play now</span><span style="font-size:13px;opacity:.75">+55 🪙 next</span></button>
+      </div>
+
+      <div class="goal">
+        <div class="t">Next airtime reward <span>390 / 500 🪙</span></div>
+        <div class="bar"><i></i></div>
+        <small>Only 110 coins to ₦100 airtime — about 3 correct answers.</small>
+      </div>
+
+      <div class="grid2">
+        <div class="tile">
+          <div class="ic" style="background:rgba(255,200,61,.15)">📅</div>
+          <div><b>Daily Challenge</b><small>5 questions · same for all</small></div>
+          <span class="badge" style="background:rgba(46,230,166,.15);color:var(--mint)">New today</span>
+        </div>
+        <div class="tile">
+          <div class="ic" style="background:rgba(124,92,255,.2)">⚔️</div>
+          <div><b>Challenge a friend</b><small>Beat their score</small></div>
+          <span class="badge" style="background:rgba(255,107,74,.15);color:var(--coral)">+100 🪙 invite</span>
+        </div>
+      </div>
+
+      <div class="sec"><h5>This week</h5><a href="#">Full leaderboard →</a></div>
+      <ul class="lb">
+        <li><span class="r">🥇</span><span class="n">Tolu</span><span class="s">2,140</span></li>
+        <li><span class="r">🥈</span><span class="n">Ibrahim</span><span class="s">1,980</span></li>
+        <li class="me"><span class="r">7</span><span class="n">You · 35 behind #6</span><span class="s">1,205</span></li>
+      </ul>
+    </div></div>
+      <div class="nav">
+        <div class="on">🏠<span>Home</span></div><div>🏆<span>Ranks</span></div><div>🎁<span>Invite</span></div><div>🪙<span>Wallet</span></div><div>👤<span>Me</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="note"><h6>Landing: what changed & why</h6>
+    • One promise, 4 words: <b>“Know stuff. Get paid.”</b><br>
+    • A tilted, already-answered sample question shows the game in 1 second (show, don’t tell).<br>
+    • Primary CTA is the <b>free trial</b>; Google sign-in is secondary to reduce friction.<br>
+    • Social proof stack: live player count, real payouts, scale stats.
+  </div>
+  <div class="note"><h6>Home: what changed & why</h6>
+    • One hero action: <b>Continue at Level X</b>, with the ladder and “2 away from a record” for goal-gradient pull.<br>
+    • <b>Airtime progress bar</b> turns coins into a tangible near goal.<br>
+    • Streak + hearts + coins always visible, but quiet.<br>
+    • Leaderboard shows <b>your position and gap</b>, not just the top 3.<br>
+    • Bottom tab bar replaces floating pills & clutter.
+  </div>
+</div>
+</body>
+</html>
