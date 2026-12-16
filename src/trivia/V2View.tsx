@@ -28,6 +28,18 @@ const CSS = `
 .v2-btn-gold { background: linear-gradient(90deg,#FFC832,#FFA62E); color: #140E2E; box-shadow: 0 12px 28px rgba(255,196,46,.28); }
 @keyframes v2-pop { 0% { transform: scale(.94); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .v2-pop { animation: v2-pop .26s ease-out; }
+html[data-trivia-v2="1"] .v2-sheet-box {
+  background:
+    radial-gradient(320px 220px at 90% 0%, rgba(124,92,255,.28), transparent 62%),
+    radial-gradient(280px 220px at 0% 100%, rgba(255,107,74,.14), transparent 60%),
+    #0C0822 !important;
+  border: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 28px 80px rgba(0,0,0,.65);
+}
+html[data-trivia-v2="1"] .v2-sheet-title {
+  font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  font-size: 1.35rem;
+}
 `;
 
 function LadderPills({ level, max }: { level: number; max: number }) {
@@ -67,6 +79,10 @@ export default function V2View(P: ViewProps) {
   const [saveDeclined, setSaveDeclined] = useState(false);
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const confettiFor = useRef<typeof result>(null);
+  useEffect(() => {
+    document.documentElement.dataset.triviaV2 = '1';
+    return () => { delete document.documentElement.dataset.triviaV2; };
+  }, []);
 
   useEffect(() => {
     if (!result || confettiFor.current === result) return;

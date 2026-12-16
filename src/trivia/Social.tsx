@@ -21,10 +21,13 @@ function useCountdown(endsAt?: number) {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
 
-export function LeaderboardSheet({ onClose, token, currentUserId, flash, onChallenge }: {
+export function LeaderboardSheet({ onClose, token, currentUserId, currentUserName, isV2, onPlay, flash, onChallenge }: {
   onClose: () => void;
   token?: string | null;
   currentUserId?: string;
+  currentUserName?: string;
+  isV2?: boolean;
+  onPlay?: () => void;
   flash?: (m: string) => void;
   onChallenge?: (target: DuelTarget) => void;
 }) {
@@ -60,7 +63,52 @@ export function LeaderboardSheet({ onClose, token, currentUserId, flash, onChall
       {loading && <p className="text-white/50 text-sm">Loading…</p>}
       {!loading && rows.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
       {period === 'states' && <p className="text-xs text-white/60 mb-2">Weekly State Wars · resets in {left}</p>}
-      {rows.map((l, i) => (
+      {isV2 && period === 'week' ? (
+        <div className="grid gap-2">
+          {rows.slice(0, 3).map((l, i) => (
+            <div key={i} className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'}`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-lg">{['🥇', '🥈', '🥉'][i]}</span>
+                <div className="min-w-0">
+                  <div className="font-bold text-sm truncate">{l.name}</div>
+                  <div className="text-xs text-[#A69FC9]">{(l.score ?? 0).toLocaleString()} coins</div>
+                </div>
+              </div>
+              <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{prizes[i] ? `₦${prizes[i].toLocaleString()}` : `🪙${l.score}`}</span>
+            </div>
+          ))}
+          {rows.slice(3).map((l, i) => (
+            <div key={i + 3} className="flex items-center justify-between px-2 py-2 text-sm border-b border-white/10">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-6 text-xs font-bold text-[#A69FC9]">{i + 4}</span>
+                <span className="truncate font-semibold">{l.name}</span>
+              </div>
+              <span className="text-xs font-bold text-[#A69FC9]">{(l.score ?? 0).toLocaleString()}</span>
+            </div>
+          ))}
+          {(() => {
+            if (!currentUserName) return null;
+            const myIdx = rows.findIndex(r => r.name === currentUserName);
+            const above = myIdx > 0 ? rows[myIdx - 1] : null;
+            const me = myIdx >= 0 ? rows[myIdx] : null;
+            const gap = above && me ? Math.max(1, (above.score ?? 0) - (me.score ?? 0) + 1) : null;
+            return (
+              <div className="mt-3">
+                <div className="p-4 rounded-[20px] bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                  <div className="flex justify-between font-extrabold text-sm">
+                    <span>{myIdx >= 0 ? `${myIdx + 1} · You` : 'You'}</span>
+                    <span>{me ? (me.score ?? 0).toLocaleString() : '—'}</span>
+                  </div>
+                  <div className="text-xs font-bold opacity-85 mt-1">
+                    {gap && above ? `${gap.toLocaleString()} more coins to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1 this week! Defend your lead.' : 'Play a run to climb onto this week’s board!'}
+                  </div>
+                </div>
+                {onPlay && <button onClick={onPlay} className="mt-2.5 w-full min-h-[48px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Play to climb</button>}
+              </div>
+            );
+          })()}
+        </div>
+      ) : rows.map((l, i) => (
         <div key={i} className="flex items-center gap-3 py-2 border-b border-white/10">
           <span className="w-6 text-white/50">{['🥇', '🥈', '🥉'][i] || i + 1}</span>
           {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-8 h-8" />}
@@ -125,11 +173,36 @@ export async function shareText(text: string, url: string, file?: File) {
   return 'whatsapp';
 }
 
-export function InviteSheet({ user, onClose, flash }: { user: TUser; onClose: () => void; flash: (m: string) => void }) {
+export function InviteSheet({ user, isV2, onClose, flash }: { user: TUser; isV2?: boolean; onClose: () => void; flash: (m: string) => void }) {
   const link = inviteLink(user);
   const msg = `🧠 Join me on 3VIA, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
   const copy = async () => { try { await navigator.clipboard.writeText(link); flash('Link copied!'); } catch { flash(link); } };
+  const waMsg = `I dey play 3VIA and winning airtime. You fit beat me? ${link}`;
+  if (isV2) {
+    return (
+      <Sheet title="Invite friends" onClose={onClose}>
+        <div className="p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+          <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 100 coins.<br />So does your friend.</div>
+          <p className="mt-2 text-xs font-bold opacity-85">Paid when they answer 3 questions correctly.</p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referrals}</div><div className="text-xs text-[#A69FC9]">Friends joined</div></div>
+          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referralCoins.toLocaleString()}</div><div className="text-xs text-[#A69FC9]">Coins earned</div></div>
+        </div>
+        <div className="mt-3 rounded-[18px] bg-white/[0.06] border border-white/10 p-4">
+          <div className="text-[11px] font-bold text-[#A69FC9] mb-1">Your message</div>
+          <div className="text-sm font-bold leading-snug">I dey play 3VIA and winning airtime. You fit beat me?</div>
+          <div className="mt-2 text-xs font-semibold text-[#2EE6A6] break-all">{link}</div>
+        </div>
+        <p className="mt-2 text-[11px] text-[#A69FC9]">Up to 20 friends a day.</p>
+        <div className="mt-4 grid gap-2.5">
+          <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank')} className="min-h-[50px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Share on WhatsApp</button>
+          <button onClick={copy} className="min-h-[48px] rounded-[16px] bg-white/[0.06] border border-white/15 font-bold text-sm">Copy link</button>
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <Sheet title="Invite friends" onClose={onClose}>
       <p className="text-sm text-white/70">You and your friend each get <b className="text-amber-300">🪙100</b> once they answer {3} questions correctly. Up to 20 friends a day.</p>

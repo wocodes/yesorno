@@ -37,7 +37,7 @@ async function adminApi<T>(action: string, token: string, body?: unknown): Promi
   return data;
 }
 
-export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null; token: string | null; onClose: () => void; flash: (m: string) => void }) {
+export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser | null; token: string | null; isV2?: boolean; onClose: () => void; flash: (m: string) => void }) {
   const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats'>('analytics');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -210,6 +210,16 @@ export function AdminPanel({ user, token, onClose, flash }: { user: TUser | null
 
           {tab === 'analytics' && analytics && (
             <div className="grid gap-3 text-xs">
+              {isV2 && (
+                <div className="p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                  <div className="flex justify-between text-xs font-extrabold opacity-85">
+                    <span>Pending payouts</span>
+                    <span>{analytics.kpis.pendingNaira > 0 ? 'Needs action' : 'All clear ✓'}</span>
+                  </div>
+                  <div className="v2-font-disp text-4xl font-extrabold leading-none my-1.5">₦{analytics.kpis.pendingNaira.toLocaleString()}</div>
+                  <button onClick={() => setTab('payouts')} className="mt-2.5 w-full min-h-[42px] rounded-xl bg-[#140E2E] text-white font-extrabold text-xs">Review payouts</button>
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base">{analytics.kpis.totalUsers}</div><div className="text-[10px] text-white/50">Total Users</div></div>
                 <div className="rounded-xl bg-white/10 py-2.5"><div className="font-black text-base text-emerald-300">{analytics.kpis.active24h}</div><div className="text-[10px] text-white/50">Active 24h</div></div>

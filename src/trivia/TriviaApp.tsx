@@ -429,14 +429,14 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
       <div className="w-full max-w-md bg-slate-900 text-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-3"><h3 className="text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
+        <div className="flex justify-between items-center mb-3"><h3 className="v2-sheet-title text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
         {children}
       </div>
     </div>
   );
 }
 
-function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; user: TUser; onDone: (u: TUser, naira: number, network: string) => void; onHistory: () => void; onClose: () => void }) {
+function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: string; user: TUser; isV2?: boolean; onDone: (u: TUser, naira: number, network: string) => void; onHistory: () => void; onClose: () => void }) {
   const recentPhones = user.rewardPhones || [];
   const [phone, setPhone] = useState(() => recentPhones[0]?.phone || '');
   const [network, setNetwork] = useState(() => recentPhones[0]?.network || 'MTN');
@@ -450,10 +450,26 @@ function Redeem({ token, user, onDone, onHistory, onClose }: { token: string; us
     catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
+  const readyNaira = maxPacks * NAIRA_PER_500;
   return (
-    <Sheet title="Redeem airtime" onClose={onClose}>
-      <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
-      <AirtimeProgress coins={user.coins} className="mt-2" />
+    <Sheet title={isV2 ? 'My rewards' : 'Redeem airtime'} onClose={onClose}>
+      {isV2 ? (
+        <div className="mb-3 p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+          <div className="flex justify-between text-xs font-extrabold opacity-80">
+            <span>{readyNaira > 0 ? 'Ready to redeem' : 'Next airtime reward'}</span>
+            <button onClick={onHistory} className="underline font-extrabold">History →</button>
+          </div>
+          <div className="v2-font-disp text-4xl font-extrabold leading-none my-1.5">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
+          <div className="text-xs font-bold opacity-85">
+            {readyNaira > 0 ? `Uses ${(maxPacks * 500).toLocaleString()} of your ${user.coins.toLocaleString()} coins` : `${500 - user.coins} more coins to unlock ₦100`}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+          <AirtimeProgress coins={user.coins} className="mt-2" />
+        </>
+      )}
       <RecentPayoutsFeed compact />
       {maxPacks < 1 ? null : (
         <div className="mt-4 grid gap-3">
@@ -789,6 +805,9 @@ function Overlays({ P }: { P: ViewProps }) {
     <>
       {panel === 'leaders' && (
         <LeaderboardSheet
+          isV2={P.theme === 'v2' && !!user?.isAdmin}
+          currentUserName={user?.name}
+          onPlay={() => { setPanel(null); P.start(); }}
           onClose={() => setPanel(null)}
           token={token}
           currentUserId={user?.id}
@@ -799,8 +818,8 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'friends' && user && token && <FriendsSheet token={token} user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'askFriend' && user && token && run && <AskFriendSheet token={token} user={user} run={run} onRun={onRun} onClose={() => setPanel(null)} onOpenFriends={() => setPanel('friends')} flash={flash} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'invite' && user && <InviteSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'redeem' && user && <Redeem token={token!} user={user} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
+      {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2' && !!user.isAdmin} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'redeem' && user && <Redeem token={token!} user={user} isV2={P.theme === 'v2' && !!user.isAdmin} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
@@ -818,7 +837,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'guide' && user && <GuideSheet user={user} onFeedback={() => setPanel('feedback')} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'admin' && <AdminPanel user={user} token={token} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'admin' && <AdminPanel user={user} token={token} isV2={P.theme === 'v2' && !!user?.isAdmin} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'settings' && <SettingsSheet theme={P.theme} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
       {v2 ? (
         <AnimatePresence mode="wait">
