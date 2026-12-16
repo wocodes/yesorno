@@ -337,7 +337,7 @@ export default function V2View(P: ViewProps) {
 
         {/* 02 · HOME */}
         {!showLanding && user && !q && !runOver && (
-          <section className="flex-1 flex flex-col v2-pop">
+          <section className="flex-1 flex flex-col pb-24 v2-pop">
             {!P.notifyOn && !dismissedNotify && (
               <div className="mb-3 rounded-2xl border border-[#FFC832]/35 bg-[#FFC832]/10 p-3.5 text-left">
                 <div className="flex items-start justify-between gap-2">
@@ -492,13 +492,11 @@ export default function V2View(P: ViewProps) {
               </div>
             </div>
 
-            <div className="mt-auto pt-6 flex items-center justify-between text-xs font-bold text-[#CBC5E8]">
-              <button onClick={openLeaders} className="py-2 inline-flex items-center gap-1.5 hover:text-[#FFC832]"><Trophy className="w-3.5 h-3.5 text-[#FFC832]" />Ranks</button>
-              {user.isAdmin && (
-                <button onClick={() => setPreviewLanding(true)} className="py-2 text-white/40 hover:text-white/80">👁️ Landing</button>
-              )}
-              <button onClick={() => setPanel('invite')} className="py-2 inline-flex items-center gap-1.5 hover:text-[#FFC832]"><Gift className="w-3.5 h-3.5 text-[#2EE6A6]" />Invite · +100</button>
-            </div>
+            {user.isAdmin && (
+              <div className="mt-4 flex justify-center text-xs font-bold">
+                <button onClick={() => setPreviewLanding(true)} className="py-1.5 px-3 rounded-full text-white/40 hover:text-white/80 transition">👁️ Preview Landing</button>
+              </div>
+            )}
           </section>
         )}
 
@@ -712,6 +710,49 @@ export default function V2View(P: ViewProps) {
           </section>
         )}
       </div>
+
+      {/* Sticky Frosted-Glass Bottom Dock (Home only) */}
+      {!showLanding && user && !q && !runOver && (
+        <nav
+          aria-label="Quick navigation"
+          className="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+        >
+          <div className="pointer-events-auto max-w-[440px] mx-auto grid grid-cols-4 gap-1 p-1.5 rounded-[24px] bg-[#120D2D]/85 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.6)]">
+            <button
+              onClick={() => { tap(10); openLeaders(); }}
+              className="flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+            >
+              <Trophy className="w-[18px] h-[18px] text-[#FFC832]" />
+              <span className="text-[11px] font-bold leading-none">Ranks</span>
+            </button>
+            <button
+              onClick={() => { tap(10); setPanel('invite'); }}
+              className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+            >
+              <span className="absolute top-1 right-2 px-1.5 py-[1px] rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-[9px] font-extrabold leading-tight">+100</span>
+              <Gift className="w-[18px] h-[18px] text-[#2EE6A6]" />
+              <span className="text-[11px] font-bold leading-none">Invite</span>
+            </button>
+            <button
+              onClick={() => { tap(10); setPanel('friends'); }}
+              className="flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+            >
+              <Users className="w-[18px] h-[18px] text-[#B8A6FF]" />
+              <span className="text-[11px] font-bold leading-none">Friends</span>
+            </button>
+            <button
+              onClick={() => { tap(10); setPanel('redeem'); }}
+              className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+            >
+              {readyNaira > 0 && (
+                <span className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-[#FFC832] shadow-[0_0_8px_#FFC832]" />
+              )}
+              <Smartphone className="w-[18px] h-[18px] text-[#FFC832]" />
+              <span className="text-[11px] font-bold leading-none">Rewards</span>
+            </button>
+          </div>
+        </nav>
+      )}
 
       <Overlays P={P} />
     </div>
