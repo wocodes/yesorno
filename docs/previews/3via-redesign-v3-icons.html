@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3Via v3 Preview — Subtle Icons & Clipped Card Watermarks</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#09061A; --ink:#F7F5FF; --mute:#A69FC9; --line:rgba(255,255,255,.11);
+    --glass:rgba(255,255,255,.055); --gold:#FFC832; --gold2:#FFA62E; --gold-ink:#140E2E;
+    --mint:#2EE6A6; --coral:#FF6B6B; --violet:#7C5CFF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:#04020C;color:var(--ink);padding:36px 20px 80px}
+  .hdr{text-align:center;max-width:740px;margin:0 auto 30px}
+  .hdr h1{font-family:'Bricolage Grotesque';font-size:28px;font-weight:800;letter-spacing:-.02em}
+  .hdr p{color:var(--mute);font-size:14px;margin-top:6px;line-height:1.5}
+  .grid{display:flex;flex-wrap:wrap;gap:34px;justify-content:center}
+  .col{display:flex;flex-direction:column;align-items:center}
+  .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:10px;font-weight:700}
+  .phone{width:375px;height:812px;border-radius:46px;background:var(--bg);border:9px solid #1A1536;overflow:hidden;position:relative;box-shadow:0 36px 96px rgba(124,92,255,.22)}
+  .aurora{position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(360px 280px at 88% -4%, rgba(124,92,255,.38), transparent 62%),
+    radial-gradient(320px 260px at -8% 42%, rgba(255,107,74,.20), transparent 60%),
+    radial-gradient(300px 240px at 70% 102%, rgba(46,230,166,.13), transparent 62%)}
+  .scr{position:relative;z-index:1;height:100%;overflow-y:auto;padding:20px 20px 26px;display:flex;flex-direction:column;scrollbar-width:none}
+  .scr::-webkit-scrollbar{display:none}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .brand{font-family:'Bricolage Grotesque';font-weight:800;font-size:23px;letter-spacing:-.02em}
+  .brand b{background:linear-gradient(90deg,var(--gold),#FF7A59);-webkit-background-clip:text;color:transparent}
+  .meta{font-size:12px;color:var(--mute);font-weight:600}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:11px;font-weight:700;color:#DDD7FA;backdrop-filter:blur(12px)}
+  .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--violet),#FF7A59);border:2px solid rgba(255,200,50,.65);display:grid;place-items:center;font-weight:800;font-size:13px}
+  h2.big{font-family:'Bricolage Grotesque';font-size:29px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+
+  /* Icon helpers */
+  .ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ic-badge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none}
+  /* Clipped background watermark icon on card edge */
+  .wm{position:absolute;right:-14px;bottom:-16px;width:96px;height:96px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.085;transform:rotate(-12deg);pointer-events:none}
+  .wm-sm{right:-10px;bottom:-12px;width:68px;height:68px;opacity:.075}
+  .wm-gold{color:#140E2E;opacity:.11;width:112px;height:112px;right:-14px;bottom:-18px}
+
+  .voucher{margin-top:14px;padding:18px 20px;border-radius:24px;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#FFD447 0%,#FFB82E 60%,#FF9F38 100%);
+    color:var(--gold-ink);box-shadow:0 16px 38px rgba(255,190,46,.26)}
+  .voucher .vtop{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;opacity:.85;position:relative;z-index:1}
+  .voucher .vamt{font-family:'Bricolage Grotesque';font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:4px 0 12px;position:relative;z-index:1}
+  .voucher .dash{border-top:2px dashed rgba(20,14,46,.24);padding-top:10px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;position:relative;z-index:1}
+  .voucher .vbar{height:8px;border-radius:99px;background:rgba(20,14,46,.16);overflow:hidden;margin:8px 0;position:relative;z-index:1}
+  .voucher .vbar i{display:block;height:100%;background:var(--gold-ink);border-radius:99px}
+  .voucher .vcta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:13px;border-radius:14px;background:var(--gold-ink);color:#fff;font-weight:800;font-size:13px;border:0;position:relative;z-index:1}
+
+  .glass{margin-top:10px;padding:14px 16px;border-radius:20px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);position:relative;overflow:hidden}
+  .rowline{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+  .btn-y{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:16px;border-radius:18px;border:0;font-weight:800;font-size:16px;margin-top:12px;
+    background:linear-gradient(90deg,var(--gold),var(--gold2));color:var(--gold-ink);box-shadow:0 12px 28px rgba(255,196,46,.28)}
+  .pills{display:flex;gap:4px;margin-top:10px;position:relative;z-index:1}
+  .pills i{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.12)}
+  .pills i.d{background:linear-gradient(90deg,var(--mint),#5CF2C4)}
+  .pills i.c{background:var(--gold);height:10px;margin-top:-2px;box-shadow:0 0 12px rgba(255,200,50,.7)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .st{padding:14px;border-radius:18px;background:var(--glass);border:1px solid var(--line);position:relative;overflow:hidden}
+  .st b{font-family:'Bricolage Grotesque';display:block;font-size:22px;font-weight:800;position:relative;z-index:1}
+  .st span{font-size:11px;color:var(--mute);font-weight:600;position:relative;z-index:1}
+  .payout{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;border-radius:18px;background:var(--glass);border:1px solid var(--line);margin-top:8px;position:relative;overflow:hidden}
+  .payout b{display:block;font-size:14px;position:relative;z-index:1}
+  .payout small{color:var(--mute);font-size:12px;position:relative;z-index:1}
+  .payout .amt{font-family:'Bricolage Grotesque';font-size:16px;font-weight:800;color:var(--gold);position:relative;z-index:1}
+  .sticky-me{margin-top:auto;padding:14px 16px;border-radius:20px;background:linear-gradient(135deg,#FFD447,#FFA62E);color:var(--gold-ink);position:relative;overflow:hidden;box-shadow:0 12px 30px rgba(255,190,46,.24)}
+  .footlinks{margin-top:auto;padding-top:16px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#CBC5E8}
+  .footlinks span{display:inline-flex;align-items:center;gap:6px}
+  .act{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .act small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>3Via v3 — Crisp Icons & Clipped Card Watermarks</h1>
+  <p>Clean stroke icons replace noisy emojis, and large low-opacity icons (8–11%) sit softly clipped at the bottom-right edge of key cards for tactile depth without hurting readability.</p>
+</div>
+
+<div class="grid">
+  <!-- 01 HOME -->
+  <div class="col">
+    <div class="lbl">01 · Home (with watermarks)</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="top">
+        <div class="brand">3<b>Via</b></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill">
+            <svg class="ic" style="color:var(--gold)" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            11d ·
+            <svg class="ic" style="color:var(--coral)" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            4/5
+          </span>
+          <div class="av">W</div>
+        </div>
+      </div>
+
+      <h2 class="big">William, you’re 40 coins from ₦500.</h2>
+
+      <!-- Airtime Voucher with clipped Smartphone/Signal watermark -->
+      <div class="voucher">
+        <svg class="wm wm-gold" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/><path d="M9 7h6"/><path d="M9 11h4"/></svg>
+        <div class="vtop">
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <svg class="ic" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+            Airtime ready
+          </span>
+          <span>Redeem →</span>
+        </div>
+        <div class="vamt">₦400</div>
+        <div class="dash"><span>2,460 coins</span><span>500 coins = ₦100</span></div>
+      </div>
+
+      <!-- Ladder card with clipped Trophy watermark -->
+      <div class="glass">
+        <svg class="wm wm-sm" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <div class="rowline">
+          <b style="font-size:14px">Level 16 of 20</b>
+          <span class="meta">Best: 32</span>
+        </div>
+        <div class="pills">
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+          <i class="c"></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <button class="btn-y">
+        <svg class="ic" style="fill:currentColor" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        Play level 16
+      </button>
+
+      <!-- Daily Challenge with clipped Calendar watermark -->
+      <div class="glass">
+        <svg class="wm wm-sm" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+        <div class="rowline">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="ic-badge" style="background:rgba(255,200,50,.14);color:var(--gold)">
+              <svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            </div>
+            <div><b style="font-size:14px;display:block">Daily challenge</b><span class="meta">5 questions · 4d streak</span></div>
+          </div>
+          <span class="meta">→</span>
+        </div>
+      </div>
+
+      <!-- Friend Challenge with clipped Swords watermark -->
+      <div class="glass">
+        <svg class="wm wm-sm" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/></svg>
+        <div class="rowline">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="ic-badge" style="background:rgba(124,92,255,.18);color:#B8A6FF">
+              <svg class="ic" viewBox="0 0 24 24"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/></svg>
+            </div>
+            <div><b style="font-size:14px;display:block">Challenge a friend</b><span class="meta">Same 5 questions</span></div>
+          </div>
+          <span class="meta">→</span>
+        </div>
+      </div>
+
+      <!-- Mastery + Friends 2-col tiles with clipped watermarks -->
+      <div class="grid2">
+        <div class="st" style="padding:13px 14px">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          <div style="display:flex;align-items:center;gap:7px;position:relative;z-index:1">
+            <svg class="ic" style="color:var(--gold)" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <b style="font-size:13px">Mastery</b>
+          </div>
+          <span style="display:block;margin-top:3px">19 categories</span>
+        </div>
+        <div class="st" style="padding:13px 14px">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <div style="display:flex;align-items:center;gap:7px;position:relative;z-index:1">
+            <svg class="ic" style="color:var(--mint)" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <b style="font-size:13px">Friends</b>
+          </div>
+          <span style="display:block;margin-top:3px">Play & duel</span>
+        </div>
+      </div>
+
+      <div class="footlinks">
+        <span><svg class="ic" style="color:var(--gold)" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Ranks</span>
+        <span><svg class="ic" style="color:var(--mint)" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/></svg> Invite · +100</span>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 02 CORRECT ANSWER -->
+  <div class="col">
+    <div class="lbl">02 · Correct answer</div>
+    <div class="phone"><div class="aurora"></div><div class="scr">
+      <div class="pills" style="margin-top:0">
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i>
+        <i class="c"></i><i></i><i></i><i></i><i></i>
+      </div>
+
+      <div style="text-align:center;margin-top:24px">
+        <div style="display:inline-flex;align-items:center;gap:8px;font-family:'Bricolage Grotesque';font-size:30px;font-weight:800;color:var(--mint)">
+          <svg class="ic" style="width:28px;height:28px" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          Correct! +35
+        </div>
+        <p class="meta" style="margin-top:8px;color:#E7E3FA;line-height:1.45">Burna Boy released ‘Last Last’ in 2022 off his album <i>Love, Damini</i>.</p>
+      </div>
+
+      <div class="voucher" style="margin-top:22px">
+        <svg class="wm wm-gold" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <div class="vtop"><span>Airtime ready</span><span>92%</span></div>
+        <div class="vamt" style="margin-bottom:4px">₦400</div>
+        <div class="vbar"><i style="width:92%"></i></div>
+        <div style="font-size:12px;font-weight:700;position:relative;z-index:1">40 coins to ₦500. About 2 more right answers.</div>
+      </div>
+
+      <div class="glass" style="margin-top:12px">
+        <svg class="wm wm-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <div class="rowline">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="ic-badge" style="background:rgba(46,230,166,.15);color:var(--mint)">
+              <svg class="ic" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <div><b style="font-size:13px;display:block">Fast Fingers +5 · 3x Combo +10</b><span class="meta">Speed & streak bonus</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto">
+        <button class="btn-y">Next question →</button>
+        <div class="footlinks" style="padding-top:14px">
+          <span><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg> Share fact</span>
+          <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg> Report</span>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- 03 ADMIN -->
+  <div class="col">
+    <div class="lbl">03 · Admin (with watermarks)</div>
+    <div class="phone"><div class="aurora" style="opacity:.65"></div><div class="scr">
+      <div class="top">
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg class="ic" style="width:20px;height:20px;color:var(--gold)" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          <h2 class="big" style="font-size:24px">Admin</h2>
+        </div>
+        <span class="meta">Close</span>
+      </div>
+
+      <!-- Pending payouts with clipped Wallet watermark -->
+      <div class="voucher" style="margin-top:0">
+        <svg class="wm wm-gold" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+        <div class="vtop"><span>Pending payouts</span><span>Needs action</span></div>
+        <div class="vamt" style="margin-bottom:4px">₦400</div>
+        <button class="vcta">Review payouts →</button>
+      </div>
+
+      <!-- 2x2 KPIs with clipped watermarks -->
+      <div class="grid2">
+        <div class="st">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <b>35</b><span>Total users</span>
+        </div>
+        <div class="st">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <b style="color:var(--mint)">4</b><span>Active in 24h</span>
+        </div>
+        <div class="st">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <b>905</b><span>Runs played</span>
+        </div>
+        <div class="st">
+          <svg class="wm wm-sm" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <b style="color:var(--mint)">₦10,200</b><span>Paid out</span>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;font-family:'Bricolage Grotesque';font-size:15px;font-weight:800">Recent activity</div>
+      <div class="act"><div><b>Ukwubile F.</b><small>Redeemed airtime · 5:05 PM</small></div><b style="color:var(--coral)">-1,000</b></div>
+      <div class="act"><div><b>Ukwubile F.</b><small>Daily login · 5:03 PM</small></div><b style="color:var(--mint)">+40</b></div>
+      <div class="act" style="border:0"><div><b>Abraham E.</b><small>Redeemed airtime · 9:25 AM</small></div><b style="color:var(--coral)">-500</b></div>
+    </div></div>
+  </div>
+</div>
+</body>
+</html>

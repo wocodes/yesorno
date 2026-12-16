@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Wallet, Users, Activity, Play, CheckCircle2 } from 'lucide-react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar, PresenceDot } from './Presence';
@@ -215,7 +216,8 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
           {tab === 'analytics' && analytics && (
             <div className="grid gap-3 text-xs">
               {isV2 && (
-                <div className="p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                <div className="relative overflow-hidden p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                  <Wallet className="pointer-events-none absolute -right-4 -bottom-4 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="flex justify-between text-xs font-extrabold opacity-85">
                     <span>Pending payouts</span>
                     <span>{analytics.kpis.pendingNaira > 0 ? 'Needs action' : 'All clear ✓'}</span>
@@ -227,10 +229,10 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
               {isV2 ? (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px]">{analytics.kpis.totalUsers}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Total users</div></div>
-                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px] text-[#2EE6A6]">{analytics.kpis.active24h}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Active in 24h</div></div>
-                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px]">{analytics.kpis.totalRuns}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Runs played</div></div>
-                    <div className="rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><div className="v2-kpi-num text-[22px] text-[#2EE6A6]">₦{analytics.kpis.paidNaira.toLocaleString()}</div><div className="text-[11px] text-[#A69FC9] font-semibold">Paid out</div></div>
+                    <div className="relative overflow-hidden rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><Users className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} /><div className="relative z-10 v2-kpi-num text-[22px]">{analytics.kpis.totalUsers}</div><div className="relative z-10 text-[11px] text-[#A69FC9] font-semibold">Total users</div></div>
+                    <div className="relative overflow-hidden rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><Activity className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} /><div className="relative z-10 v2-kpi-num text-[22px] text-[#2EE6A6]">{analytics.kpis.active24h}</div><div className="relative z-10 text-[11px] text-[#A69FC9] font-semibold">Active in 24h</div></div>
+                    <div className="relative overflow-hidden rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><Play className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} /><div className="relative z-10 v2-kpi-num text-[22px]">{analytics.kpis.totalRuns}</div><div className="relative z-10 text-[11px] text-[#A69FC9] font-semibold">Runs played</div></div>
+                    <div className="relative overflow-hidden rounded-[18px] bg-white/[0.055] border border-white/10 p-3.5"><CheckCircle2 className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} /><div className="relative z-10 v2-kpi-num text-[22px] text-[#2EE6A6]">₦{analytics.kpis.paidNaira.toLocaleString()}</div><div className="relative z-10 text-[11px] text-[#A69FC9] font-semibold">Paid out</div></div>
                   </div>
                   <div className="grid grid-cols-4 gap-2 text-center">
                     <div className="rounded-[14px] bg-white/[0.045] border border-white/10 py-2 px-1"><div className="v2-kpi-num text-sm text-[#FFC832]">+{analytics.kpis.newToday}</div><div className="text-[10px] text-[#A69FC9]">New 24h</div></div>

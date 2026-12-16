@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
@@ -183,7 +184,7 @@ export default function V2View(P: ViewProps) {
           ) : user && (
             <div className="flex items-center gap-2">
               <button onClick={() => setPanel('hearts')} className="px-3 py-1.5 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] active:scale-95 transition">
-                🔥 {user.streak}d · ❤️ {user.hearts ?? 5}/{user.maxHearts ?? 5}
+                <span className="inline-flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[#FFC832]" />{user.streak}d · <Heart className="w-3.5 h-3.5 text-[#FF6B6B]" />{user.hearts ?? 5}/{user.maxHearts ?? 5}</span>
               </button>
               <NotificationBell
                 token={token}
@@ -296,8 +297,9 @@ export default function V2View(P: ViewProps) {
 
             {/* Luminous Recharge Card Voucher */}
             <button onClick={() => setPanel('redeem')} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher active:scale-[.99] transition relative overflow-hidden">
-              <div className="flex justify-between text-xs font-extrabold opacity-85">
-                <span>{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
+              <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
+              <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
+                <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
                 <span>{readyNaira > 0 ? 'Redeem →' : `${pctToNext}%`}</span>
               </div>
               <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
@@ -315,7 +317,8 @@ export default function V2View(P: ViewProps) {
             </button>
 
             {/* Ladder Progress Card */}
-            <div className="mt-3.5 p-4 rounded-[20px] v2-glass">
+            <div className="mt-3.5 p-4 rounded-[20px] v2-glass relative overflow-hidden">
+              <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
               <div className="flex justify-between items-center text-sm mb-2.5">
                 <span className="font-extrabold">Level {nextStartLevel} of {homeTierMax}</span>
                 <span className="text-xs font-semibold text-[#A69FC9]">Best: {user.bestLevel}</span>
@@ -324,38 +327,48 @@ export default function V2View(P: ViewProps) {
             </div>
 
             <button disabled={busy} onClick={start} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
-              {busy ? 'Loading…' : `▶ Play level ${nextStartLevel}`}
+              {busy ? 'Loading…' : <span className="inline-flex items-center justify-center gap-2"><Play className="w-4 h-4 fill-current" />Play level {nextStartLevel}</span>}
             </button>
 
-            <button onClick={openDaily} className="mt-3 w-full min-h-[56px] px-4 rounded-[20px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
-              <span className="font-bold text-sm">📅 Daily challenge</span>
-              <span className="text-xs font-semibold text-[#A69FC9]">5 questions · 🔥 {user.dailyStreak ?? 0}</span>
+            <button onClick={openDaily} className="mt-3 w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
+              <Calendar className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+              <span className="relative z-10 flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[#FFC832]/15 text-[#FFC832] grid place-items-center shrink-0"><Calendar className="w-4 h-4" /></span>
+                <span><span className="block font-bold text-sm">Daily challenge</span><span className="block text-xs text-[#A69FC9]">5 questions · {user.dailyStreak ?? 0}d streak</span></span>
+              </span>
+              <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
             </button>
 
-            <button onClick={() => setPanel('challenge')} className="mt-2.5 w-full min-h-[56px] px-4 rounded-[20px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
-              <span className="font-bold text-sm">⚔️ Challenge a friend</span>
-              <span className="text-xs font-semibold text-[#A69FC9]">Same 5 questions</span>
+            <button onClick={() => setPanel('challenge')} className="mt-2.5 w-full min-h-[60px] px-4 rounded-[20px] v2-glass relative overflow-hidden flex items-center justify-between text-left active:scale-[.99] transition">
+              <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+              <span className="relative z-10 flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
+                <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">Same 5 questions</span></span>
+              </span>
+              <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
             </button>
 
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              <button onClick={() => setPanel('mastery')} className="min-h-[52px] px-3.5 rounded-[18px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
-                <span className="font-bold text-xs">🎯 Mastery</span>
-                <span className="text-[11px] text-[#FFC832] font-bold">→</span>
+              <button onClick={() => setPanel('mastery')} className="p-3.5 rounded-[18px] v2-glass relative overflow-hidden text-left active:scale-[.99] transition">
+                <Target className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+                <div className="relative z-10 flex items-center gap-1.5 font-bold text-xs"><Target className="w-4 h-4 text-[#FFC832]" />Mastery</div>
+                <div className="relative z-10 text-[11px] text-[#A69FC9] mt-0.5">19 categories</div>
               </button>
-              <button onClick={() => setPanel('friends')} className="min-h-[52px] px-3.5 rounded-[18px] v2-glass flex items-center justify-between text-left active:scale-[.99] transition">
-                <span className="font-bold text-xs">👥 Friends</span>
-                <span className="text-[11px] text-[#2EE6A6] font-bold">→</span>
+              <button onClick={() => setPanel('friends')} className="p-3.5 rounded-[18px] v2-glass relative overflow-hidden text-left active:scale-[.99] transition">
+                <Users className="pointer-events-none absolute -right-2.5 -bottom-2.5 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
+                <div className="relative z-10 flex items-center gap-1.5 font-bold text-xs"><Users className="w-4 h-4 text-[#2EE6A6]" />Friends</div>
+                <div className="relative z-10 text-[11px] text-[#A69FC9] mt-0.5">Play & duel</div>
               </button>
             </div>
 
             <PwaInstallBanner />
 
             <div className="mt-auto pt-6 flex items-center justify-between text-xs font-bold text-[#CBC5E8]">
-              <button onClick={openLeaders} className="py-2 hover:text-[#FFC832]">🏆 Ranks</button>
+              <button onClick={openLeaders} className="py-2 inline-flex items-center gap-1.5 hover:text-[#FFC832]"><Trophy className="w-3.5 h-3.5 text-[#FFC832]" />Ranks</button>
               {user.isAdmin && (
                 <button onClick={() => setPreviewLanding(true)} className="py-2 text-white/40 hover:text-white/80">👁️ Landing</button>
               )}
-              <button onClick={() => setPanel('invite')} className="py-2 hover:text-[#FFC832]">🎁 Invite · +100 🪙</button>
+              <button onClick={() => setPanel('invite')} className="py-2 inline-flex items-center gap-1.5 hover:text-[#FFC832]"><Gift className="w-3.5 h-3.5 text-[#2EE6A6]" />Invite · +100</button>
             </div>
           </section>
         )}
@@ -432,7 +445,7 @@ export default function V2View(P: ViewProps) {
             {result && result.correct && (
               <div className="flex-1 flex flex-col pt-6 v2-pop">
                 <div className="text-center">
-                  <div className="v2-font-disp text-[32px] font-extrabold text-[#2EE6A6]">Correct! +{result.earned} coins</div>
+                  <div className="v2-font-disp inline-flex items-center justify-center gap-2 text-[30px] font-extrabold text-[#2EE6A6]"><CheckCircle2 className="w-7 h-7" />Correct! +{result.earned}</div>
                   {result.champion && <div className="mt-1 text-sm font-extrabold text-[#FFC832]">🏆 Champion Milestone Cleared!</div>}
                 </div>
 
@@ -445,7 +458,8 @@ export default function V2View(P: ViewProps) {
                 />
 
                 {/* Luminous Airtime Progress Voucher */}
-                <div className="mt-4 p-4 rounded-[22px] v2-voucher">
+                <div className="mt-4 p-4 rounded-[22px] v2-voucher relative overflow-hidden">
+                  <Smartphone className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
                   <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
                   <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
@@ -455,7 +469,8 @@ export default function V2View(P: ViewProps) {
                 </div>
 
                 {((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
-                  <div className="mt-3 p-3.5 rounded-[18px] v2-glass flex items-center justify-between text-xs font-bold">
+                  <div className="mt-3 p-3.5 rounded-[18px] v2-glass relative overflow-hidden flex items-center justify-between text-xs font-bold">
+                    <Zap className="pointer-events-none absolute -right-2 -bottom-2 w-14 h-14 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                     <div className="flex gap-2 flex-wrap">
                       {(result.speedBonus ?? 0) > 0 && <span className="text-[#FFC832]">⚡ Fast Fingers +{result.speedBonus}</span>}
                       {(result.comboBonus ?? 0) > 0 && <span className="text-orange-300">🔥 {result.combo}x Combo +{result.comboBonus}</span>}
@@ -479,8 +494,8 @@ export default function V2View(P: ViewProps) {
                     {busy ? 'Loading…' : 'Next question ▶'}
                   </button>
                   <div className="mt-3 flex justify-between text-xs font-bold text-[#A69FC9]">
-                    <button onClick={shareRun}>📤 Share progress</button>
-                    {q.id && <button onClick={() => reportQuestion(q.id!)}>🚩 Report question</button>}
+                    <button onClick={shareRun} className="inline-flex items-center gap-1.5 hover:text-white"><Share2 className="w-3.5 h-3.5" />Share</button>
+                    {q.id && <button onClick={() => reportQuestion(q.id!)} className="inline-flex items-center gap-1.5 hover:text-white"><Flag className="w-3.5 h-3.5" />Report</button>}
                   </div>
                 </div>
               </div>

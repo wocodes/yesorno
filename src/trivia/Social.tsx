@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Gift, Trophy } from 'lucide-react';
 import { Sheet, api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
@@ -94,7 +95,8 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
             const gap = above && me ? Math.max(1, (above.score ?? 0) - (me.score ?? 0) + 1) : null;
             return (
               <div className="mt-3">
-                <div className="p-4 rounded-[20px] bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                <div className="relative overflow-hidden p-4 rounded-[20px] bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                  <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="flex justify-between font-extrabold text-sm">
                     <span>{myIdx >= 0 ? `${myIdx + 1} · You` : 'You'}</span>
                     <span>{me ? (me.score ?? 0).toLocaleString() : '—'}</span>
@@ -182,7 +184,8 @@ export function InviteSheet({ user, isV2, onClose, flash }: { user: TUser; isV2?
   if (isV2) {
     return (
       <Sheet title="Invite friends" onClose={onClose}>
-        <div className="p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+        <div className="relative overflow-hidden p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+          <Gift className="pointer-events-none absolute -right-4 -bottom-4 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
           <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 100 coins.<br />So does your friend.</div>
           <p className="mt-2 text-xs font-bold opacity-85">Paid when they answer 3 questions correctly.</p>
         </div>

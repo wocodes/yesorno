@@ -29,6 +29,7 @@ import { DuelSetupSheet } from './Duel';
 import type { DuelTarget } from './Duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Smartphone } from 'lucide-react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
 const API = '/api-trivia.php';
@@ -454,7 +455,8 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
   return (
     <Sheet title={isV2 ? 'My rewards' : 'Redeem airtime'} onClose={onClose}>
       {isV2 ? (
-        <div className="mb-3 p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+        <div className="relative overflow-hidden mb-3 p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
+          <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
           <div className="flex justify-between text-xs font-extrabold opacity-80">
             <span>{readyNaira > 0 ? 'Ready to redeem' : 'Next airtime reward'}</span>
             <button onClick={onHistory} className="underline font-extrabold">History →</button>
