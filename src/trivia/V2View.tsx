@@ -5,6 +5,7 @@ import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
 import { playComboCorrect } from './sound';
+import { AnimatedNumber } from './Juice';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
 import { FriendHelpStatus } from './Friends';
@@ -20,7 +21,8 @@ const CAT_EMOJI: Record<string, string> = {
 };
 
 
-function timeGreeting(firstName: string) {
+function timeGreeting(firstName: string, streak: number, totalCorrect: number) {
+  if (streak <= 1 && totalCorrect >= 3) return `Good to have you back, ${firstName} — ready for a warm-up?`;
   const h = new Date().getHours();
   if (h >= 5 && h < 12) return `Good morning, ${firstName} ☀️`;
   if (h >= 12 && h < 17) return `Good afternoon, ${firstName} 👋`;
@@ -141,6 +143,32 @@ export default function V2View(P: ViewProps) {
   const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 500) * 100);
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
+  const [awayMsg, setAwayMsg] = useState<string | null>(null);
+  const checkedAwayRef = useRef(false);
+
+  useEffect(() => {
+    if (!user || checkedAwayRef.current) return;
+    checkedAwayRef.current = true;
+    try {
+      const prevCoins = parseInt(localStorage.getItem('3via_last_coins') || '-1', 10);
+      const prevHearts = parseInt(localStorage.getItem('3via_last_hearts') || '-1', 10);
+      const curHearts = user.hearts ?? 5;
+      const maxH = user.maxHearts ?? 5;
+      if (prevCoins >= 0 && user.coins > prevCoins) {
+        setAwayMsg(`🎉 +${(user.coins - prevCoins).toLocaleString()} coins landed while you were away!`);
+      } else if (prevHearts >= 0 && prevHearts < maxH && curHearts >= maxH) {
+        setAwayMsg('❤️ Your hearts are full again — ready to climb!');
+      }
+    } catch { /* ignore */ }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      localStorage.setItem('3via_last_coins', String(user.coins));
+      localStorage.setItem('3via_last_hearts', String(user.hearts ?? 5));
+    } catch { /* ignore */ }
+  }, [user?.coins, user?.hearts, user]);
   useEffect(() => {
     document.documentElement.dataset.triviaV2 = '1';
     return () => { delete document.documentElement.dataset.triviaV2; };
@@ -326,7 +354,13 @@ export default function V2View(P: ViewProps) {
               </div>
             )}
 
-            <div className="text-xs font-semibold text-[#A69FC9] mb-1">{timeGreeting(user.name.split(' ')[0])}</div>
+            {awayMsg && (
+              <div className="mb-3 v2-pop rounded-2xl border border-[#2EE6A6]/30 bg-[#2EE6A6]/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-[#2EE6A6]">
+                <span>{awayMsg}</span>
+                <button onClick={() => setAwayMsg(null)} aria-label="Dismiss" className="text-white/50 hover:text-white px-1">✕</button>
+              </div>
+            )}
+            <div className="text-xs font-semibold text-[#A69FC9] mb-1">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</div>
             <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
               You’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
             </h1>
@@ -347,7 +381,7 @@ export default function V2View(P: ViewProps) {
                 </div>
               )}
               <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between text-xs font-bold">
-                <span>{coins.toLocaleString()} coins</span>
+                <span><AnimatedNumber value={coins} /> coins</span>
                 <span>500 coins = ₦100</span>
               </div>
             </button>
@@ -552,6 +586,13 @@ export default function V2View(P: ViewProps) {
 
                 {picked !== null && picked >= 0 && q.options[picked] && (
                   <div className="mt-3 text-xs font-bold text-[#FF6B6B]">You picked {q.options[picked].text}</div>
+                )}
+                {user.bestLevel >= 3 && run.level >= user.bestLevel - 2 && run.level <= user.bestLevel && (
+                  <div className="mt-2.5 inline-block self-start px-3 py-1 rounded-full bg-[#FFC832]/15 border border-[#FFC832]/30 text-[#FFC832] text-xs font-bold">
+                    {run.level === user.bestLevel
+                      ? `So close — 1 question from beating your best (Level ${user.bestLevel})!`
+                      : `Just ${user.bestLevel - run.level + 1} levels from a new personal best — you’ve got this!`}
+                  </div>
                 )}
 
                 <ExplanationCard
