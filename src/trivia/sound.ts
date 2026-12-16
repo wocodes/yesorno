@@ -67,3 +67,21 @@ export function playHeartbeat(intensity = 1) {
   tone(92, 0, 0.09, 'sine', v, 54);
   tone(78, 0.13, 0.11, 'sine', v * 0.85, 48);
 }
+
+export function playIceFreeze() {
+  if (!enabled) return;
+  [1318.5, 1760, 2093, 2637].forEach((f, i) => tone(f, i * 0.045, 0.2, 'triangle', 0.11));
+  tone(3136, 0.14, 0.14, 'sine', 0.07, 1975);
+}
+
+export function playZap() {
+  if (!enabled) return;
+  tone(1180, 0, 0.09, 'sawtooth', 0.1, 240);
+  tone(820, 0.05, 0.11, 'square', 0.07, 1760);
+}
+
+export function playWhoosh() {
+  if (!enabled) return;
+  tone(360, 0, 0.18, 'sine', 0.09, 880);
+  tone(520, 0.06, 0.16, 'triangle', 0.06, 220);
+}

@@ -4,7 +4,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
-import { playComboCorrect, playHeartbeat } from './sound';
+import { playComboCorrect, playHeartbeat, playIceFreeze, playZap, playWhoosh } from './sound';
 import { AnimatedNumber } from './Juice';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
@@ -81,6 +81,13 @@ const CSS = `
 @keyframes v2-wallet-bump { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.032); } }
 @keyframes v2-fire-pulse { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,168,46,.32), 0 0 22px rgba(255,122,45,.18); } 50% { box-shadow: 0 0 0 1px rgba(255,200,50,.65), 0 0 32px rgba(255,122,45,.36); } }
 @keyframes v2-ember { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 30% { opacity: .95; } 100% { transform: translateY(-28px) scale(.2); opacity: 0; } }
+@keyframes v2-flame-lick { 0%, 100% { transform: scaleY(1) skewX(-3deg); opacity: .88; } 50% { transform: scaleY(1.24) skewX(4deg); opacity: 1; } }
+@keyframes v2-ember-rise { 0% { transform: translateY(0) translateX(0) scale(.5); opacity: 0; } 25% { opacity: .85; } 100% { transform: translateY(-120px) translateX(var(--ex, 10px)) scale(.15); opacity: 0; } }
+@keyframes v2-ice-flash { 0% { opacity: 0; } 18% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes v2-ice-shard { 0% { opacity: 0; transform: translate(0, 0) scale(.5) rotate(0deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--ix, 0px), var(--iy, -36px)) scale(1.1) rotate(140deg); } }
+@keyframes v2-zap-out { 0% { filter: brightness(2.2); border-color: rgba(167,139,250,.95); transform: scale(1.02); } 35% { filter: brightness(1.5); transform: translateX(-4px) scale(.98); } 65% { transform: translateX(3px) scale(.96); } 100% { filter: none; transform: scale(1); } }
+@keyframes v2-bolt-sweep { 0% { transform: translateX(-110%) skewX(-18deg); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateX(180%) skewX(-18deg); opacity: 0; } }
+@keyframes v2-skip-whoosh { 0% { transform: translateX(0) scale(1); opacity: 1; } 45% { transform: translateX(-28px) scale(.97); opacity: .25; } 100% { transform: translateX(0) scale(1); opacity: 1; } }
 .v2-pop { animation: v2-pop .26s ease-out; }
 .v2-opt-in { animation: v2-opt-in .22s cubic-bezier(.22,1,.36,1) both; }
 .v2-lock-in { animation: v2-lock-pulse .22s ease-out; border-color: rgba(255,200,50,.8) !important; background: rgba(255,200,50,.16) !important; box-shadow: 0 0 24px rgba(255,200,50,.28); }
@@ -91,6 +98,31 @@ const CSS = `
   background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(255,68,68,.26) 100%);
   animation: v2-urgent-pulse .9s ease-in-out infinite;
 }
+.v2-ice-vignette {
+  background: radial-gradient(circle at 50% 45%, transparent 46%, rgba(56,217,255,.32) 100%);
+  animation: v2-ice-flash 1.05s ease-out forwards;
+}
+.v2-flame-floor {
+  background: radial-gradient(ellipse 85% 42% at 50% 105%, rgba(255,112,42,.34), rgba(255,184,46,.12) 45%, transparent 72%);
+}
+.v2-flame-lick { transform-origin: bottom center; animation: v2-flame-lick .65s ease-in-out infinite; }
+.v2-ember-rise { animation: v2-ember-rise 2.2s ease-out infinite; }
+.v2-ice-shard { animation: v2-ice-shard .9s cubic-bezier(.22,1,.36,1) both; }
+.v2-ice-bar {
+  background: linear-gradient(90deg, #38D9FF, #A5F3FC, #60A5FA) !important;
+  box-shadow: 0 0 14px rgba(56,217,255,.65);
+}
+.v2-zap-out { animation: v2-zap-out .55s ease-out; }
+.v2-bolt-flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255,220,90,.5), transparent);
+  animation: v2-bolt-sweep .75s ease-out 1;
+  pointer-events: none;
+}
+.v2-skip-whoosh { animation: v2-skip-whoosh .36s ease-out; }
 .v2-coin-orb { animation: v2-coin-fly .72s cubic-bezier(.22,.85,.36,1) both; }
 .v2-wallet-bump { animation: v2-wallet-bump .36s ease-out .38s; }
 .v2-fire-aura { border-color: rgba(255,180,50,.45) !important; box-shadow: 0 0 24px rgba(255,140,40,.18); }
@@ -98,7 +130,9 @@ const CSS = `
 .v2-ember { animation: v2-ember 1.4s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .v2-pop, .v2-opt-in, .v2-lock-in, .v2-shake, .v2-heart-crack, .v2-timer-thump,
-  .v2-urgent-vignette, .v2-coin-orb, .v2-wallet-bump, .v2-fire-blaze, .v2-ember,
+  .v2-urgent-vignette, .v2-ice-vignette, .v2-flame-lick, .v2-ember-rise, .v2-ice-shard,
+  .v2-zap-out, .v2-bolt-flash::after, .v2-skip-whoosh,
+  .v2-coin-orb, .v2-wallet-bump, .v2-fire-blaze, .v2-ember,
   .v2-voucher-ready, .v2-voucher-shimmer::after {
     animation: none !important;
   }
@@ -200,6 +234,27 @@ export default function V2View(P: ViewProps) {
   const [lockingIdx, setLockingIdx] = useState<number | null>(null);
   const [coinBurst, setCoinBurst] = useState<{ id: number; earned: number } | null>(null);
   const lastBeatRef = useRef<number>(-1);
+  const [fxFreeze, setFxFreeze] = useState<number | null>(null);
+  const [fxFifty, setFxFifty] = useState<number | null>(null);
+  const [fxSkip, setFxSkip] = useState<number | null>(null);
+
+  const triggerLifeline = (kind: 'fifty' | 'freeze' | 'skip') => {
+    tap(14);
+    if (kind === 'freeze') {
+      playIceFreeze();
+      setFxFreeze(Date.now());
+      setTimeout(() => setFxFreeze(null), 1100);
+    } else if (kind === 'fifty') {
+      playZap();
+      setFxFifty(Date.now());
+      setTimeout(() => setFxFifty(null), 750);
+    } else if (kind === 'skip') {
+      playWhoosh();
+      setFxSkip(Date.now());
+      setTimeout(() => setFxSkip(null), 400);
+    }
+    lifeline(kind);
+  };
 
   useEffect(() => {
     if (!user || checkedAwayRef.current) return;
@@ -302,6 +357,24 @@ export default function V2View(P: ViewProps) {
       <style>{CSS}</style>
       <div className={`pointer-events-none fixed inset-0 v2-aurora ${q ? 'opacity-65' : 'opacity-100'}`} />
       {isUrgent && <div className="pointer-events-none fixed inset-0 z-20 v2-urgent-vignette" />}
+      {fxFreeze && <div key={fxFreeze} className="pointer-events-none fixed inset-0 z-20 v2-ice-vignette" />}
+      {!showLanding && !!q && !!run && activeCombo >= 5 && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 h-44 z-0 v2-flame-floor overflow-hidden">
+          {[12, 26, 42, 58, 74, 88].map((leftPct, i) => (
+            <span
+              key={i}
+              className="v2-ember-rise absolute bottom-0 w-1.5 h-1.5 rounded-full"
+              style={{
+                left: `${leftPct}%`,
+                background: i % 2 === 0 ? '#FFC832' : '#FF7A59',
+                boxShadow: '0 0 8px rgba(255,168,46,.85)',
+                animationDelay: `${i * 0.36}s`,
+                ['--ex' as any]: `${(i % 2 === 0 ? 1 : -1) * 14}px`,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       <div className="relative z-10 max-w-md mx-auto px-5 pb-12 min-h-screen flex flex-col">
         {/* Header */}
@@ -576,18 +649,18 @@ export default function V2View(P: ViewProps) {
 
         {/* 03 / 04 / 05 · GAMEPLAY */}
         {!showLanding && user && q && run && (
-          <section className="flex-1 flex flex-col v2-pop">
+          <section className={`flex-1 flex flex-col v2-pop ${fxSkip ? 'v2-skip-whoosh' : ''}`}>
             {/* Top progress */}
             <div className="flex items-center justify-between mb-2 gap-2">
               <div className="flex items-center gap-2">
                 <span className="v2-font-disp text-lg font-extrabold">Level {run.level}</span>
                 {activeCombo >= 3 && (
                   <span className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${activeCombo >= 5 ? 'bg-gradient-to-r from-[#FF7A59] to-[#FFC832] text-[#140E2E] v2-fire-blaze' : 'bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832]'}`}>
-                    🔥 {activeCombo}x
+                    <span className={activeCombo >= 5 ? 'inline-block v2-flame-lick' : ''}>🔥</span> {activeCombo}x
                     {activeCombo >= 5 && (
                       <>
-                        <span className="pointer-events-none absolute -top-1 left-2 w-1.5 h-1.5 rounded-full bg-[#FFC832] v2-ember" />
-                        <span className="pointer-events-none absolute -top-1 right-2 w-1.5 h-1.5 rounded-full bg-[#FF7A59] v2-ember" style={{ animationDelay: '0.45s' }} />
+                        <span className="pointer-events-none absolute -top-1.5 left-2 w-1.5 h-2 rounded-full bg-[#FFC832] v2-ember" />
+                        <span className="pointer-events-none absolute -top-1.5 right-2 w-1.5 h-2 rounded-full bg-[#FF7A59] v2-ember" style={{ animationDelay: '0.45s' }} />
                       </>
                     )}
                   </span>
@@ -602,14 +675,34 @@ export default function V2View(P: ViewProps) {
             {/* QUESTION STATE */}
             {!result && (
               <>
-                <div className="mt-3.5 flex items-center gap-3">
-                  <span className={`font-mono text-sm font-extrabold inline-block ${isUrgent ? 'text-[#FF6B6B] v2-timer-thump' : left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>{left}s</span>
-                  <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                <div className="relative mt-3.5 flex items-center gap-3">
+                  <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF6B6B] v2-timer-thump' : left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>
+                    {run.frozen && <span>❄️</span>}{left}s
+                  </span>
+                  <div className={`relative flex-1 h-2.5 rounded-full overflow-hidden ${run.frozen ? 'bg-[#38D9FF]/20 ring-1 ring-[#67E8F9]/55' : 'bg-white/10'}`}>
                     <div
-                      className={`h-full rounded-full transition-all duration-1000 linear ${left <= 5 ? 'bg-[#FF6B6B]' : left <= 12 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
+                      className={`h-full rounded-full transition-all duration-1000 linear ${run.frozen ? 'v2-ice-bar' : left <= 5 ? 'bg-[#FF6B6B]' : left <= 12 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
                       style={{ width: `${Math.max(0, (left / run.seconds) * 100)}%` }}
                     />
+                    {run.frozen && (
+                      <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-70" viewBox="0 0 200 10" preserveAspectRatio="none">
+                        <path d="M18 0 L24 5 L20 10 M62 0 L57 6 L65 10 M112 0 L118 4 L114 10 M162 0 L156 5 L164 10" stroke="#E0F2FE" strokeWidth="1.2" fill="none" />
+                      </svg>
+                    )}
                   </div>
+                  {fxFreeze && (
+                    <div key={fxFreeze} className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      {[-75, -35, 0, 38, 78].map((ix, i) => (
+                        <span
+                          key={i}
+                          className="v2-ice-shard absolute text-sm text-[#A5F3FC] drop-shadow-[0_0_8px_#38D9FF]"
+                          style={{ ['--ix' as any]: `${ix}px`, ['--iy' as any]: `${i % 2 === 0 ? -28 : 24}px`, animationDelay: `${i * 45}ms` }}
+                        >
+                          {i % 2 === 0 ? '❄️' : '✦'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className={`mt-6 mb-5 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
@@ -623,8 +716,13 @@ export default function V2View(P: ViewProps) {
                       disabled={o.removed || busy}
                       onClick={() => { tap(12); setLockingIdx(i); answer(i); }}
                       style={{ animationDelay: `${i * 35}ms` }}
-                      className={`v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? 'opacity-20' : 'hover:bg-white/10'}`}
+                      className={`relative overflow-hidden v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
                     >
+                      {o.removed && fxFifty && (
+                        <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">
+                          <path d="M0 30 L85 18 L110 38 L205 14 L235 36 L320 26" stroke="#C4B5FD" strokeWidth="2.5" fill="none" />
+                        </svg>
+                      )}
                       <span className={`w-7 h-7 shrink-0 rounded-[10px] grid place-items-center text-xs font-extrabold ${lockingIdx === i ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10 text-[#DDD7FA]'}`}>{LETTERS[i]}</span>
                       <span className="flex-1">{o.removed ? '—' : o.text}</span>
                     </button>
@@ -637,11 +735,11 @@ export default function V2View(P: ViewProps) {
                   )}
                   <FriendHelpStatus token={token} run={run} onRun={P.onRun} flash={flash} />
                 <div className="grid grid-cols-4 gap-1.5">
-                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => { tap(12); lifeline('fifty'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => triggerLifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>50:50</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 30'}</div>
                     </button>
-                    <button disabled={busy || !!run.frozen} onClick={() => { tap(12); lifeline('freeze'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy || !!run.frozen} onClick={() => triggerLifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>+15 sec</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
                     </button>
@@ -649,7 +747,7 @@ export default function V2View(P: ViewProps) {
                       <div>Ask friend</div>
                       <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? '🪙 10' : 'FREE'}</div>
                     </button>
-                    <button disabled={busy} onClick={() => { tap(12); lifeline('skip'); }} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                    <button disabled={busy} onClick={() => triggerLifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
                       <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 60'}</div>
                     </button>
@@ -708,7 +806,7 @@ export default function V2View(P: ViewProps) {
                 </div>
 
                 {((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
-                  <div className="mt-3 p-3.5 rounded-[18px] v2-glass relative overflow-hidden flex items-center justify-between text-xs font-bold">
+                  <div className={`mt-3 p-3.5 rounded-[18px] v2-glass ${(result.speedBonus ?? 0) > 0 ? 'v2-bolt-flash border-[#FFC832]/35' : ''} relative overflow-hidden flex items-center justify-between text-xs font-bold`}>
                     <Zap className="pointer-events-none absolute -right-2 -bottom-2 w-14 h-14 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                     <div className="flex gap-2 flex-wrap">
                       {(result.speedBonus ?? 0) > 0 && <span className="text-[#FFC832]">⚡ Fast Fingers +{result.speedBonus}</span>}
