@@ -28,6 +28,7 @@ import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } fro
 import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } from './motion';
 import { DuelSetupSheet } from './Duel';
 import type { DuelTarget } from './Duel';
+import { LiveDuelIncoming } from './LiveDuelIncoming';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Smartphone } from 'lucide-react';
@@ -158,6 +159,7 @@ export default function TriviaApp() {
   const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
+  const [liveDuelCode, setLiveDuelCode] = useState('');
   const [initRating, setInitRating] = useState(0);
   useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); else if (INITIAL_PARAMS.friends && token) setPanel('friends'); }, [token]);
     const btnRef = useRef<HTMLDivElement>(null);
@@ -426,12 +428,18 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   return (
     <UIV2Provider enabled={effectiveUIV2}>
       {theme === 'v2' ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
       <HelpInbox token={token} flash={flash} />
+      <LiveDuelIncoming
+        token={token}
+        busyPlaying={Boolean(q || dailyOpen || panel === 'duel' || panel === 'challenge')}
+        onAccept={code => { setLiveDuelCode(code); setPanel('duel'); }}
+        flash={flash}
+      />
       <ReturnNudge
         token={token}
         user={user}
@@ -563,7 +571,7 @@ interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; runOver: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
-  openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
+  openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; liveDuelCode: string; setLiveDuelCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; colorMode: 'dark' | 'light'; setColorMode: (m: 'dark' | 'light') => void; toggleColorMode: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
@@ -885,8 +893,9 @@ function Overlays({ P }: { P: ViewProps }) {
           token={token}
           user={user}
           target={duelTarget}
+          initialCode={P.liveDuelCode || undefined}
           onUser={u => setUser(u)}
-          onClose={() => { setDuelTarget(null); setPanel(null); }}
+          onClose={() => { setDuelTarget(null); P.setLiveDuelCode(''); setPanel(null); }}
           flash={flash}
         />
       )}

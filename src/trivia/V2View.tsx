@@ -787,7 +787,7 @@ export default function V2View(P: ViewProps) {
                 <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                 <span className="relative z-10 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">5 questions · ₦100 prize</span></span>
+                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">5 live rounds · 🪙200 prize</span></span>
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
               </button>

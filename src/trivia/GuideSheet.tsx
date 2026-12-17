@@ -56,7 +56,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Challenge a Friend (₦100 Duel):</b> Pick any friend or player, choose a Category and Level (1–15), and compete on the exact same 5 questions — highest score wins <b>₦100 airtime</b>!</li>
+            <li><b>⚔️ Challenge a Friend (Live 🪙200 Duel):</b> Pick any friend or player, choose a Category and Level (1–15), and send a live duel request. Once they accept, you both battle head-to-head on the exact same 5 questions & options — winner gets an <b>instant 🪙200 coins</b>!</li>
           </ul>
         </Section>
 
