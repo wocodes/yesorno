@@ -1,0 +1,127 @@
+# 3VIA — Google Play Store Submission Pack
+
+> Copy-paste reference for every section of **Google Play Console** for **3VIA** (`top.chillon.threevia`).
+
+---
+
+## 1. Basic App Details
+- **App Name (max 30 chars):** `3VIA: Naija Trivia & Quiz` *(25 chars)*
+- **Default Language:** English (United States) or English (United Kingdom)
+- **App or Game:** `Game`
+- **Category:** `Trivia`
+- **Free or Paid:** `Free`
+- **Package Name (Application ID):** `top.chillon.threevia`
+- **Developer Contact Email:** `william.odiomonafe@gmail.com`
+- **Website:** `https://yesorno.chillon.top/trivia/`
+
+---
+
+## 2. Store Listing Copy (Ready to Copy-Paste)
+
+### Short Description *(78 / 80 chars)*
+```text
+Think fast, test your Naija & world knowledge, duel friends, and earn rewards!
+```
+
+### Full Description *(Play-Policy Safe — emphasises free skill-based learning & trivia)*
+```text
+Think fast. Learn something new. Challenge Nigeria!
+
+3VIA is a fast-paced, skill-based trivia game built for Nigeria and Africa — blending Nigerian culture, history, Afrobeats, Nollywood, and everyday life with globally famous science, football, technology, geography, and general knowledge.
+
+WHAT MAKES 3VIA FUN:
+• 5,000+ Verified Questions across 20 categories — from Naija Culture, History, Proverbs & Idioms, and Food & Drinks to Football, Science, Tech, Business, Health, and Movies.
+• Learn on Every Question — every answered question (right or wrong) reveals a crisp, verified fact so you always leave smarter.
+• Live 1v1 Friend Duels — challenge online friends or players to a synchronized 5-round head-to-head battle on the exact same questions for instant bonus coins!
+• Daily Challenge — 5 shared questions every day to test your streak and compare scores with friends.
+• Lifelines & Combos — use 50:50, +15s Freeze, Ask a Friend, and Skip; build 3x+ hot streaks and Fast Fingers bonuses.
+• Weekly Leaderboards & State Wars — climb the weekly rankings and represent your Nigerian State!
+• Category Mastery Badges — earn Bronze, Silver, Gold, Platinum, and Master badges across all 20 categories.
+• Dark & Light Mode — sleek Aurora design built for smooth play on any Android phone.
+
+FREE TO PLAY:
+3VIA is 100% free to play with no entry fees, no wagering, and no in-app purchases required. Players earn in-game coins through skill and knowledge, and eligible players in Nigeria can redeem qualifying coin milestones for mobile airtime rewards under our fair-play terms.
+
+Download 3VIA today, invite your friends, and see how high you can climb!
+```
+
+---
+
+## 3. Required Graphic Assets & Build File
+
+| Asset | Exact Spec | Notes |
+| :--- | :--- | :--- |
+| **Release App Bundle (`.aab`)** | Signed with your Upload Keystore (`.jks`) | Run `cd mobile_app && flutter build appbundle --release` (Play Store requires **AAB**, not APK) |
+| **App Icon** | `512 × 512 px` PNG (32-bit, max 1 MB) | No transparent background; Google rounds corners automatically |
+| **Feature Graphic** | `1024 × 500 px` PNG or JPEG (max 15 MB) | Shown at top of Play Store listing — keep logo/text centered |
+| **Phone Screenshots** | 2 to 8 images (`1080 × 1920 px`, 9:16) | Recommended shots: Home + Airtime Card, Active Question, Correct + Fact, Live 1v1 Duel, Weekly Leaderboard, Light Mode |
+
+---
+
+## 4. Mandatory URLs (Live on Hostinger)
+1. **Privacy Policy URL:** `https://yesorno.chillon.top/trivia-privacy.html`
+2. **Account & Data Deletion URL:** `https://yesorno.chillon.top/trivia-delete-account.html`
+
+---
+
+## 5. App Content Questionnaires (Exact Answers)
+
+### A. App Access
+- Select: **"All or some functionality is restricted"** (because login unlocks full play, though Guest Trial allows 3 free questions).
+- Provide reviewer instructions:
+  > *"Reviewers can immediately try 3 free questions without signing in by tapping 'Try 3 free questions'. To test full features, sign in with any Google account via the 'Continue with Google' button."*
+
+### B. Ads
+- Select: **"No, my app does not contain ads."**
+
+### C. Content Rating (IARC)
+- Category: **Game**
+- Violence / Sexual Content / Profanity / Drugs: **No**
+- Simulated Gambling / Real-Money Gambling: **No** *(3VIA is 100% free skill-based trivia — players never deposit, bet, or wager money).*
+- Users interact / share info (Friends, Duels, Leaderboards): **Yes** (short display names, friend requests, and pre-set trivia challenges only — no free-form public chat).
+- Expected Rating: **Everyone (E) / PEGI 3**.
+
+### D. Target Audience & Content
+- **Recommended Age Group:** Select **`18 and over`** only.
+- *Why:* Because players enter a phone number to redeem airtime rewards, selecting `18+` avoids Google Play's strict Families/COPPA child-directed review rejections.
+
+### E. News / COVID / Government / Financial Apps
+- News app: **No**
+- Government app: **No**
+- Financial features: **No** *(free in-game loyalty/reward coins only, no banking/payments/loans/crypto).*
+
+---
+
+## 6. Data Safety Form (Exact Selections)
+- **Does your app collect or share any of the required user data types?** → **Yes**
+- **Is all user data collected encrypted in transit?** → **Yes** *(all traffic uses HTTPS)*
+- **Do you provide a way for users to request that their data is deleted?** → **Yes** *(provide your Account Deletion URL)*
+
+### Data Types Collected (Not Sold / Not Shared with 3rd Parties for Ads)
+| Category | Data Type | Collected | Shared | Purpose | Optional? |
+| :--- | :--- | :---: | :---: | :--- | :---: |
+| **Personal info** | Name | Yes | No | App functionality, Account management | No (from Google Sign-In) |
+| **Personal info** | Email address | Yes | No | Account management, Notifications | No (from Google Sign-In) |
+| **Personal info** | User IDs | Yes | No | App functionality, Account management | No |
+| **Personal info** | Phone number | Yes | No | App functionality (airtime reward delivery) | **Yes** (only if redeeming) |
+| **App activity** | App interactions / Game progress | Yes | No | App functionality, Analytics | No |
+
+---
+
+## 7. Technical Signing & Google Sign-In Checklist (Already Configured!)
+1. **Upload Keystore (generated locally, outside git):** `/Users/odiomonafe/3via-upload-key.jks` *(alias: `threevia` — back this file & `mobile_app/android/key.properties` up safely!)*
+2. **Build Release AAB:**
+   ```bash
+   cd mobile_app && flutter build appbundle --release
+   ```
+   Output: `mobile_app/build/app/outputs/bundle/release/app-release.aab`
+3. **Register BOTH SHA-1 Fingerprints in Google Cloud Console** (Android OAuth client for `top.chillon.threevia`):
+   - **Upload Key SHA-1:** `ED:F6:1C:46:C0:1C:01:27:FE:EA:F7:5E:6B:A9:6F:FC:9A:F8:F6:16`
+   - **Play App Signing SHA-1:** Copy from *Play Console → Setup → App signing* after uploading your first AAB (**critical** so Google Sign-In works for Play Store users!).
+
+---
+
+## 8. Important Google Play Review Notes
+- **Closed Testing Requirement (Personal Accounts):** If your Google Play Developer account is a personal account created after November 2023, Google requires **12 opted-in testers for 14 consecutive days** in Closed Testing before you can apply for Production access.
+- **Rewards Policy:** Keep wording focused on **free skill-based trivia & promotional loyalty rewards** (never use words like "gamble", "bet", "cash out", or "make money fast" in the Play Store listing).
+- **Countries:** Select **Nigeria** (or Worldwide, noting in the description that airtime redemption is for Nigerian mobile networks: MTN, Airtel, Glo, 9mobile).
