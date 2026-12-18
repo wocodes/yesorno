@@ -15,6 +15,7 @@ require_once __DIR__ . '/trivia-push.php';
 const MAX_LEVEL = 15;
 const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 1000;
+const MIN_REDEEM_COINS = 2000;
 const WEEKLY_PRIZES = [2000, 1000, 500];
 const MASTERY_TIERS = [
   ['name' => 'Bronze', 'badge' => '🥉', 'attempts' => 5, 'accuracy' => 60],
@@ -2379,7 +2380,7 @@ if ($action === 'redeem') {
     $net = $b['network'] ?? '';
     if (!preg_match('/^(\+234|0)[789][01]\d{8}$/', $phone)) fail('Enter a valid Nigerian phone number');
     if (!in_array($net, ['MTN', 'Airtel', 'Glo', '9mobile'])) fail('Pick a network');
-    if ($coins < COINS_PER_NGN100 || $coins % COINS_PER_NGN100 !== 0) fail('Redeem in multiples of ' . COINS_PER_NGN100 . ' coins');
+    if ($coins < MIN_REDEEM_COINS || $coins % COINS_PER_NGN100 !== 0) fail('Minimum redemption is ' . number_format(MIN_REDEEM_COINS) . ' coins (₦' . (intdiv(MIN_REDEEM_COINS, COINS_PER_NGN100) * 100) . '), in multiples of ' . number_format(COINS_PER_NGN100) . ' coins');
     if (balance($pdo, $uid) < $coins) fail('Not enough coins', 402);
     $naira = intdiv($coins, COINS_PER_NGN100) * 100;
     credit($pdo, $uid, -$coins, 'redeem_airtime');

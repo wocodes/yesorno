@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import type { NotificationsData } from './Notifications';
-import { COINS_PER_REWARD, NAIRA_PER_REWARD } from './AirtimeProgress';
+import { MIN_REDEEM_COINS, MIN_REDEEM_NAIRA } from './AirtimeProgress';
 
 type NudgeAction = 'friends' | 'leaders' | 'redeem' | 'history';
 type NudgeTone = 'amber' | 'orange' | 'emerald' | 'sky';
@@ -150,7 +150,7 @@ function buildNudge(data: NotificationsData, coins: number): NudgeContent {
   }
 
   const safeCoins = Math.max(0, Math.floor(Number(coins) || 0));
-  const remaining = COINS_PER_REWARD - safeCoins;
+  const remaining = MIN_REDEEM_COINS - safeCoins;
   if (safeCoins > 0 && remaining > 0 && remaining <= AIRTIME_COIN_GAP) {
     const today = new Date();
     const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -158,7 +158,7 @@ function buildNudge(data: NotificationsData, coins: number): NudgeContent {
       key: `airtime:near:${day}`,
       ackKeys: [`airtime:near:${day}`],
       icon: '📱',
-      title: `${plural(remaining, 'coin')} from ₦${NAIRA_PER_REWARD} airtime`,
+      title: `${plural(remaining, 'coin')} from ₦${MIN_REDEEM_NAIRA} airtime`,
       body: `Keep playing — you're closing in on your next airtime reward.`,
       action: 'redeem',
       actionLabel: 'View progress',

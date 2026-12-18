@@ -2,6 +2,8 @@ import { GoldCoin } from './CoinIcon';
 
 export const COINS_PER_REWARD = 1000;
 export const NAIRA_PER_REWARD = 100;
+export const MIN_REDEEM_COINS = 2000;
+export const MIN_REDEEM_NAIRA = 200;
 
 function coinsLabel(n: number) {
   return `${n.toLocaleString()} coin${n === 1 ? '' : 's'}`;
@@ -14,15 +16,16 @@ export function AirtimeProgress({ coins, compact = false, className = '', onRede
   onRedeem?: () => void;
 }) {
   const safeCoins = Math.max(0, Math.floor(coins || 0));
-  const packs = Math.floor(safeCoins / COINS_PER_REWARD);
+  const unlocked = safeCoins >= MIN_REDEEM_COINS;
+  const packs = unlocked ? Math.floor(safeCoins / COINS_PER_REWARD) : 0;
   const remainder = safeCoins % COINS_PER_REWARD;
   const readyNaira = packs * NAIRA_PER_REWARD;
-  const toFirst = COINS_PER_REWARD - safeCoins;
+  const toFirst = Math.max(0, MIN_REDEEM_COINS - safeCoins);
   const toNext = COINS_PER_REWARD - remainder;
-  const progress = packs > 0 && remainder === 0 ? 1 : remainder / COINS_PER_REWARD;
-  const topRight = packs > 0 ? `₦${readyNaira.toLocaleString()} ready` : `${coinsLabel(toFirst)} to ₦${NAIRA_PER_REWARD}`;
-  const sub = packs > 0 ? `${coinsLabel(toNext)} to next ₦${NAIRA_PER_REWARD} airtime` : `${coinsLabel(COINS_PER_REWARD)} = ₦${NAIRA_PER_REWARD} airtime`;
-  const compactText = packs > 0 ? `₦${readyNaira.toLocaleString()} ready · ${toNext.toLocaleString()} to next` : `${toFirst.toLocaleString()} to ₦${NAIRA_PER_REWARD}`;
+  const progress = unlocked ? (remainder === 0 ? 1 : remainder / COINS_PER_REWARD) : Math.min(1, safeCoins / MIN_REDEEM_COINS);
+  const topRight = unlocked ? `₦${readyNaira.toLocaleString()} ready` : `${coinsLabel(toFirst)} to ₦${MIN_REDEEM_NAIRA}`;
+  const sub = unlocked ? `${coinsLabel(toNext)} to next ₦${NAIRA_PER_REWARD} airtime` : `${coinsLabel(COINS_PER_REWARD)} = ₦${NAIRA_PER_REWARD} · Min ₦${MIN_REDEEM_NAIRA}`;
+  const compactText = unlocked ? `₦${readyNaira.toLocaleString()} ready · ${toNext.toLocaleString()} to next` : `${toFirst.toLocaleString()} to ₦${MIN_REDEEM_NAIRA}`;
 
   return (
     <div className={`rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-400/10 to-orange-400/5 text-left ${compact ? 'px-3 py-2' : 'p-3.5'} ${className}`}>
@@ -35,8 +38,8 @@ export function AirtimeProgress({ coins, compact = false, className = '', onRede
         role="progressbar"
         aria-label={`Airtime progress: ${safeCoins} coins`}
         aria-valuemin={0}
-        aria-valuemax={COINS_PER_REWARD}
-        aria-valuenow={packs > 0 && remainder === 0 ? COINS_PER_REWARD : remainder}
+        aria-valuemax={unlocked ? COINS_PER_REWARD : MIN_REDEEM_COINS}
+        aria-valuenow={unlocked ? (remainder === 0 ? COINS_PER_REWARD : remainder) : safeCoins}
       >
         <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500" style={{ width: `${progress * 100}%` }} />
       </div>

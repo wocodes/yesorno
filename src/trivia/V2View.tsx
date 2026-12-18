@@ -427,7 +427,8 @@ export default function V2View(P: ViewProps) {
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const confettiFor = useRef<typeof result>(null);
   const prevBestRef = useRef<number>(user?.bestLevel ?? 0);
-  const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 1000) * 100);
+  const calcReadyNaira = (c: number) => (c >= 2000 ? Math.floor(c / 1000) * 100 : 0);
+  const prevNairaRef = useRef<number>(calcReadyNaira(user?.coins ?? 0));
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   const [stageModal, setStageModal] = useState<number | null>(null);
@@ -499,7 +500,7 @@ export default function V2View(P: ViewProps) {
   useEffect(() => {
     if (!result && user) {
       prevBestRef.current = user.bestLevel;
-      prevNairaRef.current = Math.floor(user.coins / 1000) * 100;
+      prevNairaRef.current = calcReadyNaira(user.coins);
       setNewBestHit(false);
       setAirtimeUnlocked(false);
       setLockingIdx(null);
@@ -531,7 +532,7 @@ export default function V2View(P: ViewProps) {
     setLockingIdx(null);
     if (result.correct) {
       const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
-      const newReady = Math.floor(result.state.user.coins / 1000) * 100;
+      const newReady = calcReadyNaira(result.state.user.coins);
       const hitNaira = newReady > prevNairaRef.current;
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
@@ -583,11 +584,13 @@ export default function V2View(P: ViewProps) {
   }, [saveLeft]);
 
   const coins = user?.coins ?? 0;
-  const readyNaira = Math.floor(coins / 1000) * 100;
-  const nextNaira = readyNaira + 100;
+  const readyNaira = calcReadyNaira(coins);
+  const nextNaira = readyNaira > 0 ? readyNaira + 100 : 200;
   const remCoins = coins % 1000;
-  const coinsToNext = 1000 - remCoins;
-  const pctToNext = Math.min(100, Math.round((remCoins / 1000) * 100));
+  const coinsToNext = readyNaira > 0 ? 1000 - remCoins : Math.max(0, 2000 - coins);
+  const pctToNext = readyNaira > 0
+    ? Math.min(100, Math.round((remCoins / 1000) * 100))
+    : Math.min(100, Math.round((coins / 2000) * 100));
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
 
   const showLanding = !user || previewLanding;
@@ -795,7 +798,7 @@ export default function V2View(P: ViewProps) {
               </div>
             </div>
             <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
-              You’re {coinsToNext} coins from ₦{nextNaira.toLocaleString()}.
+              You’re {coinsToNext.toLocaleString()} coins from ₦{nextNaira.toLocaleString()}.
             </h1>
 
             {/* Luminous Recharge Card Voucher */}
@@ -806,7 +809,7 @@ export default function V2View(P: ViewProps) {
                 <span>{readyNaira > 0 ? 'Redeem →' : `${pctToNext}%`}</span>
               </div>
               <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
-                ₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}
+                ₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}
               </div>
               {readyNaira === 0 && (
                 <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden mb-3">
@@ -815,7 +818,7 @@ export default function V2View(P: ViewProps) {
               )}
               <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between items-center text-xs font-bold">
                 <span className="inline-flex items-center gap-1"><GoldCoin className="w-3.5 h-3.5" /><AnimatedNumber value={coins} /> coins</span>
-                <span>1,000 coins = ₦100</span>
+                <span>1,000 = ₦100 · Min ₦200</span>
               </div>
             </button>
 
@@ -1106,12 +1109,12 @@ export default function V2View(P: ViewProps) {
                   )}
                   <Smartphone className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
-                  <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
+                  <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}</div>
                   <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
                     <div className="h-full bg-[#140E2E] rounded-full transition-all duration-500" style={{ width: `${pctToNext}%` }} />
                   </div>
                   <div className="flex justify-between items-center text-xs font-bold">
-                    <span>{coinsToNext} coins to ₦{nextNaira.toLocaleString()}.</span>
+                    <span>{coinsToNext.toLocaleString()} coins to ₦{nextNaira.toLocaleString()}.</span>
                     <span className="inline-flex items-center gap-1"><AnimatedNumber value={coins} /> <GoldCoin className="w-3.5 h-3.5" /></span>
                   </div>
                 </div>

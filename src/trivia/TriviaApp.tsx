@@ -168,7 +168,7 @@ export default function TriviaApp() {
   const [liveDuelCode, setLiveDuelCode] = useState('');
   const [initRating, setInitRating] = useState(0);
   useEffect(() => { if (INITIAL_PARAMS.admin) setPanel('admin'); else if (INITIAL_PARAMS.challenge && token) setPanel('challenge'); else if (INITIAL_PARAMS.friends && token) setPanel('friends'); }, [token]);
-    const btnRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLDivElement>(null);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
   const toggleUIV2 = () => {
@@ -525,39 +525,41 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
   const recentPhones = user.rewardPhones || [];
   const [phone, setPhone] = useState(() => recentPhones[0]?.phone || '');
   const [network, setNetwork] = useState(() => recentPhones[0]?.network || 'MTN');
-  const [packs, setPacks] = useState(1);
+  const MIN_PACKS = 2;
+  const [packs, setPacks] = useState(MIN_PACKS);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const maxPacks = Math.floor(user.coins / 1000);
+  const canRedeem = maxPacks >= MIN_PACKS;
   const submit = async () => {
     setBusy(true); setErr('');
     try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 1000 } }); onDone(r.user, r.naira, network); }
     catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
-  const readyNaira = maxPacks * NAIRA_PER_1000;
+  const readyNaira = canRedeem ? maxPacks * NAIRA_PER_1000 : 0;
   return (
     <Sheet title={isV2 ? 'My rewards' : 'Redeem airtime'} onClose={onClose}>
       {isV2 ? (
         <div className="relative overflow-hidden mb-3 p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
           <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
           <div className="flex justify-between text-xs font-extrabold opacity-80">
-            <span>{readyNaira > 0 ? 'Ready to redeem' : 'Next airtime reward'}</span>
+            <span>{readyNaira > 0 ? 'Ready to redeem' : 'Minimum airtime reward'}</span>
             <button onClick={onHistory} className="underline font-extrabold">History →</button>
           </div>
-          <div className="v2-font-disp text-4xl font-extrabold leading-none my-1.5">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
+          <div className="v2-font-disp text-4xl font-extrabold leading-none my-1.5">₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}</div>
           <div className="text-xs font-bold opacity-85">
-            {readyNaira > 0 ? `Uses ${(maxPacks * 1000).toLocaleString()} of your ${user.coins.toLocaleString()} coins` : `${(1000 - user.coins).toLocaleString()} more coins to unlock ₦100`}
+            {readyNaira > 0 ? `Uses ${(maxPacks * 1000).toLocaleString()} of your ${user.coins.toLocaleString()} coins · Min ₦200` : `${(2000 - user.coins).toLocaleString()} more coins to unlock ₦200 minimum`}
           </div>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">1,000 coins = ₦{NAIRA_PER_1000} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+          <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">1,000 coins = ₦{NAIRA_PER_1000} airtime · Min ₦200.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
           <AirtimeProgress coins={user.coins} className="mt-2" />
         </>
       )}
       <RecentPayoutsFeed compact />
-      {maxPacks < 1 ? null : (
+      {!canRedeem ? null : (
         <div className="mt-4 grid gap-3">
           <div className="grid gap-2">
             <label htmlFor="redeem-phone" className="text-xs font-bold text-white/70">Phone number</label>
@@ -578,7 +580,9 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
           </div>
           <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
           <label className="text-sm">Amount: ₦{(packs * 100).toLocaleString()} ({(packs * 1000).toLocaleString()} coins)
-            <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
+            {maxPacks > MIN_PACKS && (
+              <input type="range" min={MIN_PACKS} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
+            )}
           </label>
           {err && <p className="text-red-400 text-sm">{err}</p>}
           <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">Request airtime</button>
@@ -799,79 +803,79 @@ function ClassicView(P: ViewProps) {
               />
             ) : (
               <>
-            <h2 className="mt-6 text-xl font-bold leading-snug min-h-[5rem]">{q.text}</h2>
-            <div className="mt-4 grid gap-3">
-              {q.options.map((o, i) => {
-                let cls = 'bg-white/10 border-white/10';
-                if (result) {
-                  if (i === result.correctIndex) cls = 'bg-emerald-500 border-emerald-300';
-                  else if (i === picked) cls = 'bg-red-500 border-red-300';
-                  else cls = 'bg-white/5 opacity-50 border-white/5';
-                } else if (run?.help?.status === 'answered' && run.help.answerIndex === i) {
-                  cls += ' ring-2 ring-emerald-400/80';
-                }
-                return (
-                  <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
-                    className={`min-h-[56px] text-left px-4 rounded-2xl border font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-20' : ''}`}>
-                    <span className="w-7 h-7 shrink-0 rounded-full bg-black/30 grid place-items-center text-sm">{LETTERS[i]}</span>
-                    <span>{o.removed ? '—' : o.text}</span>
-                  </button>
-                );
-              })}
-            </div>
+                <h2 className="mt-6 text-xl font-bold leading-snug min-h-[5rem]">{q.text}</h2>
+                <div className="mt-4 grid gap-3">
+                  {q.options.map((o, i) => {
+                    let cls = 'bg-white/10 border-white/10';
+                    if (result) {
+                      if (i === result.correctIndex) cls = 'bg-emerald-500 border-emerald-300';
+                      else if (i === picked) cls = 'bg-red-500 border-red-300';
+                      else cls = 'bg-white/5 opacity-50 border-white/5';
+                    } else if (run?.help?.status === 'answered' && run.help.answerIndex === i) {
+                      cls += ' ring-2 ring-emerald-400/80';
+                    }
+                    return (
+                      <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
+                        className={`min-h-[56px] text-left px-4 rounded-2xl border font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-20' : ''}`}>
+                        <span className="w-7 h-7 shrink-0 rounded-full bg-black/30 grid place-items-center text-sm">{LETTERS[i]}</span>
+                        <span>{o.removed ? '—' : o.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <FriendHelpStatus token={token} run={run} onRun={onRun} flash={flash} />
+                <FriendHelpStatus token={token} run={run} onRun={onRun} flash={flash} />
 
-            {!result ? (
-              <div className="mt-5 grid grid-cols-3 gap-2">
-                <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
-                <button disabled={busy || !!run?.help || run?.paused} onClick={openAskFriend} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">👥 Ask<div className="text-amber-300">{run?.helpUsed ? '🪙10' : 'FREE'}</div></button>
-                <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
-              </div>
-            ) : (
-              <div className="mt-5 text-center" ref={resultRef}>
-                <p className="text-lg font-bold">
-                  {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" coins" /></> : result.timedOut ? "Time's up!" : 'Wrong answer'}
-                </p>
-                {result.champion && <ChampionBanner repeat={!!result.championRepeat} />}
-                {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0 || (result.doubleBonus ?? 0) > 0) && (
-                  <div className="mt-2 flex justify-center gap-2 flex-wrap text-xs font-bold">
-                    {(result.speedBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">⚡ Fast +{result.speedBonus}</span>}
-                    {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 Combo +{result.comboBonus}</span>}
-                    {(result.doubleBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200">🔥 Push 2× +{result.doubleBonus}</span>}
+                {!result ? (
+                  <div className="mt-5 grid grid-cols-3 gap-2">
+                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
+                    <button disabled={busy || !!run?.help || run?.paused} onClick={openAskFriend} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">👥 Ask<div className="text-amber-300">{run?.helpUsed ? '🪙10' : 'FREE'}</div></button>
+                    <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
+                  </div>
+                ) : (
+                  <div className="mt-5 text-center" ref={resultRef}>
+                    <p className="text-lg font-bold">
+                      {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" coins" /></> : result.timedOut ? "Time's up!" : 'Wrong answer'}
+                    </p>
+                    {result.champion && <ChampionBanner repeat={!!result.championRepeat} />}
+                    {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0 || (result.doubleBonus ?? 0) > 0) && (
+                      <div className="mt-2 flex justify-center gap-2 flex-wrap text-xs font-bold">
+                        {(result.speedBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">⚡ Fast +{result.speedBonus}</span>}
+                        {(result.comboBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300">🔥 Combo +{result.comboBonus}</span>}
+                        {(result.doubleBonus ?? 0) > 0 && <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200">🔥 Push 2× +{result.doubleBonus}</span>}
+                      </div>
+                    )}
+                    {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
+                    <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
+                    {result.state.checkpoint && (
+                      <CheckpointCard
+                        checkpoint={result.state.checkpoint}
+                        chest={result.chest}
+                        busy={busy}
+                        onBank={() => checkpointChoice('bank')}
+                        onPush={() => checkpointChoice('push')}
+                      />
+                    )}
+                    {result.saveMe?.available && (
+                      <SaveMeCard offer={result.saveMe} coins={result.state.user.coins} busy={busy} onSave={saveMe} />
+                    )}
+                    {result.state.status !== 'active' && (
+                      <RunRecap
+                        run={result.state}
+                        user={result.state.user}
+                        champion={!!result.champion}
+                        onPlayAgain={start}
+                        onShare={shareRun}
+                        onMenu={() => { setRun(null); setResult(null); }}
+                        busy={busy}
+                      />
+                    )}
+                    <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
+                      share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
+                      flash={flash} />
+                    {result.state.status === 'active' && !result.state.checkpoint && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
                   </div>
                 )}
-                {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
-                <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
-                {result.state.checkpoint && (
-                  <CheckpointCard
-                    checkpoint={result.state.checkpoint}
-                    chest={result.chest}
-                    busy={busy}
-                    onBank={() => checkpointChoice('bank')}
-                    onPush={() => checkpointChoice('push')}
-                  />
-                )}
-                {result.saveMe?.available && (
-                  <SaveMeCard offer={result.saveMe} coins={result.state.user.coins} busy={busy} onSave={saveMe} />
-                )}
-                {result.state.status !== 'active' && (
-                  <RunRecap
-                    run={result.state}
-                    user={result.state.user}
-                    champion={!!result.champion}
-                    onPlayAgain={start}
-                    onShare={shareRun}
-                    onMenu={() => { setRun(null); setResult(null); }}
-                    busy={busy}
-                  />
-                )}
-                <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
-                  share={{ user: user!, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run!.level}` }}
-                  flash={flash} />
-                {result.state.status === 'active' && !result.state.checkpoint && <button onClick={next} className="mt-3 w-full min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black">Next question</button>}
-              </div>
-            )}
               </>
             )}
           </section>

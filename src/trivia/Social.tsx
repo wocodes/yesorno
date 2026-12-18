@@ -905,7 +905,7 @@ export function RewardsHistorySheet({ token, onShare, onClose }: { token: string
   return (
     <Sheet title="My Rewards" onClose={onClose}>
       {loading && <p className="text-sm text-white/50">Loading…</p>}
-      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No rewards yet. Earn 1,000 coins to redeem ₦100 airtime, or finish in the weekly top 3!</p>}
+      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No rewards yet. Earn 2,000 coins to redeem ₦200 minimum airtime (1,000 coins = ₦100 after), or finish in the weekly top 3!</p>}
       <div className="grid gap-2.5">
         {rows.map(r => {
           const weekly = r.kind === 'weekly';
