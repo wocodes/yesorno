@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3VIA Promo Videos — Aurora Motion Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink:#09061A; --gold:#FFC832; --gold2:#FF9F38; --mint:#2EE6A6; --violet:#7C5CFF; --coral:#FF7A59; --text:#F7F5FF; --muted:#A69FC9; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { background:#05030F; color:var(--text); font-family:'Bricolage Grotesque',system-ui,sans-serif; }
+  body.preview { min-height:100vh; padding:32px 16px 60px; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  .head h1 { font-size:34px; font-weight:800; letter-spacing:-.02em; }
+  .head p { color:var(--muted); margin-top:6px; font-size:15px; }
+  .grid { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; margin-top:28px; }
+  .item { width:340px; }
+  .item h3 { font-size:18px; font-weight:800; margin:12px 0 4px; }
+  .item .meta { color:var(--muted); font-size:13px; }
+  .item details { margin-top:8px; font-size:13px; color:#DDD7FA; line-height:1.5; }
+  .item summary { cursor:pointer; color:var(--gold); font-weight:700; }
+  .controls { display:flex; gap:8px; margin-top:8px; }
+  .controls button { font:inherit; font-size:12px; font-weight:700; padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.06); color:var(--text); cursor:pointer; }
+
+  /* ---------- STAGE (1080x1920 logical, scaled) ---------- */
+  .frame { width:340px; height:604px; border-radius:28px; overflow:hidden; position:relative; box-shadow:0 30px 80px rgba(124,92,255,.25), 0 0 0 1px rgba(255,255,255,.08); }
+  .stage { width:1080px; height:1920px; position:absolute; left:0; top:0; transform-origin:0 0; overflow:hidden; background:var(--ink); }
+  body.render { overflow:hidden; }
+  body.render .stage { position:fixed; transform:none !important; }
+
+  .aurora { position:absolute; inset:-200px; filter:blur(120px); opacity:.95; }
+  .blob { position:absolute; border-radius:50%; will-change:transform; }
+  .grain { position:absolute; inset:0; opacity:.06; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.8'/></svg>"); }
+  .vignette { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(5,3,15,.75) 100%); }
+
+  .el { position:absolute; opacity:0; will-change:transform,opacity; }
+  .center-x { left:0; right:0; margin:0 auto; text-align:center; }
+  .logo { font-weight:800; font-size:64px; letter-spacing:-.03em; top:110px; }
+  .grad { background:linear-gradient(90deg,var(--gold),var(--coral)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .mint { color:var(--mint); }
+  .display { font-weight:800; letter-spacing:-.035em; line-height:.98; }
+  .glass { background:rgba(255,255,255,.07); border:2px solid rgba(255,255,255,.12); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); border-radius:48px; box-shadow:0 30px 80px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); }
+  .voucher { background:linear-gradient(135deg,#FFD447,#FFB82E 55%,#FF9F38); color:#140E2E; border-radius:56px; box-shadow:0 40px 120px rgba(255,184,46,.45); overflow:hidden; }
+  .voucher .shine { position:absolute; top:0; bottom:0; width:220px; background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent); }
+  .opt { height:128px; border-radius:36px; display:flex; align-items:center; gap:30px; padding:0 44px; font-size:46px; font-weight:700; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.12); }
+  .opt b { font-size:36px; width:68px; height:68px; display:grid; place-items:center; border-radius:20px; background:rgba(255,255,255,.1); }
+  .opt.correct { background:rgba(46,230,166,.16); border-color:var(--mint); box-shadow:0 0 60px rgba(46,230,166,.35); }
+  .opt.correct b { background:var(--mint); color:#04271C; }
+  .pill { display:inline-flex; align-items:center; gap:14px; padding:16px 30px; border-radius:999px; font-weight:700; font-size:34px; }
+  .caption { left:70px; right:70px; bottom:200px; text-align:center; font-size:58px; font-weight:800; letter-spacing:-.02em; line-height:1.12; text-shadow:0 6px 30px rgba(0,0,0,.6); }
+  .caption em { font-style:normal; color:var(--gold); }
+  .cta { left:90px; right:90px; bottom:260px; height:170px; border-radius:60px; background:linear-gradient(90deg,var(--gold),var(--gold2)); color:#140E2E; font-size:60px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 30px 90px rgba(255,184,46,.5); }
+  .url { bottom:170px; font-size:38px; font-weight:600; color:#DDD7FA; }
+  .coin { width:96px; height:96px; }
+  .bar { height:34px; border-radius:99px; background:rgba(20,14,46,.18); overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:99px; background:#140E2E; width:0; }
+  .avatar { width:250px; height:250px; border-radius:50%; display:grid; place-items:center; font-size:110px; font-weight:800; }
+  .row { display:flex; align-items:center; gap:28px; height:130px; padding:0 40px; border-radius:36px; font-size:44px; font-weight:700; }
+  .flash { position:absolute; inset:0; background:radial-gradient(circle at 50% 45%, rgba(255,200,50,.55), transparent 60%); opacity:0; }
+  .ring { position:absolute; border-radius:50%; border:6px solid var(--gold); opacity:0; }
+  .particle { position:absolute; width:22px; height:22px; border-radius:50%; opacity:0; }
+</style>
+</head>
+<body class="preview">
+<div class="wrap" id="previewWrap">
+  <div class="head">
+    <h1>3VIA promo videos: <span class="grad">Aurora motion</span> preview</h1>
+    <p>Live 9:16 previews built with the same aurora, glass cards, gold coin and Bricolage Grotesque as the app. Final renders: 1080×1920 at 60fps MP4 with Gemini TTS narration and a music bed.</p>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFC832"/><stop offset="1" stop-color="#C77A00"/></radialGradient>
+    <symbol id="coin" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="url(#cg)" stroke="#A35F00" stroke-width="2"/><circle cx="32" cy="32" r="22" fill="none" stroke="#FFF3B0" stroke-opacity=".55" stroke-width="2"/><text x="32" y="42" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="800" font-size="28" fill="#8A4E00">3</text></symbol>
+  </defs>
+</svg>
+
+<script>
+/* ==========================================================
+   Deterministic timeline engine: render(videoId, t) draws an
+   exact frame for time t (seconds), so the headless recorder
+   can step frames at 60fps with zero jitter.
+   ========================================================== */
+const coin = (cls='coin', style='') => `<svg class="${cls}" style="${style}"><use href="#coin"/></svg>`;
+
+const VIDEOS = {
+  airtime: {
+    title: '1 · "Answer. Earn. Recharge."', dur: 22, meta: '22s · Airtime rewards',
+    vo: [
+      [0.4, 'Fancy getting airtime just for knowing stuff?'],
+      [3.6, 'On 3VIA, every right answer earns you coins.'],
+      [8.2, 'Stack two thousand coins and you unlock two hundred naira airtime.'],
+      [13.4, 'MTN, Airtel, Glo, 9mobile. Sent straight to your line.'],
+      [17.6, 'Play free now on 3VIA. Your brain fit pay your bills!'],
+    ],
+    palette: ['#7C5CFF','#FF7A59','#2EE6A6','#FFC832'],
+    html: () => `
+      <div class="el logo center-x" data-in="0.2" data-out="21.6" data-a="down">3<span class="grad">VIA</span></div>
+
+      <div class="el center-x display" style="top:360px;font-size:132px" data-in="0.4" data-out="3.4" data-a="up">Know stuff?<br/><span class="grad">Get airtime.</span></div>
+
+      <div class="el glass" style="left:80px;right:80px;top:340px;padding:56px" data-in="3.4" data-out="8.0" data-a="pop">
+        <div style="display:flex;justify-content:space-between;font-size:34px;font-weight:700;color:var(--muted)"><span>🎵 Music · Stage 2</span><span class="mint">⏱ 22s</span></div>
+        <div style="font-size:66px;font-weight:800;line-height:1.08;margin:34px 0 44px;letter-spacing:-.02em">Which Nigerian star sang “Last Last”?</div>
+        <div style="display:grid;gap:22px">
+          <div class="opt"><b>A</b>Wizkid</div>
+          <div class="opt" data-cls="correct" data-cls-at="5.6"><b>B</b>Burna Boy</div>
+          <div class="opt"><b>C</b>Rema</div>
+          <div class="opt"><b>D</b>Davido</div>
+        </div>
+      </div>
+      <div class="el center-x display mint" style="top:1340px;font-size:96px" data-in="5.8" data-out="8.0" data-a="pop">Correct! +35 ${coin('coin','width:88px;height:88px;vertical-align:-14px')}</div>
+      <div class="burst" data-at="5.8" style="left:540px;top:1390px"></div>
+
+      <div class="el voucher" style="left:80px;right:80px;top:470px;padding:64px" data-in="8.0" data-out="13.2" data-a="pop">
+        <div class="shine" data-shine="8.6"></div>
+        <div style="display:flex;justify-content:space-between;font-size:38px;font-weight:800;opacity:.8"><span>📱 Airtime wallet</span><span data-swap="11.4" data-a1="Min ₦200" data-a2="Ready ✓">Min ₦200</span></div>
+        <div style="font-size:200px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:26px 0 36px">₦200</div>
+        <div class="bar"><i data-bar="8.4" data-bar-dur="3"></i></div>
+        <div style="display:flex;justify-content:space-between;margin-top:30px;font-size:40px;font-weight:800">
+          <span>${coin('coin','width:48px;height:48px;vertical-align:-10px')} <span data-count="8.4" data-from="420" data-to="2000" data-dur="3">420</span> coins</span><span>1,000 = ₦100</span>
+        </div>
+      </div>
+      <div class="flash" data-flash="11.4"></div>
+      <div class="burst" data-at="11.4" style="left:540px;top:820px"></div>
+
+      <div class="el center-x" style="top:400px" data-in="13.2" data-out="17.4" data-a="up">
+        <div class="display" style="font-size:118px">Sent to<br/><span class="grad">your line.</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:22px;justify-content:center;margin-top:60px;padding:0 80px">
+          <span class="pill glass" style="border-radius:999px">🟡 MTN</span><span class="pill glass" style="border-radius:999px">🔴 Airtel</span><span class="pill glass" style="border-radius:999px">🟢 Glo</span><span class="pill glass" style="border-radius:999px">🟩 9mobile</span>
+        </div>
+      </div>
+      <div class="el glass" style="left:110px;right:110px;top:1120px;padding:44px 50px;display:flex;align-items:center;gap:30px" data-in="14.4" data-out="17.4" data-a="up">
+        <div style="width:110px;height:110px;border-radius:32px;background:rgba(46,230,166,.18);display:grid;place-items:center;font-size:64px">✓</div>
+        <div><div style="font-size:48px;font-weight:800">₦200 MTN airtime</div><div style="font-size:34px;color:var(--mint);font-weight:700;margin-top:6px">Sent · just now</div></div>
+      </div>
+
+      <div class="el center-x display" style="top:520px;font-size:150px" data-in="17.4" data-out="22" data-a="pop">Your brain<br/>fit pay <span class="grad">bills.</span></div>
+      <div class="el cta" data-in="18.0" data-out="22" data-a="up" data-pulse="1">Play free now</div>
+      <div class="el url center-x" data-in="18.3" data-out="22" data-a="up">yesorno.chillon.top/trivia</div>
+    `,
+  },
+
+  duel: {
+    title: '2 · "1v1 Live Duels"', dur: 22, meta: '22s · Live duels, 200-coin prize',
+    vo: [
+      [0.4, 'Think you are smarter than your guy? Prove it.'],
+      [3.8, 'Challenge anyone on 3VIA to a live one-versus-one duel.'],
+      [8.0, 'Same five questions. Same clock. No hiding.'],
+      [13.0, 'Winner grabs two hundred coins, instantly.'],
+      [17.4, 'Open 3VIA and send that challenge.'],
+    ],
+    palette: ['#FF7A59','#7C5CFF','#FF4D8D','#FFC832'],
+    html: () => `
+      <div class="el logo center-x" data-in="0.2" data-out="21.6" data-a="down">3<span class="grad">VIA</span></div>
+      <div class="el center-x display" style="top:380px;font-size:140px" data-in="0.4" data-out="3.6" data-a="up">Smarter than<br/><span class="grad">your guy?</span></div>
+
+      <div class="el" style="left:0;right:0;top:420px" data-in="3.6" data-out="8.0" data-a="fade">
+        <div class="el avatar" style="left:110px;top:120px;background:linear-gradient(135deg,#7C5CFF,#4B2FD6);box-shadow:0 0 90px rgba(124,92,255,.6)" data-in="3.7" data-out="8.0" data-a="left">T</div>
+        <div class="el avatar" style="right:110px;top:120px;background:linear-gradient(135deg,#FF7A59,#E0354F);box-shadow:0 0 90px rgba(255,122,89,.6)" data-in="3.7" data-out="8.0" data-a="right">A</div>
+        <div class="el center-x display grad" style="top:150px;font-size:170px" data-in="4.1" data-out="8.0" data-a="slam">VS</div>
+        <div class="el" style="left:110px;top:400px;width:250px;text-align:center;font-size:44px;font-weight:800" data-in="4.0" data-out="8.0" data-a="up">Tobi</div>
+        <div class="el" style="right:110px;top:400px;width:250px;text-align:center;font-size:44px;font-weight:800" data-in="4.0" data-out="8.0" data-a="up">Amaka</div>
+        <div class="el center-x" style="top:560px" data-in="4.6" data-out="8.0" data-a="up"><span class="pill glass" style="border-radius:999px">⚔️ Live duel · 5 rounds</span></div>
+      </div>
+      <div class="el center-x display" style="top:1260px;font-size:260px" data-in="5.4" data-out="6.2" data-a="slam">3</div>
+      <div class="el center-x display" style="top:1260px;font-size:260px" data-in="6.2" data-out="7.0" data-a="slam">2</div>
+      <div class="el center-x display grad" style="top:1260px;font-size:260px" data-in="7.0" data-out="8.0" data-a="slam">1</div>
+
+      <div class="el glass" style="left:80px;right:80px;top:330px;padding:52px" data-in="8.0" data-out="12.8" data-a="pop">
+        <div style="display:flex;justify-content:space-between;font-size:34px;font-weight:700;color:var(--muted)"><span>Round 3 of 5</span><span style="color:var(--gold)">⏱ 20s</span></div>
+        <div style="font-size:62px;font-weight:800;line-height:1.08;margin:30px 0 40px;letter-spacing:-.02em">What is the capital of Nigeria?</div>
+        <div style="display:grid;gap:20px">
+          <div class="opt"><b>A</b>Lagos</div>
+          <div class="opt" data-cls="correct" data-cls-at="10.6"><b>B</b>Abuja</div>
+          <div class="opt"><b>C</b>Kano</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:36px">
+          <span class="el pill" style="position:relative;background:rgba(124,92,255,.22);color:#CFC3FF" data-in="9.2" data-out="12.8" data-a="pop">⚡ Tobi answered</span>
+          <span class="el pill" style="position:relative;background:rgba(255,122,89,.22);color:#FFC6B6" data-in="9.9" data-out="12.8" data-a="pop">⚡ Amaka answered</span>
+        </div>
+      </div>
+      <div class="el center-x display" style="top:1380px;font-size:120px" data-in="10.8" data-out="12.8" data-a="pop"><span style="color:#B9A8FF">3</span> <span style="color:var(--muted);font-size:80px">—</span> <span style="color:#FFB3A0">2</span></div>
+
+      <div class="flash" data-flash="13.0"></div>
+      <div class="el center-x" style="top:380px" data-in="13.0" data-out="17.2" data-a="pop">
+        <div style="font-size:140px">🏆</div>
+        <div class="display" style="font-size:130px;margin-top:20px">Winner gets</div>
+        <div class="display grad" style="font-size:210px;margin-top:10px">+<span data-count="13.4" data-from="0" data-to="200" data-dur="1.6">0</span></div>
+        <div class="display" style="font-size:90px;margin-top:10px">coins ${coin('coin','width:100px;height:100px;vertical-align:-18px')} instantly</div>
+      </div>
+      <div class="burst" data-at="13.2" style="left:540px;top:900px"></div>
+      <div class="coins-rain" data-at="13.4"></div>
+
+      <div class="el center-x display" style="top:520px;font-size:150px" data-in="17.2" data-out="22" data-a="pop">Send that<br/><span class="grad">challenge.</span></div>
+      <div class="el cta" data-in="17.8" data-out="22" data-a="up" data-pulse="1">⚔️ Duel on 3VIA</div>
+      <div class="el url center-x" data-in="18.1" data-out="22" data-a="up">yesorno.chillon.top/trivia</div>
+    `,
+  },
+
+  how: {
+    title: '3 · "3VIA in 15 seconds"', dur: 16, meta: '16s · How it works explainer',
+    vo: [
+      [0.3, 'Here is 3VIA in fifteen seconds.'],
+      [2.6, 'One. Sign in free with Google.'],
+      [5.0, 'Two. Answer quick questions and climb the stages.'],
+      [8.6, 'Three. Turn your coins into real airtime.'],
+      [11.4, 'And top three every week win up to two thousand naira. Let us go!'],
+    ],
+    palette: ['#2EE6A6','#7C5CFF','#FFC832','#4FB8FF'],
+    html: () => `
+      <div class="el logo center-x" data-in="0.2" data-out="15.6" data-a="down">3<span class="grad">VIA</span></div>
+      <div class="el center-x display" style="top:420px;font-size:150px" data-in="0.3" data-out="2.5" data-a="up">3VIA in<br/><span class="grad">15 seconds.</span></div>
+
+      <div class="el center-x" style="top:360px" data-in="2.5" data-out="4.9" data-a="up">
+        <div class="display mint" style="font-size:300px;line-height:1">1</div>
+        <div class="display" style="font-size:110px;margin-top:10px">Sign in free</div>
+        <div class="glass" style="margin:70px auto 0;width:760px;height:150px;border-radius:44px;display:flex;align-items:center;justify-content:center;gap:26px;font-size:46px;font-weight:700">
+          <span style="width:70px;height:70px;border-radius:50%;background:#fff;color:#4285F4;display:grid;place-items:center;font-weight:800">G</span>Continue with Google</div>
+      </div>
+
+      <div class="el center-x" style="top:300px" data-in="4.9" data-out="8.5" data-a="up">
+        <div class="display mint" style="font-size:300px;line-height:1">2</div>
+        <div class="display" style="font-size:110px;margin-top:10px">Climb the stages</div>
+        <div class="glass" style="margin:60px auto 0;width:860px;padding:50px;text-align:left">
+          <div style="display:flex;justify-content:space-between;font-size:42px;font-weight:800"><span>Stage 2 · Q<span data-count="5.4" data-from="1" data-to="5" data-dur="2.4">1</span> of 5</span><span style="color:var(--muted);font-size:34px">🔥 4x combo</span></div>
+          <div style="display:flex;gap:18px;margin-top:34px">
+            ${[0,1,2,3,4].map(i=>`<div style="flex:1;height:34px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i data-bar="${5.4+i*0.55}" data-bar-dur="0.45" data-bar-color="#2EE6A6" style="display:block;height:100%;width:0;border-radius:99px"></i></div>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="burst" data-at="8.1" style="left:540px;top:1240px"></div>
+
+      <div class="el center-x" style="top:300px" data-in="8.5" data-out="11.3" data-a="up">
+        <div class="display mint" style="font-size:300px;line-height:1">3</div>
+        <div class="display" style="font-size:110px;margin-top:10px">Get real airtime</div>
+        <div class="voucher" style="position:relative;margin:60px auto 0;width:860px;padding:50px;text-align:left">
+          <div class="shine" data-shine="9.0"></div>
+          <div style="font-size:36px;font-weight:800;opacity:.8">📱 Airtime ready</div>
+          <div style="font-size:170px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:14px">₦<span data-count="8.9" data-from="200" data-to="500" data-dur="1.6">200</span></div>
+        </div>
+      </div>
+
+      <div class="el" style="left:80px;right:80px;top:300px" data-in="11.3" data-out="13.9" data-a="up">
+        <div class="display center-x" style="font-size:96px;position:relative">Top 3 weekly win <span class="grad">₦2,000</span></div>
+        <div style="display:grid;gap:22px;margin-top:60px">
+          <div class="row glass" style="border-radius:36px">🥇 <span style="flex:1">Abraham E.</span><span style="color:var(--gold)">₦2,000</span></div>
+          <div class="row glass" style="border-radius:36px">🥈 <span style="flex:1">Fatimoh M.</span><span style="color:var(--gold)">₦1,000</span></div>
+          <div class="row glass" style="border-radius:36px">🥉 <span style="flex:1">Mashiyyat E.</span><span style="color:var(--gold)">₦500</span></div>
+          <div class="el row" style="position:relative;background:linear-gradient(90deg,#FFD447,#FF9F38);color:#140E2E" data-in="12.2" data-out="13.9" data-a="up"><span style="color:#0E8F5F">▲</span> <span style="flex:1">You · climbing</span><span>#4</span></div>
+        </div>
+      </div>
+
+      <div class="el center-x display" style="top:540px;font-size:160px" data-in="13.9" data-out="16" data-a="pop">Let’s <span class="grad">go!</span></div>
+      <div class="el cta" data-in="14.1" data-out="16" data-a="up" data-pulse="1">Play 3VIA free</div>
+      <div class="el url center-x" data-in="14.3" data-out="16" data-a="up">yesorno.chillon.top/trivia</div>
+    `,
+  },
+};
+
+/* ---------- helpers ---------- */
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const easeOut = x => 1 - Math.pow(1-x,3);
+const easeBack = x => { const c1=1.70158,c3=c1+1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+const rnd = s => { const x = Math.sin(s*999.13)*43758.5453; return x - Math.floor(x); };
+
+function build(stage, id) {
+  const v = VIDEOS[id];
+  stage.innerHTML = `
+    <div class="aurora">${v.palette.map((c,i)=>`<div class="blob" data-blob="${i}" style="width:${900+i*120}px;height:${900+i*120}px;background:${c};opacity:${i===3?.35:.55}"></div>`).join('')}</div>
+    <div class="grain"></div><div class="vignette"></div>
+    ${v.html()}
+    <div class="el caption" data-caption></div>`;
+  // bursts: rings + particles
+  stage.querySelectorAll('.burst').forEach((b,bi)=>{
+    const x=+b.style.left.replace('px',''), y=+b.style.top.replace('px','');
+    let h='';
+    for(let r=0;r<2;r++) h+=`<div class="ring" data-ring="${r}" style="left:${x}px;top:${y}px"></div>`;
+    for(let p=0;p<26;p++){ const col=['#FFC832','#2EE6A6','#FF7A59','#7C5CFF','#fff'][p%5]; h+=`<div class="particle" data-p="${p}" style="left:${x}px;top:${y}px;background:${col};box-shadow:0 0 18px ${col}"></div>`; }
+    b.outerHTML = `<div class="burst-g" data-at="${b.dataset.at}" data-seed="${bi}">${h}</div>`;
+  });
+  stage.querySelectorAll('.coins-rain').forEach(cr=>{
+    let h=''; for(let i=0;i<22;i++) h+=coin('coin rain-c',`position:absolute;width:90px;height:90px;opacity:0`);
+    cr.outerHTML = `<div class="rain-g" data-at="${cr.dataset.at}">${h}</div>`;
+  });
+}
+
+function render(stage, id, t) {
+  const v = VIDEOS[id];
+  // aurora drift
+  stage.querySelectorAll('[data-blob]').forEach(b=>{
+    const i=+b.dataset.blob, s=t*0.22+i*1.7;
+    const x = 540 + Math.cos(s+i)*380 - (450+i*60) + 200;
+    const y = 960 + Math.sin(s*0.8+i*2.1)*620 - (450+i*60) + 200;
+    b.style.transform = `translate(${x}px,${y}px) scale(${1+Math.sin(s*1.3)*.12})`;
+  });
+  // generic in/out elements
+  stage.querySelectorAll('.el[data-in]').forEach(el=>{
+    const tin=+el.dataset.in, tout=+el.dataset.out, a=el.dataset.a||'fade';
+    const pi = clamp((t-tin)/0.55), po = clamp((t-(tout-0.35))/0.35);
+    if (t<tin || t>tout) { el.style.opacity=0; return; }
+    const e = a==='pop'||a==='slam' ? easeBack(pi) : easeOut(pi);
+    let tr='';
+    const d=(1-e);
+    if(a==='up') tr=`translateY(${d*90 - po*40}px)`;
+    else if(a==='down') tr=`translateY(${-d*60}px)`;
+    else if(a==='left') tr=`translateX(${-d*500}px)`;
+    else if(a==='right') tr=`translateX(${d*500}px)`;
+    else if(a==='pop') tr=`scale(${0.82+0.18*e - po*0.06})`;
+    else if(a==='slam') tr=`scale(${2.2-1.2*e})`;
+    if(el.dataset.pulse && pi>=1) tr += ` scale(${1+Math.sin((t-tin)*5)*0.025})`;
+    el.style.transform=tr;
+    el.style.opacity = Math.min(clamp(pi*1.6), 1-po);
+  });
+  stage.querySelectorAll('[data-cls]').forEach(el=>el.classList.toggle(el.dataset.cls, t>=+el.dataset.clsAt));
+  stage.querySelectorAll('[data-count]').forEach(el=>{
+    const p=easeOut(clamp((t-+el.dataset.count)/+el.dataset.dur));
+    el.textContent = Math.round(+el.dataset.from + (+el.dataset.to - +el.dataset.from)*p).toLocaleString();
+  });
+  stage.querySelectorAll('[data-bar]').forEach(el=>{
+    const p=easeOut(clamp((t-+el.dataset.bar)/+(el.dataset.barDur||1)));
+    el.style.width=(p*100)+'%'; if(el.dataset.barColor) el.style.background=el.dataset.barColor;
+  });
+  stage.querySelectorAll('[data-swap]').forEach(el=>{ el.textContent = t>=+el.dataset.swap ? el.dataset.a2 : el.dataset.a1; });
+  stage.querySelectorAll('[data-shine]').forEach(el=>{ const p=((t-+el.dataset.shine)%2.6)/1.1; el.style.left = (p<0||p>1? -400 : -300+p*1400)+'px'; });
+  stage.querySelectorAll('[data-flash]').forEach(el=>{ const p=(t-+el.dataset.flash); el.style.opacity = p<0?0: Math.max(0,1-p/0.6); });
+  stage.querySelectorAll('.burst-g').forEach(g=>{
+    const p=t-+g.dataset.at, seed=+g.dataset.seed;
+    g.querySelectorAll('.ring').forEach(r=>{ const q=clamp((p-r.dataset.ring*0.12)/0.8); const s=40+q*700; r.style.width=r.style.height=s+'px'; r.style.marginLeft=r.style.marginTop=(-s/2)+'px'; r.style.opacity = p<0?0:(1-q)*.8; });
+    g.querySelectorAll('.particle').forEach(el=>{ const i=+el.dataset.p; const ang=rnd(i+seed*31)*Math.PI*2; const sp=380+rnd(i*7+seed)*520; const q=clamp(p/1.1);
+      const dx=Math.cos(ang)*sp*easeOut(q), dy=Math.sin(ang)*sp*easeOut(q)+q*q*260;
+      el.style.transform=`translate(${dx}px,${dy}px) scale(${1-q*.6})`; el.style.opacity = p<0||q>=1?0:1-q; });
+  });
+  stage.querySelectorAll('.rain-g').forEach(g=>{
+    const p=t-+g.dataset.at;
+    g.querySelectorAll('.rain-c').forEach((c,i)=>{ const delay=rnd(i)*1.2, q=(p-delay)/2.2; const x=60+rnd(i*3)*900, y=-120+q*2100;
+      c.style.transform=`translate(${x}px,${y}px) rotate(${q*360*(rnd(i*5)>.5?1:-1)}deg)`; c.style.opacity = q<0||q>1?0:Math.min(1,(1-q)*2); });
+  });
+  // synced captions from VO lines
+  const cap = stage.querySelector('[data-caption]');
+  const line = [...v.vo].reverse().find(l=>t>=l[0]);
+  const idx = v.vo.indexOf(line);
+  const next = v.vo[idx+1] ? v.vo[idx+1][0] : v.dur;
+  if (line && t < next - 0.15 && t < v.dur - 4.4) {
+    cap.innerHTML = line[1].replace(/(airtime|coins|duel|two hundred naira airtime|two thousand naira|free)/gi,'<em>$1</em>');
+    const q=clamp((t-line[0])/0.3); cap.style.opacity=q; cap.style.transform=`translateY(${(1-q)*20}px)`;
+  } else cap.style.opacity=0;
+}
+
+/* ---------- preview vs render mode ---------- */
+const params = new URLSearchParams(location.search);
+if (params.get('render')) {
+  document.body.className='render';
+  document.getElementById('previewWrap').remove();
+  const st=document.createElement('div'); st.className='stage'; document.body.appendChild(st);
+  const id=params.get('render'); build(st,id);
+  window.__dur = VIDEOS[id].dur;
+  window.__vo = VIDEOS[id].vo;
+  window.__seek = t => render(st,id,t);
+  window.__ready = document.fonts.ready.then(()=>true);
+} else {
+  const grid=document.getElementById('grid');
+  Object.entries(VIDEOS).forEach(([id,v])=>{
+    const item=document.createElement('div'); item.className='item';
+    item.innerHTML=`<div class="frame"><div class="stage"></div></div>
+      <h3>${v.title}</h3><div class="meta">${v.meta}</div>
+      <div class="controls"><button data-r>↺ Restart</button><button data-p>❚❚ Pause</button></div>
+      <details><summary>Voiceover script (Gemini TTS)</summary>${v.vo.map(l=>`<div>• <b>${l[0].toFixed(1)}s</b>: ${l[1]}</div>`).join('')}</details>`;
+    grid.appendChild(item);
+    const st=item.querySelector('.stage'); st.style.transform=`scale(${340/1080})`; build(st,id);
+    let start=performance.now(), paused=false, pausedAt=0;
+    item.querySelector('[data-r]').onclick=()=>{start=performance.now(); pausedAt=0;};
+    item.querySelector('[data-p]').onclick=e=>{ paused=!paused; e.target.textContent=paused?'▶ Play':'❚❚ Pause'; if(paused) pausedAt=(performance.now()-start)/1000; else start=performance.now()-pausedAt*1000; };
+    const loop=()=>{ const t = paused ? pausedAt : ((performance.now()-start)/1000) % v.dur; render(st,id,t); requestAnimationFrame(loop); };
+    document.fonts.ready.then(loop);
+  });
+}
+</script>
+</body>
+</html>

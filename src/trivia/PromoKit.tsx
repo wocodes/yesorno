@@ -164,21 +164,30 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
 const VIDEOS = [
   {
     id: 'airtime',
-    title: 'Think Fast. Win Airtime.',
-    desc: '15s motion-graphics hype video with voiceover — perfect for WhatsApp Status & TikTok.',
-    src: '/trivia-promo/promo-airtime.mp4',
-    thumb: '/trivia-promo/promo-airtime-thumb.jpg',
+    title: 'Answer. Earn. Recharge.',
+    desc: '22s Aurora motion video with natural voiceover — perfect for WhatsApp Status & TikTok.',
+    src: '/trivia-promo/promo-airtime.mp4?v=2',
+    thumb: '/trivia-promo/promo-airtime-thumb.jpg?v=2',
     filename: '3VIA-Win-Airtime-Promo.mp4',
     caption: "🧠 Think fast, win real airtime! I've been playing 3VIA — Nigeria's hottest trivia game with 5,000+ questions. Join with my link and we both get 100 free coins:",
   },
   {
     id: 'duel',
     title: 'Live 1v1 Duels · +200 Coins',
-    desc: '14s animated head-to-head duel promo with voiceover — dare your friends!',
-    src: '/trivia-promo/promo-duel.mp4',
-    thumb: '/trivia-promo/promo-duel-thumb.jpg',
+    desc: '22s head-to-head Aurora duel promo with voiceover — dare your friends!',
+    src: '/trivia-promo/promo-duel.mp4?v=2',
+    thumb: '/trivia-promo/promo-duel-thumb.jpg?v=2',
     filename: '3VIA-Live-Duel-Promo.mp4',
     caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA! Winner takes 200 instant coins. Join with my link for 100 bonus coins:',
+  },
+  {
+    id: 'how',
+    title: '3VIA in 15 Seconds',
+    desc: '16s crisp Aurora explainer covering sign-up, stages, airtime & ₦2,000 weekly prizes.',
+    src: '/trivia-promo/promo-how.mp4?v=2',
+    thumb: '/trivia-promo/promo-how-thumb.jpg?v=2',
+    filename: '3VIA-How-It-Works-Promo.mp4',
+    caption: '⚡ Here is 3VIA in 15 seconds — answer quick questions, win real airtime & chase ₦2,000 weekly prizes! Join with my link for 100 free coins:',
   },
 ];
 
