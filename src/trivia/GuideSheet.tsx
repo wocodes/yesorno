@@ -97,7 +97,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA Legend.</li>
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
             <li><b>Dark / Light Mode & Views:</b> Tap the <b>☀️ / 🌙</b> button at the top (or open <b>Settings</b> under your avatar) to switch between <b>Dark</b> and <b>Light</b> mode, or toggle between <b>v2</b> and <b>v1</b> views anytime.</li>
-            <li><b>Settings & Feedback:</b> Tap your avatar to toggle music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
+            <li><b>Settings & Feedback:</b> Tap your avatar to toggle <b>🎙️ Host Voice</b>, <b>🔊 Auto-Read Questions</b>, music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
           </ul>
         </Section>
         <Section title="9. Your Feedback Matters to Us 💬">

@@ -6,6 +6,7 @@ import type { TUser } from './TriviaApp';
 import { CATEGORIES, CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play, playComboCorrect } from './sound';
+import { speakHost } from './voice';
 
 export interface DuelTarget {
   id: string;
@@ -117,6 +118,7 @@ export function LiveDuelArena({
         // Sound/haptic cues on state transitions
         if (prevStatusRef.current === 'pending' && s.status === 'active') {
           play('start');
+          speakHost('duel_start');
           navigator.vibrate?.([25, 30, 40]);
         }
         prevStatusRef.current = s.status;
@@ -125,6 +127,7 @@ export function LiveDuelArena({
         if (s.status === 'active' && !s.inReveal && s.opponent.answered && oppAnsweredRoundRef.current !== s.roundIndex) {
           oppAnsweredRoundRef.current = s.roundIndex;
           play('click');
+          speakHost('duel_opp_answered');
           navigator.vibrate?.(15);
         }
 
@@ -144,10 +147,12 @@ export function LiveDuelArena({
           completedRef.current = true;
           if (s.isWinner) {
             play('win');
+            speakHost('duel_win');
             confetti({ particleCount: 150, spread: 105, origin: { y: 0.62 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
             navigator.vibrate?.([40, 30, 40, 30, 80]);
           } else if (s.isTie) {
             play('coin');
+            speakHost('duel_draw');
           } else {
             play('wrong');
           }

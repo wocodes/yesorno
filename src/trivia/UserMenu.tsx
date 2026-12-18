@@ -94,7 +94,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   );
 }
 
-export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSetTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
+export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSetTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, voiceOn, onToggleVoice, readAloudOn, onToggleReadAloud, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
   theme: 'classic' | 'neo' | 'v2';
   colorMode: 'dark' | 'light';
   onSetColorMode: (m: 'dark' | 'light') => void;
@@ -107,6 +107,10 @@ export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSet
   onToggleMusic: () => void;
   musicVol: number;
   onMusicVol: (v: number) => void;
+  voiceOn: boolean;
+  onToggleVoice: () => void;
+  readAloudOn: boolean;
+  onToggleReadAloud: () => void;
   notifyOn: boolean;
   onToggleNotify: () => void;
   uiV2: boolean;
@@ -156,6 +160,26 @@ export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSet
               </button>
             )}
           </div>
+        </div>
+
+        <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-sm">Host Voice</div>
+            <div className="text-xs text-white/50">Natural game-show host reactions &amp; milestones</div>
+          </div>
+          <button onClick={onToggleVoice} className={`min-h-[40px] px-4 rounded-xl font-bold text-xs ${voiceOn ? 'bg-emerald-500 text-slate-900' : 'bg-white/10 text-white/70'}`}>
+            {voiceOn ? '🎙️ On' : '🔇 Off'}
+          </button>
+        </div>
+
+        <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-sm">Auto-Read Questions</div>
+            <div className="text-xs text-white/50">Read each question aloud automatically</div>
+          </div>
+          <button onClick={onToggleReadAloud} className={`min-h-[40px] px-4 rounded-xl font-bold text-xs ${readAloudOn ? 'bg-emerald-500 text-slate-900' : 'bg-white/10 text-white/70'}`}>
+            {readAloudOn ? '🔊 On' : '🔇 Off'}
+          </button>
         </div>
 
         <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">

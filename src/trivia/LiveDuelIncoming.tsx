@@ -4,6 +4,7 @@ import { api } from './TriviaApp';
 import { CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play } from './sound';
+import { speakHost } from './voice';
 
 export interface IncomingDuelInvite {
   code: string;
@@ -60,6 +61,7 @@ export function LiveDuelIncoming({
             alertedCodeRef.current = inc.code;
             if (!busyPlaying) {
               play('start');
+              speakHost('duel_incoming');
               navigator.vibrate?.([35, 45, 35]);
             } else {
               play('coin');

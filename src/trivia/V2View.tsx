@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight, ChevronDown, Sun, Moon } from 'lucide-react';
+import { Flame, Heart, Smartphone, Trophy, Play, Calendar, Swords, Target, Users, Gift, Share2, Flag, Zap, CheckCircle2, ChevronRight, ChevronDown, Sun, Moon, Volume2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
 import { play, playComboCorrect, playHeartbeat, playIceFreeze, playZap, playWhoosh } from './sound';
+import { speakHost, speakPraise, speakTextAloud, stopReading } from './voice';
 import { AnimatedNumber } from './Juice';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
@@ -439,16 +440,20 @@ export default function V2View(P: ViewProps) {
 
   const triggerLifeline = (kind: 'fifty' | 'freeze' | 'skip') => {
     tap(14);
+    stopReading();
     if (kind === 'freeze') {
       playIceFreeze();
+      speakHost('freeze');
       setFxFreeze(Date.now());
       setTimeout(() => setFxFreeze(null), 1100);
     } else if (kind === 'fifty') {
       playZap();
+      speakHost('fifty');
       setFxFifty(Date.now());
       setTimeout(() => setFxFifty(null), 750);
     } else if (kind === 'skip') {
       playWhoosh();
+      speakHost('skip');
       setFxSkip(Date.now());
       setTimeout(() => setFxSkip(null), 400);
     }
@@ -497,6 +502,13 @@ export default function V2View(P: ViewProps) {
     }
   }, [result, user, q?.id, q?.text]);
 
+  // Auto-read question aloud when enabled in Settings
+  useEffect(() => {
+    if (!q || result || !P.readAloudOn) { stopReading(); return; }
+    speakTextAloud(q.text);
+    return () => stopReading();
+  }, [q?.id, q?.text, result, P.readAloudOn]);
+
   useEffect(() => {
     if (!q || !run || result || run.paused || left <= 0 || left > 5) {
       lastBeatRef.current = -1;
@@ -505,6 +517,7 @@ export default function V2View(P: ViewProps) {
     if (lastBeatRef.current !== left) {
       lastBeatRef.current = left;
       playHeartbeat(6 - left);
+      if (left === 5) speakHost('five_sec');
     }
   }, [q, run, result, left]);
 
@@ -524,6 +537,7 @@ export default function V2View(P: ViewProps) {
         const meta = stageMeta(clearedStage);
         setStageModal(clearedStage);
         play('win');
+        speakHost(clearedStage === 3 ? 'champion' : 'stage_clear');
         const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
         confetti({ particleCount: meta.grand ? 150 : 95, spread: meta.grand ? 120 : 85, origin: { y: 0.6 }, colors });
         window.setTimeout(() => confetti({ particleCount: meta.grand ? 95 : 55, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 240);
@@ -533,10 +547,14 @@ export default function V2View(P: ViewProps) {
         navigator.vibrate?.(meta.grand ? [40, 30, 50, 30, 90] : [30, 30, 60]);
       } else {
         playComboCorrect(result.combo ?? 1);
+        if (hitNaira) speakHost('airtime_ready');
+        else if (hitBest) speakHost('new_best');
+        else speakPraise(result.combo ?? 1, run?.level ?? 1);
         confetti({ particleCount: hitBest || hitNaira ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
         navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
       }
     } else {
+      speakHost(result.timedOut ? 'times_up' : 'so_close');
       navigator.vibrate?.([60, 40, 60]);
       setSaveDeclined(false);
       if (result.canSaveRun && (user?.coins ?? 0) >= 50) setSaveLeft(6);
@@ -890,6 +908,7 @@ export default function V2View(P: ViewProps) {
                     onClick={() => {
                       setStageModal(3);
                       play('win');
+                      speakHost('champion');
                       const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
                       confetti({ particleCount: 150, spread: 120, origin: { y: 0.6 }, colors });
                       window.setTimeout(() => confetti({ particleCount: 95, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 260);
@@ -967,7 +986,18 @@ export default function V2View(P: ViewProps) {
                 </div>
 
                 <div className={`mt-6 mb-5 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
-                  <h2 className="v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                  <div className="flex items-start gap-2.5">
+                    <h2 className="flex-1 v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                    <button
+                      type="button"
+                      onClick={() => { tap(8); speakTextAloud(q.text); }}
+                      aria-label="Read question aloud"
+                      title="Listen to question"
+                      className="shrink-0 mt-1 w-9 h-9 rounded-full v2-glass grid place-items-center text-[#FFC832] hover:bg-white/15 active:scale-90 transition"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div key={q.id || q.text} className="mt-auto grid gap-2.5">
@@ -975,7 +1005,7 @@ export default function V2View(P: ViewProps) {
                     <button
                       key={i}
                       disabled={o.removed || busy}
-                      onClick={() => { tap(12); setLockingIdx(i); answer(i); }}
+                      onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
                       style={{ animationDelay: `${i * 35}ms` }}
                       className={`relative overflow-hidden v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
                     >

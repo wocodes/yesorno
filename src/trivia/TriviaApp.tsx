@@ -23,6 +23,7 @@ import { AnimatedNumber, haptic } from './Juice';
 import { CATEGORIES, masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
 import { isSoundOn, setSoundOn, play, getAudioContext } from './sound';
+import { isVoiceOn, setVoiceOn, isReadAloudOn, setReadAloudOn, speakTextAloud, stopAllVoice } from './voice';
 import { isAndroidApp, nativeGoogleSignIn, nativeGoogleSignOut } from './nativeBridge';
 import { getMusicVolume, isMusicOn, setMusicOn, setMusicVolume, startMusic } from './music';
 import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } from './motion';
@@ -117,6 +118,10 @@ export default function TriviaApp() {
   });
   const [soundOn, setSoundState] = useState(isSoundOn());
   const toggleSound = () => { const n = !soundOn; setSoundOn(n); setSoundState(n); };
+  const [voiceOn, setVoiceState] = useState(isVoiceOn());
+  const toggleVoice = () => { const n = !voiceOn; setVoiceOn(n); setVoiceState(n); };
+  const [readAloudOn, setReadAloudState] = useState(isReadAloudOn());
+  const toggleReadAloud = () => { const n = !readAloudOn; setReadAloudOn(n); setReadAloudState(n); };
   const [musicOn, setMusicState] = useState(isMusicOn());
   const [musicVol, setMusicVolState] = useState(getMusicVolume());
   const toggleMusic = () => { const n = !musicOn; setMusicOn(n); setMusicState(n); };
@@ -189,6 +194,7 @@ export default function TriviaApp() {
       return false;
     };
     window.ThreeViaOnPause = () => {
+      stopAllVoice();
       try { void getAudioContext()?.suspend(); } catch { /* ignore */ }
     };
     window.ThreeViaOnResume = () => {
@@ -428,7 +434,7 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, voiceOn, toggleVoice, readAloudOn, toggleReadAloud, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   return (
     <UIV2Provider enabled={effectiveUIV2}>
       {theme === 'v2' ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
@@ -473,7 +479,21 @@ function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { exp
     <div className="relative mt-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left" role="note">
       {share && flash && <div className="absolute right-2 top-2"><QuestionShareButton data={share} flash={flash} /></div>}
       <div className={share && flash ? 'pr-10' : ''}>
-        {explanation && <p className="text-sm leading-relaxed text-white/80"><span className="font-black text-amber-300">💡 </span>{explanation}</p>}
+        {explanation && (
+          <p className="text-sm leading-relaxed text-white/80">
+            <span className="font-black text-amber-300">💡 </span>
+            {explanation}
+            <button
+              type="button"
+              onClick={() => speakTextAloud(explanation)}
+              aria-label="Read explanation aloud"
+              title="Listen"
+              className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-300 align-middle active:scale-95 transition"
+            >
+              🔊
+            </button>
+          </p>
+        )}
         {source && (
           <p className="mt-2 text-[11px] text-white/45">
             Source:{' '}
@@ -574,7 +594,7 @@ interface ViewProps {
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; liveDuelCode: string; setLiveDuelCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
-  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; colorMode: 'dark' | 'light'; setColorMode: (m: 'dark' | 'light') => void; toggleColorMode: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
+  setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; colorMode: 'dark' | 'light'; setColorMode: (m: 'dark' | 'light') => void; toggleColorMode: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; voiceOn: boolean; toggleVoice: () => void; readAloudOn: boolean; toggleReadAloud: () => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
 }
 
 function ThemeToggle({ theme, onToggle, soundOn, onSound }: { theme: 'classic' | 'neo' | 'v2'; onToggle: () => void; soundOn: boolean; onSound: () => void }) {
@@ -904,7 +924,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} isV2={P.theme === 'v2'} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'settings' && <SettingsSheet theme={P.theme} colorMode={P.colorMode} onSetColorMode={P.setColorMode} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsSheet theme={P.theme} colorMode={P.colorMode} onSetColorMode={P.setColorMode} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} voiceOn={P.voiceOn} onToggleVoice={P.toggleVoice} readAloudOn={P.readAloudOn} onToggleReadAloud={P.toggleReadAloud} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
       {v2 ? (
         <AnimatePresence mode="wait">
           {toast && (
