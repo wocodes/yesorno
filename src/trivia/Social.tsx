@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Gift, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Gift, Trophy, RefreshCw } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Sheet, api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
@@ -23,6 +24,28 @@ function useCountdown(endsAt?: number) {
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 }
 
+function RankDelta({ delta }: { delta?: number }) {
+  if (!delta) return null;
+  if (delta > 0) {
+    return (
+      <span
+        title={`Moved up ${delta}`}
+        className="inline-flex items-center text-[10px] font-extrabold text-[#2EE6A6] leading-none"
+      >
+        ▲{delta > 1 ? delta : ''}
+      </span>
+    );
+  }
+  return (
+    <span
+      title={`Moved down ${Math.abs(delta)}`}
+      className="inline-flex items-center text-[10px] font-extrabold text-[#FF6B6B] leading-none"
+    >
+      ▼{Math.abs(delta) > 1 ? Math.abs(delta) : ''}
+    </span>
+  );
+}
+
 export function LeaderboardSheet({ onClose, token, currentUserId, currentUserName, isV2, onPlay, flash, onChallenge }: {
   onClose: () => void;
   token?: string | null;
@@ -39,25 +62,89 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
   const [prizes, setPrizes] = useState<number[]>([]);
   const [endsAt, setEndsAt] = useState<number | undefined>();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [deltas, setDeltas] = useState<Record<string, number>>({});
+  const [justMoved, setJustMoved] = useState<Record<string, number>>({});
   const [profileId, setProfileId] = useState<string | null>(null);
   const left = useCountdown(endsAt);
 
+  const loadLeaders = useCallback(async (p: 'week' | 'all' | 'states', isManual = false) => {
+    if (isManual) setRefreshing(true);
+    try {
+      const r = await api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${p}`, { token });
+      const list = r.leaders || [];
+
+      // Compare against previous stored ranks to compute green ▲ / red ▼ last-move arrows
+      const rankKey = `3via_lb_ranks_${p}`;
+      const deltaKey = `3via_lb_deltas_${p}`;
+      let prevRanks: Record<string, number> = {};
+      let lastDeltas: Record<string, number> = {};
+      try {
+        prevRanks = JSON.parse(localStorage.getItem(rankKey) || '{}') || {};
+        lastDeltas = JSON.parse(localStorage.getItem(deltaKey) || '{}') || {};
+      } catch { /* ignore */ }
+
+      const nextRanks: Record<string, number> = {};
+      const freshMoves: Record<string, number> = {};
+      list.forEach((row, idx) => {
+        const k = String(row.id || row.name);
+        const rank = idx + 1;
+        nextRanks[k] = rank;
+        if (typeof prevRanks[k] === 'number' && prevRanks[k] !== rank) {
+          const diff = prevRanks[k] - rank; // positive = moved UP, negative = moved DOWN
+          lastDeltas[k] = diff;
+          freshMoves[k] = diff;
+        }
+      });
+
+      try {
+        localStorage.setItem(rankKey, JSON.stringify(nextRanks));
+        localStorage.setItem(deltaKey, JSON.stringify(lastDeltas));
+      } catch { /* ignore */ }
+
+      setRows(list);
+      setPrizes(r.prizes || []);
+      setEndsAt(r.endsAt);
+      setDeltas(lastDeltas);
+      if (Object.keys(freshMoves).length > 0) {
+        setJustMoved(freshMoves);
+        window.setTimeout(() => setJustMoved({}), 2200);
+      }
+    } catch {
+      if (!isManual) setRows([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [token]);
+
   useEffect(() => {
-    let alive = true;
     setLoading(true);
-    api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${period}`, { token })
-      .then(r => { if (!alive) return; setRows(r.leaders); setPrizes(r.prizes || []); setEndsAt(r.endsAt); })
-      .catch(() => { if (alive) setRows([]); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [period, token]);
+    void loadLeaders(period, false);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadLeaders(period, false);
+    }, 15000);
+    return () => clearInterval(poll);
+  }, [period, loadLeaders]);
 
   return (
     <Sheet title="Leaderboard" onClose={onClose}>
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        {([['week', 'This week'], ['states', '🇳🇬 States'], ['all', 'All time']] as const).map(([p, label]) => (
-          <button key={p} onClick={() => setPeriod(p)} className={`min-h-[42px] rounded-xl text-xs font-bold ${period === p ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
-        ))}
+      <div className="flex items-center gap-1.5 mb-3">
+        <div className="grid grid-cols-3 gap-1.5 flex-1">
+          {([['week', 'This week'], ['states', '🇳🇬 States'], ['all', 'All time']] as const).map(([p, label]) => (
+            <button key={p} onClick={() => setPeriod(p)} className={`min-h-[40px] rounded-xl text-xs font-bold transition ${period === p ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadLeaders(period, true)}
+          disabled={refreshing}
+          aria-label="Refresh leaderboard"
+          title="Refresh rankings"
+          className="w-10 h-10 shrink-0 rounded-xl bg-white/10 hover:bg-white/15 grid place-items-center text-amber-300 active:scale-90 transition disabled:opacity-60"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+        </button>
       </div>
       {period === 'week' && prizes.length > 0 && (
         <p className="text-xs text-amber-300 mb-2">🎁 Top {prizes.length} win airtime: {prizes.map((p, i) => `${['🥇', '🥈', '🥉'][i] || i + 1}₦${p.toLocaleString()}`).join('  ')} · resets in {left}</p>
@@ -67,53 +154,84 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
       {period === 'states' && <p className="text-xs text-white/60 mb-2">Weekly State Wars · resets in {left}</p>}
       {isV2 ? (
         <div className="grid gap-2">
-          {rows.slice(0, 3).map((l, i) => (
-            <div key={i} className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'}`}>
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <span className="text-base shrink-0">{['🥇', '🥈', '🥉'][i]}</span>
-                {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-9 h-9 shrink-0" />}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 min-w-0">
-                    {period === 'states' ? (
-                      <span className="font-bold text-sm truncate">{l.name}</span>
-                    ) : (
-                      <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
-                        {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
-                      </button>
-                    )}
-                    {period !== 'states' && l.id && l.id !== currentUserId && (
-                      <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
-                    )}
+          {rows.map((l, i) => {
+            const rowKey = String(l.id || l.name || i);
+            const delta = deltas[rowKey];
+            const moved = justMoved[rowKey];
+            const isTop3 = i < 3;
+            const moveRing = moved > 0
+              ? 'ring-1 ring-[#2EE6A6]/70 bg-[#2EE6A6]/10'
+              : moved < 0
+                ? 'ring-1 ring-[#FF6B6B]/60 bg-[#FF6B6B]/10'
+                : '';
+
+            if (isTop3) {
+              return (
+                <motion.div
+                  key={rowKey}
+                  layout
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-[18px] bg-white/[0.06] border ${i === 0 ? 'border-[#FFC832]/40' : 'border-white/10'} ${moveRing}`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex flex-col items-center shrink-0 w-7">
+                      <span className="text-base leading-none">{['🥇', '🥈', '🥉'][i]}</span>
+                      <RankDelta delta={delta} />
+                    </div>
+                    {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-9 h-9 shrink-0" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 min-w-0">
+                        {period === 'states' ? (
+                          <span className="font-bold text-sm truncate">{l.name}</span>
+                        ) : (
+                          <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
+                            {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                          </button>
+                        )}
+                        {period !== 'states' && l.id && l.id !== currentUserId && (
+                          <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+                        )}
+                      </div>
+                      <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
+                    </div>
                   </div>
-                  <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
-                </div>
-              </div>
-              <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : `🪙${(l.score ?? 0).toLocaleString()}`}</span>
-            </div>
-          ))}
-          {rows.slice(3).map((l, i) => (
-            <div key={i + 3} className="flex items-center justify-between gap-2 px-1.5 py-2 text-sm border-b border-white/10">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <span className="w-5 text-xs font-bold text-[#A69FC9] shrink-0">{i + 4}</span>
-                {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-7 h-7 shrink-0" />}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 min-w-0">
-                    {period === 'states' ? (
-                      <span className="truncate font-semibold">{l.name}</span>
-                    ) : (
-                      <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
-                        {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
-                      </button>
-                    )}
-                    {period !== 'states' && l.id && l.id !== currentUserId && (
-                      <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
-                    )}
+                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : `🪙${(l.score ?? 0).toLocaleString()}`}</span>
+                </motion.div>
+              );
+            }
+
+            return (
+              <motion.div
+                key={rowKey}
+                layout
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className={`flex items-center justify-between gap-2 px-1.5 py-2 text-sm border-b border-white/10 rounded-xl ${moveRing}`}
+              >
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <div className="flex flex-col items-center w-6 shrink-0">
+                    <span className="text-xs font-bold text-[#A69FC9] leading-none">{i + 1}</span>
+                    <RankDelta delta={delta} />
+                  </div>
+                  {period !== 'states' && <PlayerAvatar src={l.avatar} name={l.name} online={l.online} className="w-7 h-7 shrink-0" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 min-w-0">
+                      {period === 'states' ? (
+                        <span className="truncate font-semibold">{l.name}</span>
+                      ) : (
+                        <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
+                          {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                        </button>
+                      )}
+                      {period !== 'states' && l.id && l.id !== currentUserId && (
+                        <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <span className="text-xs font-bold text-[#A69FC9] shrink-0">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
-            </div>
-          ))}
+                <span className="text-xs font-bold text-[#A69FC9] shrink-0">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
+              </motion.div>
+            );
+          })}
           {(() => {
             if (!currentUserName || period === 'states') return null;
             const myIdx = rows.findIndex(r => r.id === currentUserId || r.name === currentUserName);
