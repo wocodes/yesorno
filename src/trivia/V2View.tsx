@@ -17,6 +17,7 @@ import { CheckpointCard } from './CheckpointCard';
 import { RunRecap } from './RunRecap';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { AppTour } from './AppTour';
+import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -429,6 +430,8 @@ export default function V2View(P: ViewProps) {
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   const [stageModal, setStageModal] = useState<number | null>(null);
+  const [enjoyOpen, setEnjoyOpen] = useState(false);
+  const sessionCorrectRef = useRef(0);
   const [awayMsg, setAwayMsg] = useState<string | null>(null);
   const checkedAwayRef = useRef(false);
   const [lockingIdx, setLockingIdx] = useState<number | null>(null);
@@ -552,6 +555,10 @@ export default function V2View(P: ViewProps) {
         else speakPraise(result.combo ?? 1, run?.level ?? 1);
         confetti({ particleCount: hitBest || hitNaira ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
         navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
+        sessionCorrectRef.current += 1;
+        if (sessionCorrectRef.current === 4 && shouldShowEnjoyingModal()) {
+          window.setTimeout(() => setEnjoyOpen(true), 650);
+        }
       }
     } else {
       speakHost(result.timedOut ? 'times_up' : 'so_close');
@@ -1338,6 +1345,24 @@ export default function V2View(P: ViewProps) {
       })()}
 
       <AppTour active={!showLanding && !!user && !q && !runOver && !P.panel} />
+
+      {user && (
+        <ZeroReferralModal
+          user={user}
+          active={!showLanding && !q && !runOver && !P.panel && stageModal === null && !enjoyOpen}
+          flash={flash}
+        />
+      )}
+
+      {user && (
+        <EnjoyingModal
+          user={user}
+          open={enjoyOpen && stageModal === null}
+          onClose={() => setEnjoyOpen(false)}
+          onRate={P.openRate}
+          flash={flash}
+        />
+      )}
 
       <Overlays P={P} />
     </div>
