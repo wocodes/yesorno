@@ -2868,6 +2868,39 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             }
         }
     }
+
+    // Proactive FOMO Threat Alert: alert the player immediately above actor if gap <= 100 coins
+    $above = null;
+    $aboveRank = 0;
+    foreach ($board as $idx => $row) {
+        if ($idx >= 15) break;
+        if ($row['id'] === $actor['id']) break;
+        $sc = (int)$row['score'];
+        if ($sc > $newScore) {
+            $above = $row;
+            $aboveRank = $idx + 1;
+        }
+    }
+    if ($above) {
+        $gap = (int)$above['score'] - $newScore;
+        if ($gap > 0 && $gap <= 100 && (int)($above['last_seen'] ?? 0) < $now - 180) {
+            $threatCd = $now - 10800; // 3-hour cooldown per threatened player
+            $recentThreat = $pdo->prepare("SELECT 1 FROM rank_alerts WHERE user_id=? AND kind='rank_threat' AND sent_at>=? LIMIT 1");
+            $recentThreat->execute([$above['id'], $threatCd]);
+            if (!$recentThreat->fetch()) {
+                $variants = [
+                    ["👀 Watch your back on 3VIA!", "$actorFirst is just $gap coins away from stealing your #$aboveRank spot! Jump in now and defend your throne."],
+                    ["🔥 Your #$aboveRank spot is in danger!", "$actorFirst is heating up — only $gap coins behind you right now! Play a quick round before they pass you."],
+                    ["⚡ Rival closing in fast!", "$actorFirst is only $gap coins behind your #$aboveRank spot on this week's leaderboard. Don't let them take it!"],
+                ];
+                [$tTitle, $tBody] = $variants[($now + $aboveRank) % count($variants)];
+                try { record_rank_alert($pdo, $above['id'], $tTitle, $tBody, 'rank_threat'); } catch (Throwable $e) { /* ignore */ }
+                if ((int)($above['notify_opt_in'] ?? 0) === 1) {
+                    try { deliver_push_alert($pdo, $above['id'], $tTitle, $tBody, $dataDir, false); } catch (Throwable $e) { /* ignore */ }
+                }
+            }
+        }
+    }
 }
 
 if ($action === 'answer') {
