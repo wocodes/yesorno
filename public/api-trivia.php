@@ -2922,13 +2922,8 @@ if ($action === 'answer') {
         pay_referral_if_due($pdo, $uid);
         if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }
         if ((int)$run['level'] === MAX_LEVEL) {
-            $cw = $pdo->prepare("SELECT 1 FROM coin_ledger WHERE user_id=? AND reason='champion' AND created_at>=? LIMIT 1");
-            $cw->execute([$uid, week_start()]);
-            $champBonus = $cw->fetch() ? 150 : 1000;
-            credit($pdo, $uid, $champBonus, $champBonus === 1000 ? 'champion' : 'champion_repeat');
-            $res['earned'] += $champBonus; $res['champion'] = true;
-            $run['run_earned'] = (int)($run['run_earned'] ?? 0) + $champBonus;
-            if ($champBonus < 1000) $res['championRepeat'] = true;
+            $pdo->prepare("INSERT INTO coin_ledger (user_id, delta, reason, created_at) VALUES (?, 0, 'champion', ?)")->execute([$uid, time()]);
+            $res['champion'] = true;
         }
         $newWeekly = weekly_score_for($pdo, $uid);
         try { check_rank_drops($pdo, $user, $prevWeekly, $newWeekly, $dataDir); } catch (Throwable $e) { /* best-effort alert */ }

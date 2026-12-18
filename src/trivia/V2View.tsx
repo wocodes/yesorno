@@ -4,7 +4,7 @@ import confetti from 'canvas-confetti';
 import type { ViewProps } from './TriviaApp';
 import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
-import { playComboCorrect, playHeartbeat, playIceFreeze, playZap, playWhoosh } from './sound';
+import { play, playComboCorrect, playHeartbeat, playIceFreeze, playZap, playWhoosh } from './sound';
 import { AnimatedNumber } from './Juice';
 import { NotificationBell } from './Notifications';
 import { MasteryUpCard } from './MasteryBadge';
@@ -89,6 +89,15 @@ const CSS = `
 @keyframes v2-zap-out { 0% { filter: brightness(2.2); border-color: rgba(167,139,250,.95); transform: scale(1.02); } 35% { filter: brightness(1.5); transform: translateX(-4px) scale(.98); } 65% { transform: translateX(3px) scale(.96); } 100% { filter: none; transform: scale(1); } }
 @keyframes v2-bolt-sweep { 0% { transform: translateX(-110%) skewX(-18deg); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateX(180%) skewX(-18deg); opacity: 0; } }
 @keyframes v2-skip-whoosh { 0% { transform: translateX(0) scale(1); opacity: 1; } 45% { transform: translateX(-28px) scale(.97); opacity: .25; } 100% { transform: translateX(0) scale(1); opacity: 1; } }
+@keyframes v2-champ-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes v2-champ-trophy { 0% { transform: scale(.35) rotate(-14deg); opacity: 0; } 55% { transform: scale(1.16) rotate(6deg); opacity: 1; } 78% { transform: scale(.96) rotate(-3deg); } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
+@keyframes v2-champ-float { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-7px) scale(1.04); } }
+@keyframes v2-champ-ring { 0% { transform: scale(.75); opacity: .85; } 100% { transform: scale(1.85); opacity: 0; } }
+@keyframes v2-champ-spark { 0% { transform: translateY(18px) scale(.4); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-70px) scale(1.1); opacity: 0; } }
+.v2-champ-rays { background: repeating-conic-gradient(from 0deg, rgba(255,200,50,.22) 0deg 14deg, transparent 14deg 30deg); animation: v2-champ-spin 16s linear infinite; }
+.v2-champ-trophy { animation: v2-champ-trophy .65s cubic-bezier(.22,1,.36,1) both, v2-champ-float 2.4s ease-in-out .7s infinite; }
+.v2-champ-ring { animation: v2-champ-ring 1.8s cubic-bezier(.22,1,.36,1) infinite; }
+.v2-champ-spark { animation: v2-champ-spark 1.8s ease-out infinite; }
 .v2-pop { animation: v2-pop .26s ease-out; }
 .v2-opt-in { animation: v2-opt-in .22s cubic-bezier(.22,1,.36,1) both; }
 .v2-lock-in { animation: v2-lock-pulse .22s ease-out; border-color: rgba(255,200,50,.8) !important; background: rgba(255,200,50,.16) !important; box-shadow: 0 0 24px rgba(255,200,50,.28); }
@@ -407,6 +416,7 @@ export default function V2View(P: ViewProps) {
   const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 500) * 100);
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
+  const [champModalOpen, setChampModalOpen] = useState(false);
   const [awayMsg, setAwayMsg] = useState<string | null>(null);
   const checkedAwayRef = useRef(false);
   const [lockingIdx, setLockingIdx] = useState<number | null>(null);
@@ -498,9 +508,19 @@ export default function V2View(P: ViewProps) {
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
       setCoinBurst({ id: Date.now(), earned: result.earned });
-      playComboCorrect(result.combo ?? 1);
-      confetti({ particleCount: result.champion || hitBest || hitNaira ? 160 : 55, spread: result.champion || hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
-      navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
+      if (result.champion) {
+        setChampModalOpen(true);
+        play('win');
+        const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
+        confetti({ particleCount: 150, spread: 120, origin: { y: 0.6 }, colors });
+        window.setTimeout(() => confetti({ particleCount: 95, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 260);
+        window.setTimeout(() => confetti({ particleCount: 95, angle: 120, spread: 75, origin: { x: 0.9, y: 0.65 }, colors }), 520);
+        navigator.vibrate?.([40, 30, 50, 30, 90]);
+      } else {
+        playComboCorrect(result.combo ?? 1);
+        confetti({ particleCount: hitBest || hitNaira ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
+        navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
+      }
     } else {
       navigator.vibrate?.([60, 40, 60]);
       setSaveDeclined(false);
@@ -975,7 +995,11 @@ export default function V2View(P: ViewProps) {
                       {airtimeUnlocked && <span className="px-3 py-1 rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-xs font-extrabold">🎉 +₦100 Airtime Unlocked!</span>}
                     </div>
                   )}
-                  {result.champion && <div className="mt-1 text-sm font-extrabold text-[#FFC832]">🏆 Champion Milestone Cleared!</div>}
+                  {result.champion && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#FFD447] to-[#FF9F38] text-[#140E2E] text-xs font-extrabold shadow-lg shadow-amber-500/25">
+                      👑 3VIA CHAMPION · Level 15 Conquered!
+                    </div>
+                  )}
                 </div>
 
                 <QuestionReviewToggle
@@ -1183,6 +1207,68 @@ export default function V2View(P: ViewProps) {
             </button>
           </div>
         </nav>
+      )}
+
+      {/* MASSIVE ANIMATED CHAMPION ACHIEVEMENT OVERLAY */}
+      {champModalOpen && (
+        <div className="fixed inset-0 z-[95] bg-[#070414]/88 backdrop-blur-md grid place-items-center p-5">
+          <div className="relative w-full max-w-sm rounded-[32px] bg-[#120D2D] border-2 border-[#FFC832]/75 p-7 text-center text-white overflow-hidden shadow-[0_0_80px_rgba(255,200,50,0.4)] v2-pop">
+            {/* Rotating Golden Sunburst Rays */}
+            <div className="pointer-events-none absolute -inset-24 v2-champ-rays opacity-75" />
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,transparent_15%,#120D2D_72%)]" />
+
+            {/* Rising Golden Sparkles */}
+            {[14, 28, 46, 66, 82].map((pct, i) => (
+              <span
+                key={i}
+                className="pointer-events-none v2-champ-spark absolute bottom-20 text-base"
+                style={{ left: `${pct}%`, animationDelay: `${i * 0.32}s` }}
+              >
+                {i % 2 === 0 ? '✨' : '⭐'}
+              </span>
+            ))}
+
+            <div className="relative z-10 grid gap-4">
+              <div className="mx-auto inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/60 text-[#FFC832] text-[11px] font-extrabold uppercase tracking-widest">
+                👑 Level 15 Conquered
+              </div>
+
+              <div className="relative mx-auto w-28 h-28 grid place-items-center my-1">
+                <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FFC832]" />
+                <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FF7A59]" style={{ animationDelay: '0.75s' }} />
+                <div className="v2-champ-trophy w-24 h-24 rounded-full bg-gradient-to-br from-[#FFE26A] via-[#FFC832] to-[#FF8A2B] grid place-items-center shadow-[0_0_45px_rgba(255,200,50,0.65)] text-5xl">
+                  🏆
+                </div>
+              </div>
+
+              <div>
+                <h2 className="v2-font-disp text-[34px] font-extrabold leading-[1.02] tracking-tight bg-gradient-to-r from-[#FFE57F] via-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">
+                  3VIA CHAMPION!
+                </h2>
+                <p className="mt-2 text-xs font-semibold text-[#DDD7FA] leading-relaxed">
+                  Unstoppable! You conquered Level 15 and joined 3VIA’s Hall of Champions. Show off your crown!
+                </p>
+              </div>
+
+              <div className="grid gap-2.5 mt-1">
+                <button
+                  type="button"
+                  onClick={() => { tap(15); shareRun(); }}
+                  className="min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-sm active:scale-95 transition"
+                >
+                  📤 Share Champion Crown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { tap(10); setChampModalOpen(false); }}
+                  className="min-h-[46px] rounded-[16px] bg-white/10 hover:bg-white/15 font-bold text-xs text-white/85 active:scale-95 transition"
+                >
+                  Continue ▶
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       <AppTour active={!showLanding && !!user && !q && !runOver && !P.panel} />

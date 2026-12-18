@@ -28,7 +28,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more).</li>
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
-            <li><b>Champion Bonus:</b> Clearing Level 15 awards <b>+1,000 coins</b> on your first clear each week (+150 coins on repeat clears that week).</li>
+            <li><b>👑 Champion Achievement:</b> Clearing Level 15 crowns you a <b>3VIA Champion</b> with a massive celebration, a live shout-out on the pulse bar, and a shareable Champion crown!</li>
           </ul>
         </Section>
 

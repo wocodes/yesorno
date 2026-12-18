@@ -10,12 +10,12 @@ function nextLevelFor(bestLevel: number) {
   return 1;
 }
 
-export function ChampionBanner({ repeat = false }: { repeat?: boolean }) {
+export function ChampionBanner({ repeat: _repeat = false }: { repeat?: boolean }) {
   return (
-    <div role="status" className="mt-3 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-400/20 via-orange-400/15 to-fuchsia-500/15 p-3 text-center">
-      <p className="text-sm font-black text-amber-200">🏆 Level 15 conquered!</p>
-      <p className="mt-1 text-xs font-bold text-white/70">
-        {repeat ? 'Champion bonus added again.' : '1,000-coin champion bonus added.'} Endless mode is live — keep climbing.
+    <div role="status" className="mt-3 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-400/25 via-orange-400/20 to-fuchsia-500/20 p-3.5 text-center shadow-lg shadow-amber-500/15">
+      <p className="text-base font-black text-amber-200">👑🏆 3VIA CHAMPION — Level 15 Conquered!</p>
+      <p className="mt-1 text-xs font-bold text-white/80">
+        Elite status unlocked! Share your crown and keep your streak going.
       </p>
     </div>
   );
