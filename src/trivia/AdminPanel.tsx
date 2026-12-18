@@ -3,6 +3,7 @@ import { Wallet, Users, Activity, Play, CheckCircle2 } from 'lucide-react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar, PresenceDot } from './Presence';
+import { fmtLastSeen } from './PlayerProfile';
 
 const API = '/api-trivia.php';
 
@@ -16,7 +17,7 @@ interface AnalyticsData {
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
   referralsList: { id: string; name: string; email: string; avatar?: string; state?: string; createdAt: number; bestLevel: number; totalCorrect: number; refPaid: boolean; online?: boolean }[];
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
@@ -50,6 +51,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [userTab, setUserTab] = useState<'overview' | 'referrals'>('overview');
   const [busy, setBusy] = useState(false);
+  const [nudging, setNudging] = useState(false);
   const [err, setErr] = useState('');
 
   const isAdmin = Boolean(user?.isAdmin && token);
@@ -111,6 +113,22 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
     setBusy(false);
   };
 
+  const nudgeSelectedUser = async () => {
+    if (!token || !selectedUser || nudging || (selectedUser.profile.nudgeCooldownSec ?? 0) > 0) return;
+    setNudging(true);
+    try {
+      const r = await adminApi<{ ok: boolean; pushed: boolean; cooldownSec: number }>('nudge_player', token, {
+        targetId: selectedUser.profile.id,
+        asAdmin: true,
+      });
+      setSelectedUser(prev => prev ? { ...prev, profile: { ...prev.profile, nudgeCooldownSec: r.cooldownSec || 43200 } } : prev);
+      flash(r.pushed ? `👋 Push nudge sent to ${selectedUser.profile.name}!` : `👋 In-app nudge queued for ${selectedUser.profile.name} (push off)`);
+    } catch (e: any) {
+      flash(e?.message || 'Could not send nudge');
+    }
+    setNudging(false);
+  };
+
   return (
     <Sheet title={isV2 ? "Admin" : "🛡️ 3VIA Admin"} onClose={onClose}>
       {!isAdmin ? (
@@ -121,15 +139,40 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       ) : selectedUser ? (
         <div className="grid gap-3 text-xs">
           <button onClick={() => setSelectedUser(null)} className="self-start px-3 py-1.5 rounded-xl bg-white/10 font-bold text-xs">← Back to Admin</button>
-          <div className={`rounded-[20px] p-4 flex items-center gap-3 ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
-            <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
-            <div className="min-w-0">
-              <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
-              <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
-              <div className="text-[11px] text-amber-300 mt-0.5">
-                {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · 🇳🇬 ${selectedUser.profile.state}` : ''} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
+          <div className={`rounded-[20px] p-4 grid gap-2.5 ${isV2 ? "bg-white/[0.055] border border-white/10" : "bg-white/5"}`}>
+            <div className="flex items-center gap-3">
+              <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
+              <div className="min-w-0 flex-1">
+                <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
+                <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
+                <div className="text-[11px] text-amber-300 mt-0.5">
+                  {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · 🇳🇬 ${selectedUser.profile.state}` : ''} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
+                </div>
+                <div className="text-[11px] mt-0.5">
+                  {selectedUser.profile.online
+                    ? <span className="font-bold text-emerald-300">● Online now</span>
+                    : <span className="text-white/55">{fmtLastSeen(selectedUser.profile.lastSeen)}</span>}
+                </div>
               </div>
             </div>
+            {!selectedUser.profile.online && selectedUser.profile.id !== user?.id && (
+              <button
+                type="button"
+                disabled={nudging || (selectedUser.profile.nudgeCooldownSec ?? 0) > 0}
+                onClick={nudgeSelectedUser}
+                className={`w-full min-h-[38px] rounded-xl px-3 text-xs font-extrabold transition ${
+                  (selectedUser.profile.nudgeCooldownSec ?? 0) > 0
+                    ? 'bg-white/5 border border-white/10 text-white/45 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-[#7C5CFF]/25 to-[#FFC832]/20 border border-[#FFC832]/35 text-[#FFD966] hover:from-[#7C5CFF]/35 hover:to-[#FFC832]/30'
+                }`}
+              >
+                {nudging
+                  ? 'Sending nudge…'
+                  : (selectedUser.profile.nudgeCooldownSec ?? 0) > 0
+                    ? `👋 Nudged · ${Math.floor((selectedUser.profile.nudgeCooldownSec ?? 0) / 3600)}h ${Math.max(1, Math.floor(((selectedUser.profile.nudgeCooldownSec ?? 0) % 3600) / 60))}m left`
+                    : `👋 Nudge ${selectedUser.profile.name.split(' ')[0]} back to 3VIA`}
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
             <button onClick={() => setUserTab('overview')} className={`min-h-[38px] rounded-xl ${userTab === 'overview' ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>📊 Overview</button>
@@ -280,7 +323,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                         <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name}{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
                         <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
                       </div>
-                      <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d</div>
+                      <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d · {u.online ? 'Online now' : fmtLastSeen(u.last_seen)}</div>
                     </div>
                   ))}
                 </div>

@@ -35,6 +35,8 @@ const RANK_PUSH_COOLDOWN = 21600; // 6 hours
 const RANK_PUSH_OFFLINE_SEC = 300; // 5 minutes
 const ADMIN_LOGIN_NOTIFY_COOLDOWN = 1800; // collapse repeated app opens per user into one admin alert per 30 minutes
 const ONLINE_WINDOW_SEC = 300; // 5 minutes of inactivity before a player appears offline
+const NUDGE_PAIR_COOLDOWN_SEC = 43200; // 12 hours per sender -> target
+const NUDGE_TARGET_GLOBAL_COOLDOWN_SEC = 3600; // 1 hour global cooldown per target from different players
 const COST_REFILL_HEARTS = 40;
 const FREEZE_EXTRA_SEC = 15;
 const FRIEND_HELP_ONLINE_SEC = 5;
@@ -158,6 +160,14 @@ CREATE TABLE IF NOT EXISTS live_duels (
 );
 CREATE INDEX IF NOT EXISTS idx_ld_target ON live_duels(target_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_ld_creator ON live_duels(creator_id, status, created_at);
+CREATE TABLE IF NOT EXISTS player_nudges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_nudges_pair ON player_nudges(sender_id, target_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_nudges_target ON player_nudges(target_id, created_at);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
@@ -361,6 +371,15 @@ function short_player_name($name) {
     $initial = function_exists('mb_substr') ? mb_substr($last, 0, 1, 'UTF-8') : substr($last, 0, 1);
     return $parts[0] . ' ' . strtoupper($initial) . '.';
 }
+function nudge_cooldown_remaining($pdo, $senderId, $targetId) {
+    if ($senderId === '' || $targetId === '' || $senderId === $targetId) return 0;
+    $st = $pdo->prepare('SELECT MAX(created_at) AS last_at FROM player_nudges WHERE sender_id=? AND target_id=?');
+    $st->execute([$senderId, $targetId]);
+    $last = (int)($st->fetch()['last_at'] ?? 0);
+    if ($last <= 0) return 0;
+    $rem = ($last + NUDGE_PAIR_COOLDOWN_SEC) - time();
+    return $rem > 0 ? $rem : 0;
+}
 function user_profile_payload($pdo, $target, $viewerId = '') {
     $uid = (string)$target['id'];
     $bestLevel = (int)$target['best_level'];
@@ -411,6 +430,8 @@ function user_profile_payload($pdo, $target, $viewerId = '') {
         'totalCorrect' => $totalCorrect,
         'state' => (string)($target['state'] ?? ''),
         'online' => user_is_online((int)($target['last_seen'] ?? 0)),
+        'lastSeen' => (int)($target['last_seen'] ?? 0),
+        'nudgeCooldownSec' => ($viewerId !== '' && $viewerId !== $uid) ? nudge_cooldown_remaining($pdo, $viewerId, $uid) : 0,
         'rank' => rank_for($bestLevel, $totalCorrect),
         'weeklyRank' => $weeklyRank,
         'weeklyScore' => $weeklyScore,
@@ -1054,11 +1075,13 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             'refPaid' => (int)($r['ref_paid'] ?? 0) === 1,
             'online' => user_is_online((int)($r['last_seen'] ?? 0)),
         ], $refs->fetchAll());
+        $adminViewerId = optional_user_id($pdo);
         out([
             'profile' => public_user($pdo, $tu) + [
                 'email' => $tu['email'],
                 'createdAt' => (int)$tu['created_at'],
                 'lastSeen' => (int)($tu['last_seen'] ?? 0),
+                'nudgeCooldownSec' => ($adminViewerId !== '' && $adminViewerId !== $targetId) ? nudge_cooldown_remaining($pdo, $adminViewerId, $targetId) : 0,
                 'timeTodaySec' => $timeToday,
                 'timeTotalSec' => (int)($tu['total_seconds'] ?? 0),
                 'runsPlayed' => $runCount,
@@ -1526,6 +1549,53 @@ function daily_streak_update($pdo, $uid) {
     $streak = (($u['daily_last_completed'] ?? '') === $yesterday) ? ((int)$u['daily_streak'] + 1) : 1;
     $best = max((int)($u['daily_best_streak'] ?? 0), $streak);
     $pdo->prepare('UPDATE trivia_users SET daily_streak=?, daily_best_streak=?, daily_last_completed=? WHERE id=?')->execute([$streak, $best, $today, $uid]);
+}
+
+if ($action === 'nudge_player') {
+    $b = body();
+    $targetId = trim((string)($b['targetId'] ?? $b['userId'] ?? ''));
+    if ($targetId === '') fail('Missing player');
+    if ($targetId === $uid) fail("You can't nudge yourself!");
+    $st = $pdo->prepare('SELECT id, name, last_seen FROM trivia_users WHERE id=?');
+    $st->execute([$targetId]);
+    $target = $st->fetch();
+    if (!$target) fail('Player not found', 404);
+    if (user_is_online((int)($target['last_seen'] ?? 0))) {
+        fail("They're online right now — challenge them to a live duel instead!", 409);
+    }
+    $now = time();
+    $rem = nudge_cooldown_remaining($pdo, $uid, $targetId);
+    if ($rem > 0) {
+        $hrs = intdiv($rem, 3600);
+        $mins = max(1, intdiv($rem % 3600, 60));
+        $wait = $hrs > 0 ? "{$hrs}h {$mins}m" : "{$mins}m";
+        out(['error' => "Already nudged recently. Try again in {$wait}.", 'cooldownSec' => $rem], 429);
+    }
+    $isAdminSender = is_admin_email($user['email'] ?? '');
+    if (!$isAdminSender) {
+        $glob = $pdo->prepare('SELECT MAX(created_at) AS last_at FROM player_nudges WHERE target_id=?');
+        $glob->execute([$targetId]);
+        $lastGlob = (int)($glob->fetch()['last_at'] ?? 0);
+        if ($lastGlob > 0 && ($now - $lastGlob) < NUDGE_TARGET_GLOBAL_COOLDOWN_SEC) {
+            fail('Someone just nudged them recently — give them a bit to hop back in!', 429);
+        }
+    }
+    $pdo->prepare('INSERT INTO player_nudges (sender_id, target_id, created_at) VALUES (?,?,?)')->execute([$uid, $targetId, $now]);
+    $asAdmin = $isAdminSender && !empty($b['asAdmin']);
+    if ($asAdmin) {
+        $title = '👋 3VIA misses you!';
+        $msg = 'Hop back into 3VIA — your daily bonus & fresh trivia questions are waiting! 🔥';
+    } else {
+        $senderShort = short_player_name($user['name'] ?? 'A player');
+        $variants = [
+            ["👋 {$senderShort} nudged you!", 'Hop back into 3VIA — the leaderboard is heating up and coins are waiting! 🔥'],
+            ["👋 {$senderShort} is calling you back!", "Don't lose your spot on 3VIA! Come answer a few questions & stack coins."],
+            ["⚡ {$senderShort} nudged you on 3VIA!", "Come back and play — your next airtime reward won't win itself! 📱"],
+        ];
+        [$title, $msg] = $variants[$now % count($variants)];
+    }
+    $pushed = send_push_alert($pdo, $targetId, $title, $msg, $dataDir, false, 'nudge');
+    out(['ok' => true, 'pushed' => (bool)$pushed, 'cooldownSec' => NUDGE_PAIR_COOLDOWN_SEC]);
 }
 
 if ($action === 'push_subscribe') {

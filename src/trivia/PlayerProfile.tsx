@@ -11,6 +11,8 @@ export interface PublicPlayerProfile {
   totalCorrect: number;
   state?: string;
   online?: boolean;
+  lastSeen?: number;
+  nudgeCooldownSec?: number;
   rank?: { title: string; badge: string };
   weeklyRank: number;
   weeklyScore: number;
@@ -55,6 +57,26 @@ function fmtDate(timestamp?: number) {
   }
 }
 
+export function fmtLastSeen(timestamp?: number) {
+  if (!timestamp) return 'Offline';
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - timestamp);
+  if (diff < 60) return 'Last seen just now';
+  if (diff < 3600) return `Last seen ${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `Last seen ${Math.floor(diff / 3600)}h ago`;
+  if (diff < 7 * 86400) return `Last seen ${Math.floor(diff / 86400)}d ago`;
+  try {
+    return `Last seen ${new Date(timestamp * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  } catch {
+    return 'Offline';
+  }
+}
+
+function fmtCooldown(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.max(1, Math.floor((sec % 3600) / 60));
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 function Stat({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
@@ -75,20 +97,42 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
 }) {
   const [profile, setProfile] = useState<PublicPlayerProfile | null>(null);
   const [error, setError] = useState('');
+  const [nudging, setNudging] = useState(false);
+  const [nudgeCd, setNudgeCd] = useState(0);
 
   useEffect(() => {
     let live = true;
     setProfile(null);
     setError('');
+    setNudgeCd(0);
     api<{ profile: PublicPlayerProfile }>(`user_profile&id=${encodeURIComponent(userId)}`, { token })
       .then(r => {
         if (!live) return;
-        if (r.profile) setProfile(r.profile);
+        if (r.profile) {
+          setProfile(r.profile);
+          setNudgeCd(r.profile.nudgeCooldownSec ?? 0);
+        }
         else setError('Could not load this profile');
       })
       .catch((e: any) => { if (live) setError(e?.message || 'Could not load this profile'); });
     return () => { live = false; };
   }, [userId, token]);
+
+  const sendNudge = async () => {
+    if (!token || !profile || nudging || nudgeCd > 0) return;
+    setNudging(true);
+    try {
+      const r = await api<{ ok: boolean; pushed: boolean; cooldownSec: number }>('nudge_player', {
+        token,
+        body: { targetId: profile.id },
+      });
+      setNudgeCd(r.cooldownSec || 43200);
+      flash?.(`👋 Nudged ${shortPlayerName(profile.name)} to hop back into 3VIA!`);
+    } catch (e: any) {
+      flash?.(e?.message || 'Could not send nudge');
+    }
+    setNudging(false);
+  };
 
   const name = profile ? shortPlayerName(profile.name) : '';
 
@@ -113,14 +157,34 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
                 {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
               </div>
               <p className="mt-0.5 text-xs font-bold text-amber-300">{profile.rank?.badge ?? '🌱'} {profile.rank?.title ?? 'Player'}</p>
-              <p className="mt-0.5 text-[11px] text-white/45">
-                {profile.online ? 'Online now' : 'Offline'}{profile.state ? ` · ${profile.state}` : ''}
+              <p className="mt-0.5 text-[11px] text-white/55">
+                {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
+                {profile.state ? ` · ${profile.state}` : ''}
               </p>
             </div>
             {!profile.isSelf && (
               <FriendButton token={token} userId={profile.id} name={name} status={profile.friendStatus} flash={flash ?? (() => undefined)} />
             )}
           </div>
+
+          {!profile.isSelf && !profile.online && token && (
+            <button
+              type="button"
+              disabled={nudging || nudgeCd > 0}
+              onClick={sendNudge}
+              className={`mt-3 w-full min-h-[42px] rounded-2xl px-4 text-xs font-extrabold transition active:scale-[.98] flex items-center justify-center gap-1.5 ${
+                nudgeCd > 0
+                  ? 'bg-white/5 border border-white/10 text-white/45 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-[#7C5CFF]/25 to-[#FFC832]/20 border border-[#FFC832]/35 text-[#FFD966] hover:from-[#7C5CFF]/35 hover:to-[#FFC832]/30'
+              }`}
+            >
+              {nudging
+                ? 'Sending nudge…'
+                : nudgeCd > 0
+                  ? `👋 Nudged · available in ${fmtCooldown(nudgeCd)}`
+                  : `👋 Nudge ${name.split(' ')[0]} back to 3VIA`}
+            </button>
+          )}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Stat icon="🪙" label="Coins earned" value={profile.coinsEarned.toLocaleString()} sub="Lifetime" />
