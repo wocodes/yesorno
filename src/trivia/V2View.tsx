@@ -869,7 +869,24 @@ export default function V2View(P: ViewProps) {
                 Switch to v1 view
               </button>
               {user.isAdmin && (
-                <button onClick={() => setPreviewLanding(true)} className="py-1.5 px-3 rounded-full text-white/40 hover:text-white/80 transition">👁️ Preview Landing</button>
+                <>
+                  <button onClick={() => setPreviewLanding(true)} className="py-1.5 px-3 rounded-full text-white/40 hover:text-white/80 transition">👁️ Preview Landing</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChampModalOpen(true);
+                      play('win');
+                      const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
+                      confetti({ particleCount: 150, spread: 120, origin: { y: 0.6 }, colors });
+                      window.setTimeout(() => confetti({ particleCount: 95, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 260);
+                      window.setTimeout(() => confetti({ particleCount: 95, angle: 120, spread: 75, origin: { x: 0.9, y: 0.65 }, colors }), 520);
+                      navigator.vibrate?.([40, 30, 50, 30, 90]);
+                    }}
+                    className="py-1.5 px-3 rounded-full text-[#FFC832]/70 hover:text-[#FFC832] transition"
+                  >
+                    👑 Test Champion
+                  </button>
+                </>
               )}
             </div>
           </section>
