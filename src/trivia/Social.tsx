@@ -325,7 +325,7 @@ export async function shareText(text: string, url: string, file?: File) {
   return 'whatsapp';
 }
 
-export function InviteSheet({ user, isV2, onClose, flash }: { user: TUser; isV2?: boolean; onClose: () => void; flash: (m: string) => void }) {
+export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user: TUser; isV2?: boolean; onOpenPromo?: () => void; onClose: () => void; flash: (m: string) => void }) {
   const link = inviteLink(user);
   const msg = `🧠 Join me on 3VIA, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
@@ -352,6 +352,11 @@ export function InviteSheet({ user, isV2, onClose, flash }: { user: TUser; isV2?
         <div className="mt-4 grid gap-2.5">
           <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(waMsg)}`, '_blank')} className="min-h-[50px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Share on WhatsApp</button>
           <button onClick={copy} className="min-h-[48px] rounded-[16px] bg-white/[0.06] border border-white/15 font-bold text-sm">Copy link</button>
+          {onOpenPromo && (
+            <button onClick={onOpenPromo} className="min-h-[48px] rounded-[16px] bg-[#7C5CFF]/20 border border-[#7C5CFF]/45 text-[#DDD7FA] font-extrabold text-xs">
+              📣 Get Promo Videos &amp; Posters →
+            </button>
+          )}
         </div>
       </Sheet>
     );

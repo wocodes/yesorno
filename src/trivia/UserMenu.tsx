@@ -7,7 +7,7 @@ import { EASE_OUT, useUIV2 } from './motion';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
-  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends') => void;
+  onOpen: (panel: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends' | 'promo') => void;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -21,7 +21,7 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends') => { setOpen(false); onOpen(p); };
+  const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends' | 'promo') => { setOpen(false); onOpen(p); };
 
   const menuBody = (
     <div className="w-56 rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
@@ -32,6 +32,9 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
 
       <button onClick={() => pick('guide')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
         <span>📖</span><span>How to Play & Guide</span>
+      </button>
+      <button onClick={() => pick('promo')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+        <span>📣</span><span className="flex-1">Promo Kit</span><span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[9px] font-black">NEW</span>
       </button>
       <button onClick={() => pick('mastery')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
         <span>🎓</span><span>Category Mastery</span>

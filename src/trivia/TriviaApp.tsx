@@ -30,6 +30,7 @@ import { AnimatedSheet, EASE_OUT, UI_V2_STORAGE_KEY, UIV2Provider, useUIV2 } fro
 import { DuelSetupSheet } from './Duel';
 import type { DuelTarget } from './Duel';
 import { LiveDuelIncoming } from './LiveDuelIncoming';
+import { PromoKitSheet } from './PromoKit';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Smartphone } from 'lucide-react';
@@ -161,7 +162,7 @@ export default function TriviaApp() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
-  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'>(null);
+  const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo'>(null);
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [liveDuelCode, setLiveDuelCode] = useState('');
@@ -590,7 +591,7 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
 interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; runOver: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
-  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend') => void;
+  btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo') => void;
   openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; liveDuelCode: string; setLiveDuelCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
@@ -903,7 +904,8 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'friends' && user && token && <FriendsSheet token={token} user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'askFriend' && user && token && run && <AskFriendSheet token={token} user={user} run={run} onRun={onRun} onClose={() => setPanel(null)} onOpenFriends={() => setPanel('friends')} flash={flash} />}
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2'} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2'} onOpenPromo={() => setPanel('promo')} onClose={() => setPanel(null)} flash={flash} />}
+      {panel === 'promo' && user && <PromoKitSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'redeem' && user && <Redeem token={token!} user={user} isV2={P.theme === 'v2'} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
