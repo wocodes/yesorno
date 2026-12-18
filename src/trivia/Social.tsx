@@ -253,23 +253,134 @@ export function InviteSheet({ user, isV2, onClose, flash }: { user: TUser; isV2?
   );
 }
 
-/** Draws a 1080x1080 result card and shares it (falls back to text + link). */
+const DISP_FONT = `'Bricolage Grotesque', Inter, system-ui, -apple-system, sans-serif`;
+
+function drawAuroraBg(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.fillStyle = '#09061A';
+  g.fillRect(0, 0, W, H);
+  const glow = (x: number, y: number, r: number, col: string) => {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col);
+    rg.addColorStop(1, 'rgba(9,6,26,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, W, H);
+  };
+  glow(W * 0.9, H * 0.04, W * 0.72, 'rgba(124,92,255,0.42)');
+  glow(W * 0.04, H * 0.44, W * 0.62, 'rgba(255,122,89,0.22)');
+  glow(W * 0.82, H * 0.94, W * 0.66, 'rgba(46,230,166,0.18)');
+}
+
+function drawWordmark(g: CanvasRenderingContext2D, x: number, y: number, size: number, align: 'left' | 'center' = 'center') {
+  g.save();
+  g.font = `900 ${size}px ${DISP_FONT}`;
+  const w3 = g.measureText('3').width;
+  const wVia = g.measureText('VIA').width;
+  const total = w3 + wVia;
+  const startX = align === 'center' ? x - total / 2 : x;
+  g.textAlign = 'left';
+  g.fillStyle = '#F7F5FF';
+  g.fillText('3', startX, y);
+  const grad = g.createLinearGradient(startX + w3, y - size, startX + total, y);
+  grad.addColorStop(0, '#FFC832');
+  grad.addColorStop(1, '#FF7A59');
+  g.fillStyle = grad;
+  g.fillText('VIA', startX + w3, y);
+  g.restore();
+}
+
+/** Draws a 1080x1080 Aurora Hybrid score/stage/champion card and shares it. */
 export async function shareScore(user: TUser, level: number, flash: (m: string) => void, champion = false) {
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1080;
+  const W = 1080, H = 1080;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  const bg = g.createLinearGradient(0, 0, 1080, 1080); bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(0.5, '#4c1d95'); bg.addColorStop(1, '#831843');
-  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080);
-  g.fillStyle = 'rgba(251,191,36,.15)'; g.beginPath(); g.arc(900, 180, 300, 0, 7); g.fill();
-  g.fillStyle = 'rgba(52,211,153,.12)'; g.beginPath(); g.arc(150, 950, 280, 0, 7); g.fill();
-  g.textAlign = 'center'; g.fillStyle = '#fbbf24'; g.font = '900 120px system-ui, sans-serif'; g.fillText('3VIA', 540, 190);
-  g.fillStyle = '#fff'; g.font = '700 44px system-ui, sans-serif'; g.fillText(champion ? '🏆 CHAMPION' : `${user.name.split(' ')[0]} reached`, 540, 330);
-  g.font = '900 360px system-ui, sans-serif'; g.fillStyle = '#fbbf24'; g.fillText(champion ? '15' : String(level), 540, 650);
-  g.fillStyle = '#fff'; g.font = '800 64px system-ui, sans-serif'; g.fillText(`LEVEL ${champion ? '15/15' : `${level} of 15`}`, 540, 760);
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 46px system-ui, sans-serif'; g.fillText('Can you beat me? 🔥', 540, 860);
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '500 34px system-ui, sans-serif'; g.fillText('yesorno.chillon.top/trivia', 540, 990);
+  drawAuroraBg(g, W, H);
+
+  // Subtle celebratory sparkles
+  const rnd = (i: number) => { const x = Math.sin(i * 777) * 10000; return x - Math.floor(x); };
+  const spCols = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'];
+  for (let i = 0; i < 36; i++) {
+    g.fillStyle = spCols[i % 4];
+    g.globalAlpha = 0.28 + rnd(i + 50) * 0.32;
+    g.beginPath();
+    g.arc(rnd(i) * W, rnd(i + 100) * H, 3 + rnd(i + 200) * 5, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  drawWordmark(g, 540, 148, 108, 'center');
+  g.textAlign = 'center';
+  g.fillStyle = '#A69FC9';
+  g.font = `700 28px Inter, system-ui, sans-serif`;
+  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 196);
+
+  // Frosted glass center showcase card
+  rr(g, 90, 248, 900, 560, 48);
+  g.fillStyle = 'rgba(255,255,255,0.065)';
+  g.fill();
+  g.lineWidth = 2.5;
+  g.strokeStyle = champion ? 'rgba(255,200,50,0.55)' : 'rgba(255,255,255,0.14)';
+  g.stroke();
+
+  // Golden radial halo behind level number
+  const halo = g.createRadialGradient(540, 520, 10, 540, 520, 240);
+  halo.addColorStop(0, 'rgba(255,200,50,0.22)');
+  halo.addColorStop(1, 'rgba(255,200,50,0)');
+  g.fillStyle = halo;
+  g.fillRect(90, 248, 900, 560);
+
+  const stage = Math.max(1, Math.ceil(level / 5));
+  const step = ((Math.max(1, level) - 1) % 5) + 1;
+  const badgeTxt = champion ? '👑 3VIA CHAMPION' : `🔥 STAGE ${stage} · ${user.name.split(' ')[0].toUpperCase()}`;
+  g.font = `800 30px Inter, system-ui, sans-serif`;
+  const bw = Math.min(760, g.measureText(badgeTxt).width + 72);
+  rr(g, 540 - bw / 2, 294, bw, 62, 31);
+  g.fillStyle = champion ? 'rgba(255,200,50,0.22)' : 'rgba(124,92,255,0.24)';
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = champion ? 'rgba(255,200,50,0.65)' : 'rgba(184,166,255,0.45)';
+  g.stroke();
+  g.fillStyle = champion ? '#FFC832' : '#DDD7FA';
+  g.fillText(badgeTxt, 540, 336);
+
+  // Giant display level number
+  const numGrad = g.createLinearGradient(320, 380, 760, 650);
+  numGrad.addColorStop(0, '#FFE26A');
+  numGrad.addColorStop(0.55, '#FFC832');
+  numGrad.addColorStop(1, '#FF7A59');
+  g.fillStyle = numGrad;
+  g.font = `900 265px ${DISP_FONT}`;
+  g.fillText(String(champion ? Math.max(15, level) : level), 540, 618);
+
+  g.fillStyle = '#F7F5FF';
+  g.font = `800 44px ${DISP_FONT}`;
+  g.fillText(champion ? 'LEVEL 15 CONQUERED!' : `LEVEL ${level} REACHED`, 540, 692);
+
+  // 5-pill stage bar
+  const barW = 540, gap = 14, pillW = (barW - gap * 4) / 5, startX = 540 - barW / 2;
+  for (let i = 1; i <= 5; i++) {
+    const filled = champion || i <= step;
+    rr(g, startX + (i - 1) * (pillW + gap), 732, pillW, 16, 8);
+    g.fillStyle = filled ? (i === step && !champion ? '#FFC832' : '#2EE6A6') : 'rgba(255,255,255,0.16)';
+    g.fill();
+  }
+
+  g.fillStyle = '#DDD7FA';
+  g.font = `700 38px Inter, system-ui, sans-serif`;
+  g.fillText('Can you beat my score? Think fast. Win airtime.', 540, 886);
+
+  const ctaGrad = g.createLinearGradient(250, 926, 830, 1004);
+  ctaGrad.addColorStop(0, '#FFC832');
+  ctaGrad.addColorStop(1, '#FFA62E');
+  rr(g, 250, 926, 580, 82, 41);
+  g.fillStyle = ctaGrad;
+  g.fill();
+  g.fillStyle = '#140E2E';
+  g.font = `900 34px ${DISP_FONT}`;
+  g.fillText('yesorno.chillon.top/trivia', 540, 979);
+
   const blob: Blob | null = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = blob ? new File([blob], '3VIA-score.png', { type: 'image/png' }) : undefined;
-  const r = await shareText(`I reached Level ${champion ? '15 and became a 3VIA champion' : level} on 3VIA! 🧠🔥 Can you beat me? Join with my link and we both get 100 coins.`, inviteLink(user), file);
+  const r = await shareText(`I reached Level ${champion ? Math.max(15, level) + ' and became a 3VIA Champion' : level} on 3VIA! 🧠🔥 Can you beat me? Join with my link and we both get 100 coins.`, inviteLink(user), file);
   if (r === 'copied') flash('Score copied, paste it anywhere!');
 }
 
@@ -312,69 +423,108 @@ function clippedLines(g: CanvasRenderingContext2D, text: string, maxWidth: numbe
   return out;
 }
 
-/** Creates a 1080x1700 learning card: question, answer reveal, explanation and source. */
+/** Creates a 1080x1700 Aurora Hybrid learning card: question, answer reveal, explanation and source. */
 export async function drawQuestionCard(data: AnswerShareData): Promise<Blob | null> {
   const W = 1080, H = 1700;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b0820'); bg.addColorStop(0.5, '#3b0764'); bg.addColorStop(1, '#7c2d12');
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const blob = (x: number, y: number, r: number, col: string) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
-  blob(920, 180, 550, 'rgba(251,191,36,.28)'); blob(80, 1500, 620, 'rgba(236,72,153,.24)'); blob(540, 850, 500, 'rgba(52,211,153,.10)');
+  drawAuroraBg(g, W, H);
 
+  // Header wordmark + status pill
+  drawWordmark(g, 72, 126, 78, 'left');
   g.textAlign = 'left';
-  g.fillStyle = '#fbbf24'; g.font = '900 76px system-ui, sans-serif'; g.fillText('3VIA', 80, 120);
-  g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 25px system-ui, sans-serif'; g.fillText("NIGERIA'S TRIVIA CHALLENGE", 80, 160);
+  g.fillStyle = '#A69FC9';
+  g.font = `600 24px Inter, system-ui, sans-serif`;
+  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 72, 162);
 
-  const badge = data.correct ? '✓ GOT IT RIGHT' : data.timedOut ? '⏰ TIME UP' : '✕ MISSED IT';
-  g.textAlign = 'right'; g.font = '800 27px system-ui, sans-serif';
-  g.fillStyle = data.correct ? '#6ee7b7' : data.timedOut ? '#fcd34d' : '#fca5a5'; g.fillText(badge, 1000, 118);
+  const badge = data.correct ? '✓ GOT IT RIGHT' : data.timedOut ? '⏰ TIME UP' : '✕ SO CLOSE';
+  const badgeCol = data.correct ? '#2EE6A6' : data.timedOut ? '#FFC832' : '#FF6B6B';
+  const badgeBg = data.correct ? 'rgba(46,230,166,0.16)' : data.timedOut ? 'rgba(255,200,50,0.16)' : 'rgba(255,107,107,0.16)';
+  g.font = `800 25px Inter, system-ui, sans-serif`;
+  const bw = g.measureText(badge).width + 52;
+  rr(g, W - 72 - bw, 82, bw, 54, 27);
+  g.fillStyle = badgeBg; g.fill();
+  g.lineWidth = 2; g.strokeStyle = badgeCol; g.stroke();
+  g.textAlign = 'center'; g.fillStyle = badgeCol;
+  g.fillText(badge, W - 72 - bw / 2, 118);
 
-  g.font = '700 27px system-ui, sans-serif';
+  // Category pill
+  g.font = `700 26px Inter, system-ui, sans-serif`;
   const catText = clippedLines(g, `${data.category}${data.context ? ` · ${data.context}` : ''}`, 860, 1)[0];
-  const cw = Math.min(900, g.measureText(catText).width + 56);
-  rr(g, 80, 192, cw, 54, 27); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.18)'; g.stroke();
-  g.textAlign = 'left'; g.fillStyle = '#fbbf24'; g.fillText(catText, 108, 228);
+  const cw = Math.min(920, g.measureText(catText).width + 56);
+  rr(g, 72, 198, cw, 54, 27);
+  g.fillStyle = 'rgba(255,255,255,0.07)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.stroke();
+  g.textAlign = 'left'; g.fillStyle = '#FFC832';
+  g.fillText(catText, 100, 234);
 
-  g.fillStyle = '#fff'; g.font = '800 50px system-ui, sans-serif';
-  const qLines = clippedLines(g, data.text, 920, 4);
-  let y = 320;
-  for (const line of qLines) { g.fillText(line, 80, y); y += 61; }
-  y += 24;
+  // Question frosted card
+  g.font = `800 48px ${DISP_FONT}`;
+  const qLines = clippedLines(g, data.text, 876, 4);
+  const qBoxH = Math.max(150, qLines.length * 60 + 68);
+  rr(g, 72, 278, 936, qBoxH, 34);
+  g.fillStyle = 'rgba(255,255,255,0.06)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.12)'; g.stroke();
+  g.fillStyle = '#F7F5FF';
+  let y = 342;
+  for (const line of qLines) { g.fillText(line, 102, y); y += 60; }
 
+  y = 278 + qBoxH + 28;
+
+  // 4 Aurora options
   data.options.slice(0, 4).forEach((o, i) => {
     const isCorrect = i === data.correctIndex;
     const isPicked = i === data.picked && !isCorrect;
-    const fill = isCorrect ? 'rgba(52,211,153,.22)' : isPicked ? 'rgba(248,113,113,.20)' : 'rgba(255,255,255,.06)';
-    const stroke = isCorrect ? '#34d399' : isPicked ? '#f87171' : 'rgba(255,255,255,.16)';
-    rr(g, 70, y, 940, 96, 28); g.fillStyle = fill; g.fill(); g.lineWidth = isCorrect || isPicked ? 3 : 2; g.strokeStyle = stroke; g.stroke();
-    g.beginPath(); g.arc(122, y + 48, 25, 0, Math.PI * 2); g.fillStyle = isCorrect ? '#34d399' : isPicked ? '#f87171' : 'rgba(255,255,255,.12)'; g.fill();
-    g.textAlign = 'center'; g.fillStyle = isCorrect || isPicked ? '#0b0820' : '#fff'; g.font = '900 24px system-ui, sans-serif'; g.fillText(String.fromCharCode(65 + i), 122, y + 57);
-    g.textAlign = 'left'; g.fillStyle = isCorrect ? '#ecfdf5' : isPicked ? '#fef2f2' : 'rgba(255,255,255,.84)'; g.font = '600 30px system-ui, sans-serif';
+    const fill = isCorrect ? 'rgba(46,230,166,0.18)' : isPicked ? 'rgba(255,107,107,0.18)' : 'rgba(255,255,255,0.055)';
+    const stroke = isCorrect ? '#2EE6A6' : isPicked ? '#FF6B6B' : 'rgba(255,255,255,0.12)';
+    rr(g, 72, y, 936, 98, 26); g.fillStyle = fill; g.fill();
+    g.lineWidth = isCorrect || isPicked ? 3 : 2; g.strokeStyle = stroke; g.stroke();
+
+    rr(g, 96, y + 23, 52, 52, 16);
+    g.fillStyle = isCorrect ? '#2EE6A6' : isPicked ? '#FF6B6B' : 'rgba(255,255,255,0.12)'; g.fill();
+    g.textAlign = 'center'; g.fillStyle = isCorrect || isPicked ? '#09061A' : '#DDD7FA';
+    g.font = `900 24px Inter, system-ui, sans-serif`;
+    g.fillText(String.fromCharCode(65 + i), 122, y + 58);
+
+    g.textAlign = 'left';
+    g.fillStyle = isCorrect ? '#ECFDF5' : isPicked ? '#FEF2F2' : '#DDD7FA';
+    g.font = `700 30px Inter, system-ui, sans-serif`;
     const optLines = clippedLines(g, o.text || '—', 730, 2);
-    const startY = y + (optLines.length === 1 ? 57 : 38);
-    optLines.forEach((line, li) => g.fillText(line, 170, startY + li * 35));
-    if (isCorrect) { g.textAlign = 'right'; g.fillStyle = '#34d399'; g.font = '900 34px system-ui, sans-serif'; g.fillText('✓', 988, y + 60); }
-    else if (isPicked) { g.textAlign = 'right'; g.fillStyle = '#f87171'; g.font = '900 34px system-ui, sans-serif'; g.fillText('✕', 988, y + 60); }
-    y += 112;
+    const startY = y + (optLines.length === 1 ? 59 : 40);
+    optLines.forEach((line, li) => g.fillText(line, 170, startY + li * 36));
+    if (isCorrect) { g.textAlign = 'right'; g.fillStyle = '#2EE6A6'; g.font = `900 36px Inter, system-ui, sans-serif`; g.fillText('✓', 982, y + 61); }
+    else if (isPicked) { g.textAlign = 'right'; g.fillStyle = '#FF6B6B'; g.font = `900 36px Inter, system-ui, sans-serif`; g.fillText('✕', 982, y + 61); }
+    y += 114;
   });
 
-  const panelY = y + 30;
-  const panelH = 330;
-  rr(g, 70, panelY, 940, panelH, 34); g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.14)'; g.stroke();
-  g.textAlign = 'left'; g.fillStyle = '#fbbf24'; g.font = '800 24px system-ui, sans-serif'; g.fillText('WHY THIS IS THE ANSWER', 110, panelY + 50);
-  g.fillStyle = 'rgba(255,255,255,.88)'; g.font = '500 29px system-ui, sans-serif';
-  const why = clippedLines(g, data.explanation || 'The correct answer is highlighted above.', 860, 5);
-  why.forEach((line, i) => g.fillText(line, 110, panelY + 96 + i * 38));
+  // Did you know explanation card
+  const panelY = Math.min(y + 24, 1145);
+  const panelH = 340;
+  rr(g, 72, panelY, 936, panelH, 34);
+  g.fillStyle = 'rgba(255,255,255,0.065)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(255,200,50,0.30)'; g.stroke();
+  g.textAlign = 'left'; g.fillStyle = '#FFC832';
+  g.font = `800 24px Inter, system-ui, sans-serif`;
+  g.fillText('💡 DID YOU KNOW?', 108, panelY + 52);
+  g.fillStyle = '#F7F5FF';
+  g.font = `500 29px Inter, system-ui, sans-serif`;
+  const why = clippedLines(g, data.explanation || 'The correct answer is highlighted above.', 864, 5);
+  why.forEach((line, i) => g.fillText(line, 108, panelY + 98 + i * 40));
   if (data.source) {
-    g.fillStyle = 'rgba(255,255,255,.42)'; g.font = '500 22px system-ui, sans-serif';
-    const source = clippedLines(g, `Source: ${data.source}`, 850, 1)[0];
-    g.fillText(source, 110, panelY + panelH - 28);
+    g.fillStyle = '#A69FC9'; g.font = `500 22px Inter, system-ui, sans-serif`;
+    const source = clippedLines(g, `Source: ${data.source}`, 860, 1)[0];
+    g.fillText(source, 108, panelY + panelH - 28);
   }
 
-  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 34px system-ui, sans-serif'; g.fillText('Learn something new every day.', 540, 1570);
-  rr(g, 290, 1602, 500, 62, 31); g.fillStyle = '#fbbf24'; g.fill();
-  g.fillStyle = '#1e1b4b'; g.font = '800 27px system-ui, sans-serif'; g.fillText('yesorno.chillon.top/trivia', 540, 1643);
+  // Footer CTA
+  g.textAlign = 'center'; g.fillStyle = '#DDD7FA';
+  g.font = `700 32px Inter, system-ui, sans-serif`;
+  g.fillText('Think fast. Learn daily. Win airtime.', 540, 1562);
+  const ctaGrad = g.createLinearGradient(260, 1592, 820, 1662);
+  ctaGrad.addColorStop(0, '#FFC832'); ctaGrad.addColorStop(1, '#FFA62E');
+  rr(g, 260, 1592, 560, 70, 35); g.fillStyle = ctaGrad; g.fill();
+  g.fillStyle = '#140E2E'; g.font = `900 29px ${DISP_FONT}`;
+  g.fillText('yesorno.chillon.top/trivia', 540, 1638);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
@@ -454,37 +604,104 @@ export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<B
   const W = 1080, H = 1920;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0b0820'); bg.addColorStop(0.45, '#3b0764'); bg.addColorStop(1, '#7c2d12');
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const blob = (x: number, y: number, r: number, col: string) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
-  blob(900, 250, 600, 'rgba(251,191,36,.35)'); blob(100, 1500, 650, 'rgba(236,72,153,.30)'); blob(540, 1000, 500, 'rgba(52,211,153,.12)');
-  // confetti dots
+  drawAuroraBg(g, W, H);
+
+  // Subtle festive Aurora confetti dots
   const rnd = (i: number) => { const x = Math.sin(i * 999) * 10000; return x - Math.floor(x); };
-  const cols = ['#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#60a5fa'];
-  for (let i = 0; i < 70; i++) { g.fillStyle = cols[i % 5]; g.globalAlpha = 0.5; g.fillRect(rnd(i) * W, rnd(i + 100) * H, 10 + rnd(i + 200) * 14, 10 + rnd(i + 300) * 14); }
-  g.globalAlpha = 1; g.textAlign = 'center';
+  const cols = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'];
+  for (let i = 0; i < 64; i++) {
+    g.fillStyle = cols[i % 4];
+    g.globalAlpha = 0.25 + rnd(i + 50) * 0.35;
+    g.beginPath();
+    g.arc(rnd(i) * W, rnd(i + 100) * H, 4 + rnd(i + 200) * 7, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
 
-  g.fillStyle = '#fbbf24'; g.font = '900 130px system-ui, sans-serif'; g.fillText('3VIA', 540, 230);
-  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '600 38px system-ui, sans-serif'; g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 295);
+  // Brand header
+  drawWordmark(g, 540, 210, 130, 'center');
+  g.textAlign = 'center';
+  g.fillStyle = '#A69FC9';
+  g.font = `700 34px Inter, system-ui, sans-serif`;
+  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 272);
 
-  // glass ticket
-  rr(g, 90, 420, 900, 880, 70); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.28)'; g.stroke();
-  g.fillStyle = '#fff'; g.font = '700 54px system-ui, sans-serif'; g.fillText('🎉 I JUST EARNED', 540, 560);
-  const grad = g.createLinearGradient(200, 600, 880, 900); grad.addColorStop(0, '#fde68a'); grad.addColorStop(1, '#fb923c');
-  g.fillStyle = grad; g.font = '900 300px system-ui, sans-serif'; g.fillText(`₦${reward.naira.toLocaleString()}`, 540, 850);
-  g.fillStyle = '#fff'; g.font = '800 80px system-ui, sans-serif'; g.fillText('FREE AIRTIME', 540, 960);
-  // network pill
-  g.font = '800 44px system-ui, sans-serif'; const tw = g.measureText(reward.network).width + 90;
-  rr(g, 540 - tw / 2, 1010, tw, 84, 42); g.fillStyle = 'rgba(251,191,36,.95)'; g.fill();
-  g.fillStyle = '#1e1b4b'; g.fillText(reward.network, 540, 1070);
-  // dashed divider
-  g.setLineDash([16, 14]); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(160, 1150); g.lineTo(920, 1150); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '600 46px system-ui, sans-serif'; g.fillText(`by ${user.name.split(' ')[0]} · Level ${user.bestLevel}`, 540, 1235);
+  // Verified payout pill
+  rr(g, 270, 326, 540, 66, 33);
+  g.fillStyle = 'rgba(46,230,166,0.16)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(46,230,166,0.55)'; g.stroke();
+  g.fillStyle = '#2EE6A6'; g.font = `800 30px Inter, system-ui, sans-serif`;
+  g.fillText('✓ VERIFIED AIRTIME REWARD', 540, 370);
 
-  g.fillStyle = '#fff'; g.font = '800 64px system-ui, sans-serif'; g.fillText('Play trivia. Win airtime. 🧠', 540, 1500);
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 44px system-ui, sans-serif'; g.fillText('Join with my link and we both get 100 coins', 540, 1580);
-  rr(g, 190, 1650, 700, 110, 55); g.fillStyle = '#fbbf24'; g.fill();
-  g.fillStyle = '#1e1b4b'; g.font = '900 46px system-ui, sans-serif'; g.fillText('yesorno.chillon.top/trivia', 540, 1722);
+  // Luminous Gold Recharge Card Voucher (matching Aurora v2 Home voucher!)
+  g.save();
+  g.shadowColor = 'rgba(255,190,46,0.34)';
+  g.shadowBlur = 70;
+  g.shadowOffsetY = 24;
+  rr(g, 84, 456, 912, 860, 62);
+  const vGrad = g.createLinearGradient(84, 456, 996, 1316);
+  vGrad.addColorStop(0, '#FFD447');
+  vGrad.addColorStop(0.55, '#FFB82E');
+  vGrad.addColorStop(1, '#FF9F38');
+  g.fillStyle = vGrad;
+  g.fill();
+  g.restore();
+
+  // Voucher top row
+  g.textAlign = 'left';
+  g.fillStyle = 'rgba(20,14,46,0.78)';
+  g.font = `800 34px Inter, system-ui, sans-serif`;
+  g.fillText('AIRTIME PAYOUT', 150, 546);
+
+  // Dark indigo network badge on top-right of voucher
+  g.font = `900 34px Inter, system-ui, sans-serif`;
+  const nw = Math.max(180, g.measureText(reward.network).width + 72);
+  rr(g, 930 - nw, 498, nw, 70, 35);
+  g.fillStyle = '#140E2E'; g.fill();
+  g.textAlign = 'center'; g.fillStyle = '#FFC832';
+  g.fillText(reward.network, 930 - nw / 2, 546);
+
+  // Giant Naira amount
+  g.textAlign = 'center';
+  g.fillStyle = '#140E2E';
+  g.font = `900 280px ${DISP_FONT}`;
+  g.fillText(`₦${reward.naira.toLocaleString()}`, 540, 865);
+
+  g.font = `800 62px ${DISP_FONT}`;
+  g.fillStyle = 'rgba(20,14,46,0.88)';
+  g.fillText('FREE AIRTIME EARNED 🎉', 540, 972);
+
+  // Dashed recharge-card tear line
+  g.setLineDash([18, 16]);
+  g.strokeStyle = 'rgba(20,14,46,0.28)';
+  g.lineWidth = 4;
+  g.beginPath(); g.moveTo(148, 1088); g.lineTo(932, 1088); g.stroke();
+  g.setLineDash([]);
+
+  // Voucher footer row
+  g.textAlign = 'left';
+  g.fillStyle = '#140E2E';
+  g.font = `800 40px Inter, system-ui, sans-serif`;
+  g.fillText(`${user.name.split(' ')[0]} · Level ${user.bestLevel}`, 150, 1218);
+  g.textAlign = 'right';
+  g.fillStyle = 'rgba(20,14,46,0.78)';
+  g.font = `800 36px Inter, system-ui, sans-serif`;
+  g.fillText('500 coins = ₦100', 930, 1218);
+
+  // Bottom viral invite footer
+  g.textAlign = 'center';
+  g.fillStyle = '#F7F5FF';
+  g.font = `800 60px ${DISP_FONT}`;
+  g.fillText('Think fast. Win airtime.', 540, 1488);
+  g.fillStyle = '#CBC5E8';
+  g.font = `600 40px Inter, system-ui, sans-serif`;
+  g.fillText('Join with my link — we both get 🪙100 coins', 540, 1564);
+
+  const ctaGrad = g.createLinearGradient(190, 1630, 890, 1742);
+  ctaGrad.addColorStop(0, '#FFC832'); ctaGrad.addColorStop(1, '#FFA62E');
+  rr(g, 190, 1630, 700, 112, 56); g.fillStyle = ctaGrad; g.fill();
+  g.fillStyle = '#140E2E'; g.font = `900 46px ${DISP_FONT}`;
+  g.fillText('yesorno.chillon.top/trivia', 540, 1703);
+
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
