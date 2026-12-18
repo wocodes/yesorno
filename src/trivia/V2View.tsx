@@ -42,6 +42,41 @@ function praiseFor(combo: number, level: number) {
 
 const tap = (ms = 10) => { try { navigator.vibrate?.(ms); } catch { /* ignore */ } };
 const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
+const stageOf = (lvl: number) => Math.max(1, Math.ceil(lvl / 5));
+const stepInStage = (lvl: number) => ((Math.max(1, lvl) - 1) % 5) + 1;
+
+function stageMeta(stage: number) {
+  if (stage === 1) return { icon: '⚡', badge: 'Stage 1 Cleared', title: 'STAGE 1 COMPLETE!', sub: 'Warm-up crushed! Ready to turn up the heat in Stage 2?', cta: '📤 Share Stage 1 Win', grand: false };
+  if (stage === 2) return { icon: '🔥', badge: 'Stage 2 Cleared', title: 'SHARP MIND!', sub: '10 questions conquered! One more stage to claim the Champion crown.', cta: '📤 Share Stage 2 Win', grand: false };
+  if (stage === 3) return { icon: '🏆', badge: '👑 Level 15 Conquered', title: '3VIA CHAMPION!', sub: 'Unstoppable! You conquered Level 15 and joined 3VIA’s Hall of Champions!', cta: '📤 Share Champion Crown', grand: true };
+  if (stage === 4) return { icon: '💎', badge: 'Stage 4 Cleared', title: 'GRANDMASTER!', sub: '20 levels conquered! Elite territory — very few players ever reach here.', cta: '📤 Share Grandmaster Badge', grand: true };
+  if (stage === 5) return { icon: '🌟', badge: 'Stage 5 Cleared', title: '3VIA LEGEND!', sub: '25 levels conquered! Your knowledge is operating on another level.', cta: '📤 Share Legend Badge', grand: true };
+  if (stage === 6) return { icon: '🚀', badge: 'Stage 6 Cleared', title: 'MYTHIC TIER!', sub: '30 levels cleared! Pure genius — show off your crown!', cta: '📤 Share Mythic Crown', grand: true };
+  return { icon: '🏆', badge: `Stage ${stage} Cleared`, title: 'UNSTOPPABLE!', sub: `${stage * 5} levels conquered! You’re rewriting 3VIA history.`, cta: `📤 Share Stage ${stage} Crown`, grand: true };
+}
+
+function StagePills({ step, cleared = false }: { step: number; cleared?: boolean }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {[1, 2, 3, 4, 5].map(n => {
+        const done = cleared || n < step;
+        const cur = !cleared && n === step;
+        return (
+          <span
+            key={n}
+            className={`flex-1 rounded-full transition-all duration-300 ${
+              cur
+                ? 'h-2.5 bg-[#FFC832] shadow-[0_0_12px_rgba(255,200,50,.75)]'
+                : done
+                  ? 'h-2 bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'
+                  : 'h-2 bg-white/15'
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 const CSS = `
 .v2-font-disp { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; }
@@ -324,30 +359,6 @@ html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-voucher * {
 }
 `;
 
-function LadderPills({ level, max }: { level: number; max: number }) {
-  return (
-    <div className="flex items-center gap-1">
-      {Array.from({ length: max }).map((_, i) => {
-        const n = i + 1;
-        const done = n < level;
-        const cur = n === level;
-        return (
-          <span
-            key={n}
-            className={`flex-1 rounded-full transition-all ${
-              cur
-                ? 'h-2.5 bg-[#FFC832] shadow-[0_0_12px_rgba(255,200,50,.75)]'
-                : done
-                  ? 'h-1.5 bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'
-                  : 'h-1.5 bg-white/15'
-            }`}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 function QuestionReviewToggle({
   text,
   options,
@@ -416,7 +427,7 @@ export default function V2View(P: ViewProps) {
   const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 500) * 100);
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
-  const [champModalOpen, setChampModalOpen] = useState(false);
+  const [stageModal, setStageModal] = useState<number | null>(null);
   const [awayMsg, setAwayMsg] = useState<string | null>(null);
   const checkedAwayRef = useRef(false);
   const [lockingIdx, setLockingIdx] = useState<number | null>(null);
@@ -508,14 +519,18 @@ export default function V2View(P: ViewProps) {
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
       setCoinBurst({ id: Date.now(), earned: result.earned });
-      if (result.champion) {
-        setChampModalOpen(true);
+      const clearedStage = run && (run.level % 5 === 0 || result.champion) ? stageOf(run.level) : null;
+      if (clearedStage) {
+        const meta = stageMeta(clearedStage);
+        setStageModal(clearedStage);
         play('win');
         const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
-        confetti({ particleCount: 150, spread: 120, origin: { y: 0.6 }, colors });
-        window.setTimeout(() => confetti({ particleCount: 95, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 260);
-        window.setTimeout(() => confetti({ particleCount: 95, angle: 120, spread: 75, origin: { x: 0.9, y: 0.65 }, colors }), 520);
-        navigator.vibrate?.([40, 30, 50, 30, 90]);
+        confetti({ particleCount: meta.grand ? 150 : 95, spread: meta.grand ? 120 : 85, origin: { y: 0.6 }, colors });
+        window.setTimeout(() => confetti({ particleCount: meta.grand ? 95 : 55, angle: 60, spread: 75, origin: { x: 0.1, y: 0.65 }, colors }), 240);
+        if (meta.grand) {
+          window.setTimeout(() => confetti({ particleCount: 95, angle: 120, spread: 75, origin: { x: 0.9, y: 0.65 }, colors }), 500);
+        }
+        navigator.vibrate?.(meta.grand ? [40, 30, 50, 30, 90] : [30, 30, 60]);
       } else {
         playComboCorrect(result.combo ?? 1);
         confetti({ particleCount: hitBest || hitNaira ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
@@ -548,7 +563,6 @@ export default function V2View(P: ViewProps) {
   const coinsToNext = 500 - remCoins;
   const pctToNext = Math.min(100, Math.round((remCoins / 500) * 100));
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
-  const homeTierMax = Math.max(15, Math.ceil(nextStartLevel / 5) * 5);
 
   const showLanding = !user || previewLanding;
   const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && left > 0 && left <= 5;
@@ -779,18 +793,18 @@ export default function V2View(P: ViewProps) {
               </div>
             </button>
 
-            {/* Ladder Progress Card */}
+            {/* Stage Progress Card (5-question chunks) */}
             <div className="mt-3.5 p-4 rounded-[20px] v2-glass relative overflow-hidden">
               <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
               <div className="flex justify-between items-center text-sm mb-2.5">
-                <span className="font-extrabold">Level {nextStartLevel} of {homeTierMax}</span>
-                <span className="text-xs font-semibold text-[#A69FC9]">Best: {user.bestLevel}</span>
+                <span className="font-extrabold">Stage {stageOf(nextStartLevel)} · Q{stepInStage(nextStartLevel)} of 5</span>
+                <span className="text-xs font-semibold text-[#A69FC9]">Best: L{user.bestLevel}</span>
               </div>
-              <LadderPills level={nextStartLevel} max={homeTierMax} />
+              <StagePills step={stepInStage(nextStartLevel)} />
             </div>
 
             <button data-tour="play" disabled={busy} onClick={() => { tap(15); start(); }} className="mt-3.5 w-full min-h-[58px] rounded-[18px] v2-btn-gold font-extrabold text-[17px] active:scale-95 transition disabled:opacity-50">
-              {busy ? 'Loading…' : <span className="inline-flex items-center justify-center gap-2"><Play className="w-4 h-4 fill-current" />Play level {nextStartLevel}</span>}
+              {busy ? 'Loading…' : <span className="inline-flex items-center justify-center gap-2"><Play className="w-4 h-4 fill-current" />Play Stage {stageOf(nextStartLevel)} (L{nextStartLevel})</span>}
             </button>
 
             <div data-tour="modes" className="mt-3 grid gap-2.5">
@@ -874,7 +888,7 @@ export default function V2View(P: ViewProps) {
                   <button
                     type="button"
                     onClick={() => {
-                      setChampModalOpen(true);
+                      setStageModal(3);
                       play('win');
                       const colors = ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59', '#FFFFFF'];
                       confetti({ particleCount: 150, spread: 120, origin: { y: 0.6 }, colors });
@@ -895,10 +909,12 @@ export default function V2View(P: ViewProps) {
         {/* 03 / 04 / 05 · GAMEPLAY */}
         {!showLanding && user && q && run && (
           <section className={`flex-1 flex flex-col v2-pop ${fxSkip ? 'v2-skip-whoosh' : ''}`}>
-            {/* Top progress */}
+            {/* Top progress (5-question stage) */}
             <div className="flex items-center justify-between mb-2 gap-2">
               <div className="flex items-center gap-2">
-                <span className="v2-font-disp text-lg font-extrabold">Level {run.level}</span>
+                <span className="v2-font-disp text-lg font-extrabold">
+                  Stage {stageOf(run.level)} <span className="text-sm font-bold text-[#A69FC9]">· {stepInStage(run.level)}/5</span>
+                </span>
                 {activeCombo >= 3 && (
                   <span className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${activeCombo >= 5 ? 'bg-gradient-to-r from-[#FF7A59] to-[#FFC832] text-[#140E2E] v2-fire-blaze' : 'bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832]'}`}>
                     <span className={activeCombo >= 5 ? 'inline-block v2-flame-lick' : ''}>🔥</span> {activeCombo}x
@@ -915,7 +931,7 @@ export default function V2View(P: ViewProps) {
                 {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} 🪙
               </span>
             </div>
-            <LadderPills level={run.level} max={run.maxLevel} />
+            <StagePills step={stepInStage(run.level)} cleared={!!result?.correct && stepInStage(run.level) === 5} />
 
             {/* QUESTION STATE */}
             {!result && (
@@ -1226,67 +1242,70 @@ export default function V2View(P: ViewProps) {
         </nav>
       )}
 
-      {/* MASSIVE ANIMATED CHAMPION ACHIEVEMENT OVERLAY */}
-      {champModalOpen && (
-        <div className="fixed inset-0 z-[95] bg-[#070414]/88 backdrop-blur-md grid place-items-center p-5">
-          <div className="relative w-full max-w-sm rounded-[32px] bg-[#120D2D] border-2 border-[#FFC832]/75 p-7 text-center text-white overflow-hidden shadow-[0_0_80px_rgba(255,200,50,0.4)] v2-pop">
-            {/* Rotating Golden Sunburst Rays */}
-            <div className="pointer-events-none absolute -inset-24 v2-champ-rays opacity-75" />
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,transparent_15%,#120D2D_72%)]" />
+      {/* MASSIVE ANIMATED STAGE CLEARED / CHAMPION CELEBRATION OVERLAY */}
+      {stageModal !== null && (() => {
+        const m = stageMeta(stageModal);
+        return (
+          <div className="fixed inset-0 z-[95] bg-[#070414]/88 backdrop-blur-md grid place-items-center p-5">
+            <div className="relative w-full max-w-sm rounded-[32px] bg-[#120D2D] border-2 border-[#FFC832]/75 p-7 text-center text-white overflow-hidden shadow-[0_0_80px_rgba(255,200,50,0.4)] v2-pop">
+              {/* Rotating Golden Sunburst Rays */}
+              <div className="pointer-events-none absolute -inset-24 v2-champ-rays opacity-75" />
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,transparent_15%,#120D2D_72%)]" />
 
-            {/* Rising Golden Sparkles */}
-            {[14, 28, 46, 66, 82].map((pct, i) => (
-              <span
-                key={i}
-                className="pointer-events-none v2-champ-spark absolute bottom-20 text-base"
-                style={{ left: `${pct}%`, animationDelay: `${i * 0.32}s` }}
-              >
-                {i % 2 === 0 ? '✨' : '⭐'}
-              </span>
-            ))}
+              {/* Rising Golden Sparkles */}
+              {[14, 28, 46, 66, 82].map((pct, i) => (
+                <span
+                  key={i}
+                  className="pointer-events-none v2-champ-spark absolute bottom-20 text-base"
+                  style={{ left: `${pct}%`, animationDelay: `${i * 0.32}s` }}
+                >
+                  {i % 2 === 0 ? '✨' : '⭐'}
+                </span>
+              ))}
 
-            <div className="relative z-10 grid gap-4">
-              <div className="mx-auto inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/60 text-[#FFC832] text-[11px] font-extrabold uppercase tracking-widest">
-                👑 Level 15 Conquered
-              </div>
-
-              <div className="relative mx-auto w-28 h-28 grid place-items-center my-1">
-                <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FFC832]" />
-                <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FF7A59]" style={{ animationDelay: '0.75s' }} />
-                <div className="v2-champ-trophy w-24 h-24 rounded-full bg-gradient-to-br from-[#FFE26A] via-[#FFC832] to-[#FF8A2B] grid place-items-center shadow-[0_0_45px_rgba(255,200,50,0.65)] text-5xl">
-                  🏆
+              <div className="relative z-10 grid gap-4">
+                <div className="mx-auto inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/60 text-[#FFC832] text-[11px] font-extrabold uppercase tracking-widest">
+                  {m.badge}
                 </div>
-              </div>
 
-              <div>
-                <h2 className="v2-font-disp text-[34px] font-extrabold leading-[1.02] tracking-tight bg-gradient-to-r from-[#FFE57F] via-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">
-                  3VIA CHAMPION!
-                </h2>
-                <p className="mt-2 text-xs font-semibold text-[#DDD7FA] leading-relaxed">
-                  Unstoppable! You conquered Level 15 and joined 3VIA’s Hall of Champions. Show off your crown!
-                </p>
-              </div>
+                <div className="relative mx-auto w-28 h-28 grid place-items-center my-1">
+                  <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FFC832]" />
+                  <span className="v2-champ-ring absolute inset-0 rounded-full border-2 border-[#FF7A59]" style={{ animationDelay: '0.75s' }} />
+                  <div className="v2-champ-trophy w-24 h-24 rounded-full bg-gradient-to-br from-[#FFE26A] via-[#FFC832] to-[#FF8A2B] grid place-items-center shadow-[0_0_45px_rgba(255,200,50,0.65)] text-5xl">
+                    {m.icon}
+                  </div>
+                </div>
 
-              <div className="grid gap-2.5 mt-1">
-                <button
-                  type="button"
-                  onClick={() => { tap(15); shareRun(); }}
-                  className="min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-sm active:scale-95 transition"
-                >
-                  📤 Share Champion Crown
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { tap(10); setChampModalOpen(false); }}
-                  className="min-h-[46px] rounded-[16px] bg-white/10 hover:bg-white/15 font-bold text-xs text-white/85 active:scale-95 transition"
-                >
-                  Continue ▶
-                </button>
+                <div>
+                  <h2 className="v2-font-disp text-[32px] font-extrabold leading-[1.04] tracking-tight bg-gradient-to-r from-[#FFE57F] via-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">
+                    {m.title}
+                  </h2>
+                  <p className="mt-2 text-xs font-semibold text-[#DDD7FA] leading-relaxed">
+                    {m.sub}
+                  </p>
+                </div>
+
+                <div className="grid gap-2.5 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => { tap(15); shareRun(); }}
+                    className="min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-sm active:scale-95 transition"
+                  >
+                    {m.cta}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { tap(10); setStageModal(null); }}
+                    className="min-h-[46px] rounded-[16px] bg-white/10 hover:bg-white/15 font-bold text-xs text-white/85 active:scale-95 transition"
+                  >
+                    Continue to Stage {stageModal + 1} ▶
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <AppTour active={!showLanding && !!user && !q && !runOver && !P.panel} />
 

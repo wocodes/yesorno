@@ -28,7 +28,8 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more).</li>
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
-            <li><b>👑 Champion Achievement:</b> Clearing Level 15 crowns you a <b>3VIA Champion</b> with a massive celebration, a live shout-out on the pulse bar, and a shareable Champion crown!</li>
+            <li><b>5-Question Stages:</b> Questions are grouped into crisp <b>5-question stages</b> (Stage 1, Stage 2, Stage 3…). Clearing every 5th question triggers a celebratory Stage Cleared milestone and unlocks a checkpoint!</li>
+            <li><b>👑 Champion Achievement:</b> Clearing Stage 3 (Level 15) crowns you a <b>3VIA Champion</b> with a massive celebration, a live shout-out on the pulse bar, and a shareable Champion crown!</li>
           </ul>
         </Section>
 
