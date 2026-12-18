@@ -4,6 +4,7 @@ import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
 import { TOUR_STORAGE_KEY } from './AppTour';
 import { isAndroidApp } from './nativeBridge';
+import { GoldCoin } from './CoinIcon';
 
 const ZERO_REF_KEY = '3via_zero_ref_modal_at';
 const ENJOY_KEY = '3via_enjoy_modal_at';
@@ -84,7 +85,7 @@ export function ZeroReferralModal({
           <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] p-4 text-[#140E2E] shadow-lg shadow-amber-500/20">
             <Gift className="pointer-events-none absolute -right-3 -bottom-3 w-24 h-24 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
             <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-80">You &amp; Your Friend Both Get</div>
-            <div className="v2-font-disp text-[34px] font-extrabold leading-none mt-1">🪙 100 Coins</div>
+            <div className="v2-font-disp text-[34px] font-extrabold leading-none mt-1 inline-flex items-center justify-center gap-2"><GoldCoin className="w-8 h-8" /> 100 Coins</div>
             <div className="text-xs font-bold opacity-85 mt-1">Paid once they answer 3 questions right!</div>
           </div>
 
@@ -103,7 +104,7 @@ export function ZeroReferralModal({
               onClick={share}
               className="min-h-[52px] rounded-[18px] v2-btn-gold font-extrabold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
             >
-              <Share2 className="w-4 h-4" /> Share &amp; Earn 🪙100
+              <Share2 className="w-4 h-4" /> Share &amp; Earn <GoldCoin className="w-4 h-4" />100
             </button>
             <button
               type="button"
@@ -218,7 +219,7 @@ export function EnjoyingModal({
               onClick={share}
               className="min-h-[50px] rounded-[18px] v2-btn-gold font-extrabold text-sm inline-flex items-center justify-center gap-2 active:scale-95 transition"
             >
-              <Share2 className="w-4 h-4" /> Share with Friends (+🪙100)
+              <Share2 className="w-4 h-4" /> Share with Friends (+<GoldCoin className="w-4 h-4" />100)
             </button>
             <button
               type="button"

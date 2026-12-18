@@ -102,7 +102,7 @@ export async function api<T>(action: string, opts: { body?: unknown; token?: str
 }
 
 const LETTERS = ['A', 'B', 'C', 'D'];
-const NAIRA_PER_500 = 100;
+const NAIRA_PER_1000 = 100;
 
 export default function TriviaApp() {
   const [theme, setThemeState] = useState<'classic' | 'neo' | 'v2'>(() => {
@@ -527,14 +527,14 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
   const [packs, setPacks] = useState(1);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const maxPacks = Math.floor(user.coins / 500);
+  const maxPacks = Math.floor(user.coins / 1000);
   const submit = async () => {
     setBusy(true); setErr('');
-    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 500 } }); onDone(r.user, r.naira, network); }
+    try { const r = await api<{ naira: number; user: TUser }>('redeem', { token, body: { phone, network, coins: packs * 1000 } }); onDone(r.user, r.naira, network); }
     catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
-  const readyNaira = maxPacks * NAIRA_PER_500;
+  const readyNaira = maxPacks * NAIRA_PER_1000;
   return (
     <Sheet title={isV2 ? 'My rewards' : 'Redeem airtime'} onClose={onClose}>
       {isV2 ? (
@@ -546,12 +546,12 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
           </div>
           <div className="v2-font-disp text-4xl font-extrabold leading-none my-1.5">₦{(readyNaira > 0 ? readyNaira : 100).toLocaleString()}</div>
           <div className="text-xs font-bold opacity-85">
-            {readyNaira > 0 ? `Uses ${(maxPacks * 500).toLocaleString()} of your ${user.coins.toLocaleString()} coins` : `${500 - user.coins} more coins to unlock ₦100`}
+            {readyNaira > 0 ? `Uses ${(maxPacks * 1000).toLocaleString()} of your ${user.coins.toLocaleString()} coins` : `${(1000 - user.coins).toLocaleString()} more coins to unlock ₦100`}
           </div>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">500 coins = ₦{NAIRA_PER_500} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
+          <div className="flex items-center justify-between gap-2"><p className="text-sm text-white/70">1,000 coins = ₦{NAIRA_PER_1000} airtime.</p><button onClick={onHistory} className="text-xs font-bold text-amber-300 underline shrink-0">My rewards</button></div>
           <AirtimeProgress coins={user.coins} className="mt-2" />
         </>
       )}
@@ -576,7 +576,7 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
             )}
           </div>
           <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">{['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}</select>
-          <label className="text-sm">Amount: ₦{packs * 100} ({packs * 500} coins)
+          <label className="text-sm">Amount: ₦{(packs * 100).toLocaleString()} ({(packs * 1000).toLocaleString()} coins)
             <input type="range" min={1} max={maxPacks} value={packs} onChange={e => setPacks(+e.target.value)} className="w-full" />
           </label>
           {err && <p className="text-red-400 text-sm">{err}</p>}

@@ -7,6 +7,7 @@ import { CATEGORIES, CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play, playComboCorrect } from './sound';
 import { speakHost } from './voice';
+import { GoldCoin } from './CoinIcon';
 
 export interface DuelTarget {
   id: string;
@@ -236,7 +237,7 @@ export function LiveDuelArena({
           <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] p-4 text-[#140E2E] shadow-lg shadow-amber-500/20">
             <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-24 h-24 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
             <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-80">Winner Takes All</div>
-            <div className="v2-font-disp text-2xl font-extrabold mt-0.5">🪙 {state.prizeCoins} Instant Coins</div>
+            <div className="v2-font-disp text-2xl font-extrabold mt-0.5 inline-flex items-center justify-center gap-1.5"><GoldCoin className="w-6 h-6" /> {state.prizeCoins} Instant Coins</div>
             <div className="text-xs font-bold opacity-85 mt-0.5">{CATEGORY_EMOJI[state.category] || '🧠'} {state.category} · Level {state.level} · 5 Rounds</div>
           </div>
 
@@ -669,9 +670,9 @@ export function DuelSetupSheet({
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider opacity-85">
             <Sparkles className="w-3.5 h-3.5" /> Real-Time Head-to-Head
           </div>
-          <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5">
-            Winner gets 🪙200 instant coins!
-          </div>
+            <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
+              Winner gets <GoldCoin className="w-6 h-6" />200 instant coins!
+            </div>
           <p className="mt-1 text-xs font-bold opacity-85">
             Same 5 questions, live together. Starts once your opponent accepts!
           </p>
@@ -794,7 +795,7 @@ export function DuelSetupSheet({
               className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] text-sm font-extrabold shadow-lg shadow-amber-500/25 disabled:opacity-50 active:scale-95 transition inline-flex items-center justify-center gap-2"
             >
               <Swords className="w-4 h-4" />
-              {busy ? 'Sending invite…' : `Challenge ${target.name} · 🪙200`}
+              {busy ? 'Sending invite…' : <span className="inline-flex items-center gap-1">Challenge {target.name} · <GoldCoin className="w-4 h-4" />200</span>}
             </button>
           </>
         )}

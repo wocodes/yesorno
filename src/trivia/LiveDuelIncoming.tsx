@@ -5,6 +5,7 @@ import { CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play } from './sound';
 import { speakHost } from './voice';
+import { GoldCoin } from './CoinIcon';
 
 export interface IncomingDuelInvite {
   code: string;
@@ -175,7 +176,7 @@ export function LiveDuelIncoming({
 
           <div className="rounded-[18px] bg-gradient-to-r from-[#FFD447] to-[#FFA62E] p-3 text-[#140E2E]">
             <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">Instant Reward</div>
-            <div className="v2-font-disp text-xl font-extrabold">🏆 Winner gets 🪙{invite.prizeCoins} coins</div>
+            <div className="v2-font-disp text-xl font-extrabold inline-flex items-center justify-center gap-1.5">🏆 Winner gets <GoldCoin className="w-5 h-5" />{invite.prizeCoins} coins</div>
           </div>
 
           <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#A69FC9]">

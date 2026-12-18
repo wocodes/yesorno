@@ -71,7 +71,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="6. Coins, Airtime & Weekly Prizes 📱">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>500 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>Airtime Recharge Card</b> on Home or the <b>Rewards</b> tab on the bottom dock to redeem anytime.</li>
+            <li><b>1,000 coins = ₦100 airtime</b> (MTN, Airtel, Glo, 9mobile). Tap your <b>Airtime Recharge Card</b> on Home or the <b>Rewards</b> tab on the bottom dock to redeem anytime.</li>
             <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next <b>₦100 airtime</b>.</li>
             <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
             <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). Winners get a congratulatory claim card in the app after the week closes — enter the phone number there, and recent numbers are suggested for one-tap reuse.</li>

@@ -1,4 +1,6 @@
-export const COINS_PER_REWARD = 500;
+import { GoldCoin } from './CoinIcon';
+
+export const COINS_PER_REWARD = 1000;
 export const NAIRA_PER_REWARD = 100;
 
 function coinsLabel(n: number) {
@@ -25,7 +27,7 @@ export function AirtimeProgress({ coins, compact = false, className = '', onRede
   return (
     <div className={`rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-400/10 to-orange-400/5 text-left ${compact ? 'px-3 py-2' : 'p-3.5'} ${className}`}>
       <div className={`flex items-center justify-between gap-2 ${compact ? 'text-[11px]' : 'text-xs'}`}>
-        <span className="font-black text-amber-200">🪙 {compact ? safeCoins.toLocaleString() : coinsLabel(safeCoins)}</span>
+        <span className="inline-flex items-center gap-1 font-black text-amber-200"><GoldCoin className="w-3.5 h-3.5" /> {compact ? safeCoins.toLocaleString() : coinsLabel(safeCoins)}</span>
         <span className="font-bold text-white/80">{compact ? compactText : topRight}</span>
       </div>
       <div

@@ -321,7 +321,7 @@ export default function NeoView(P: ViewProps) {
               </button>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-3 text-center text-xs">
-              {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '500 coins = ₦100']].map(([ic, t]) => (
+              {[['⏱️', '30s per question'], ['⭐', 'Checkpoints at 5 & 10'], ['📱', '1,000 coins = ₦100']].map(([ic, t]) => (
                 <div key={t} className="nv-glass rounded-2xl p-3"><div className="text-xl">{ic}</div><div className="mt-1 text-white/70">{t}</div></div>
               ))}
             </div>

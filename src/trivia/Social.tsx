@@ -9,6 +9,7 @@ import { PlayerProfileSheet, shortPlayerName } from './PlayerProfile';
 import type { DuelTarget } from './Duel';
 import { useUIV2 } from './motion';
 import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
+import { GoldCoin } from './CoinIcon';
 
 const SITE = 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
@@ -195,7 +196,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                       <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
                     </div>
                   </div>
-                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : `🪙${(l.score ?? 0).toLocaleString()}`}</span>
+                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <><GoldCoin className="w-4 h-4" />{(l.score ?? 0).toLocaleString()}</>}</span>
                 </motion.div>
               );
             }
@@ -803,7 +804,7 @@ export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<B
   g.textAlign = 'right';
   g.fillStyle = 'rgba(20,14,46,0.78)';
   g.font = `800 36px Inter, system-ui, sans-serif`;
-  g.fillText('500 coins = ₦100', 930, 1218);
+  g.fillText('1,000 coins = ₦100', 930, 1218);
 
   // Bottom viral invite footer
   g.textAlign = 'center';
@@ -899,7 +900,7 @@ export function RewardsHistorySheet({ token, onShare, onClose }: { token: string
   return (
     <Sheet title="My Rewards" onClose={onClose}>
       {loading && <p className="text-sm text-white/50">Loading…</p>}
-      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No rewards yet. Earn 500 coins to redeem ₦100 airtime, or finish in the weekly top 3!</p>}
+      {!loading && rows.length === 0 && <p className="text-sm text-white/60">No rewards yet. Earn 1,000 coins to redeem ₦100 airtime, or finish in the weekly top 3!</p>}
       <div className="grid gap-2.5">
         {rows.map(r => {
           const weekly = r.kind === 'weekly';

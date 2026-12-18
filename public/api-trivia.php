@@ -14,7 +14,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(200);
 require_once __DIR__ . '/trivia-push.php';
 const MAX_LEVEL = 15;
 const QUESTION_SECONDS = 30;
-const COINS_PER_NGN100 = 500;
+const COINS_PER_NGN100 = 1000;
 const WEEKLY_PRIZES = [2000, 1000, 500];
 const MASTERY_TIERS = [
   ['name' => 'Bronze', 'badge' => '🥉', 'attempts' => 5, 'accuracy' => 60],

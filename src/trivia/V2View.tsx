@@ -18,6 +18,7 @@ import { RunRecap } from './RunRecap';
 import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { AppTour } from './AppTour';
 import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
+import { GoldCoin } from './CoinIcon';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -426,7 +427,7 @@ export default function V2View(P: ViewProps) {
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const confettiFor = useRef<typeof result>(null);
   const prevBestRef = useRef<number>(user?.bestLevel ?? 0);
-  const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 500) * 100);
+  const prevNairaRef = useRef<number>(Math.floor((user?.coins ?? 0) / 1000) * 100);
   const [newBestHit, setNewBestHit] = useState(false);
   const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   const [stageModal, setStageModal] = useState<number | null>(null);
@@ -498,7 +499,7 @@ export default function V2View(P: ViewProps) {
   useEffect(() => {
     if (!result && user) {
       prevBestRef.current = user.bestLevel;
-      prevNairaRef.current = Math.floor(user.coins / 500) * 100;
+      prevNairaRef.current = Math.floor(user.coins / 1000) * 100;
       setNewBestHit(false);
       setAirtimeUnlocked(false);
       setLockingIdx(null);
@@ -530,7 +531,7 @@ export default function V2View(P: ViewProps) {
     setLockingIdx(null);
     if (result.correct) {
       const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
-      const newReady = Math.floor(result.state.user.coins / 500) * 100;
+      const newReady = Math.floor(result.state.user.coins / 1000) * 100;
       const hitNaira = newReady > prevNairaRef.current;
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
@@ -582,11 +583,11 @@ export default function V2View(P: ViewProps) {
   }, [saveLeft]);
 
   const coins = user?.coins ?? 0;
-  const readyNaira = Math.floor(coins / 500) * 100;
+  const readyNaira = Math.floor(coins / 1000) * 100;
   const nextNaira = readyNaira + 100;
-  const remCoins = coins % 500;
-  const coinsToNext = 500 - remCoins;
-  const pctToNext = Math.min(100, Math.round((remCoins / 500) * 100));
+  const remCoins = coins % 1000;
+  const coinsToNext = 1000 - remCoins;
+  const pctToNext = Math.min(100, Math.round((remCoins / 1000) * 100));
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
 
   const showLanding = !user || previewLanding;
@@ -681,7 +682,7 @@ export default function V2View(P: ViewProps) {
               <span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">Win airtime.</span>
             </h1>
             <p className="mt-3 text-sm text-[#A69FC9] leading-relaxed">
-              Answer questions, earn coins, and swap them for real airtime. 500 coins = ₦100.
+              Answer questions, earn coins, and swap them for real airtime. 1,000 coins = ₦100.
             </p>
 
             {!trialOpen ? (
@@ -812,9 +813,9 @@ export default function V2View(P: ViewProps) {
                   <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
                 </div>
               )}
-              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between text-xs font-bold">
-                <span><AnimatedNumber value={coins} /> coins</span>
-                <span>500 coins = ₦100</span>
+              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between items-center text-xs font-bold">
+                <span className="inline-flex items-center gap-1"><GoldCoin className="w-3.5 h-3.5" /><AnimatedNumber value={coins} /> coins</span>
+                <span>1,000 coins = ₦100</span>
               </div>
             </button>
 
@@ -846,7 +847,7 @@ export default function V2View(P: ViewProps) {
                 <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                 <span className="relative z-10 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="block text-xs text-[#A69FC9]">5 live rounds · 🪙200 prize</span></span>
+                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">5 live rounds · <GoldCoin className="w-3.5 h-3.5" />200 prize</span></span>
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
               </button>
@@ -870,7 +871,7 @@ export default function V2View(P: ViewProps) {
             <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
               <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA so far?</div>
               <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
-                Share 3VIA with friends & family — you both earn <b className="text-[#FFC832]">🪙100 coins</b> when they play.
+                Share 3VIA with friends & family — you both earn <b className="text-[#FFC832] inline-flex items-center gap-0.5"><GoldCoin className="w-3.5 h-3.5" />100 coins</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
@@ -953,8 +954,8 @@ export default function V2View(P: ViewProps) {
                   </span>
                 )}
               </div>
-              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate">
-                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} 🪙
+              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
+                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} <GoldCoin className="w-3.5 h-3.5" />
               </span>
             </div>
             <StagePills step={stepInStage(run.level)} cleared={!!result?.correct && stepInStage(run.level) === 5} />
@@ -1035,19 +1036,19 @@ export default function V2View(P: ViewProps) {
                 <div className="grid grid-cols-4 gap-1.5">
                     <button disabled={busy || q.options.some(o => o.removed)} onClick={() => triggerLifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>50:50</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 30'}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />30</span>}</div>
                     </button>
                     <button disabled={busy || !!run.frozen} onClick={() => triggerLifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>+15 sec</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 25'}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />25</span>}</div>
                     </button>
                     <button disabled={busy || !openAskFriend || !!run.help || !!run.paused} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Ask friend</div>
-                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? '🪙 10' : 'FREE'}</div>
+                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />10</span> : 'FREE'}</div>
                     </button>
                     <button disabled={busy} onClick={() => triggerLifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '🪙 60'}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />60</span>}</div>
                     </button>
                   </div>
                 </div>
@@ -1095,10 +1096,10 @@ export default function V2View(P: ViewProps) {
                       {[-58, -32, -10, 14, 36, 62].map((dx, idx) => (
                         <span
                           key={idx}
-                          className="v2-coin-orb absolute text-xl drop-shadow-[0_4px_12px_rgba(255,200,50,.65)]"
+                          className="v2-coin-orb absolute"
                           style={{ ['--dx' as any]: `${dx}px`, animationDelay: `${idx * 55}ms` }}
                         >
-                          🪙
+                          <GoldCoin className="w-6 h-6" />
                         </span>
                       ))}
                     </div>
@@ -1111,7 +1112,7 @@ export default function V2View(P: ViewProps) {
                   </div>
                   <div className="flex justify-between items-center text-xs font-bold">
                     <span>{coinsToNext} coins to ₦{nextNaira.toLocaleString()}.</span>
-                    <span><AnimatedNumber value={coins} /> 🪙</span>
+                    <span className="inline-flex items-center gap-1"><AnimatedNumber value={coins} /> <GoldCoin className="w-3.5 h-3.5" /></span>
                   </div>
                 </div>
 
