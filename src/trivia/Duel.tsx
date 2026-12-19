@@ -408,7 +408,7 @@ export function LiveDuelArena({
 
   // 5. ACTIVE SYNCHRONIZED ROUND
   const q = state.question;
-  const urgent = !state.inReveal && localLeft > 0 && localLeft <= 5;
+  const urgent = !state.inReveal && localLeft > 0 && localLeft <= 10;
 
   return (
     <Sheet title={`⚔️ Round ${state.roundIndex + 1} of ${state.totalRounds}`} onClose={onClose}>
@@ -438,8 +438,8 @@ export function LiveDuelArena({
                   Next in {Math.max(1, state.revealLeft)}s
                 </span>
               ) : (
-                <span className={`font-mono text-lg font-extrabold inline-block ${urgent ? 'text-[#FF6B6B] animate-pulse scale-110' : 'text-[#FFC832]'}`}>
-                  {localLeft}s
+                <span className={`font-mono text-lg font-extrabold inline-block ${urgent ? 'text-[#FF5252] animate-pulse scale-110 drop-shadow-[0_0_8px_rgba(255,64,64,.85)]' : 'text-[#FFC832]'}`}>
+                  {urgent ? '🔥 ' : ''}{localLeft}s
                 </span>
               )}
             </div>
@@ -470,7 +470,7 @@ export function LiveDuelArena({
           <div className="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-1000 linear ${
-                state.inReveal ? 'bg-[#FFC832]' : urgent ? 'bg-[#FF6B6B]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#FFC832]'
+                state.inReveal ? 'bg-[#FFC832]' : urgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500] shadow-[0_0_12px_rgba(255,56,42,.8)]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#FFC832]'
               }`}
               style={{ width: `${state.inReveal ? 100 : Math.max(0, (localLeft / state.roundSeconds) * 100)}%` }}
             />

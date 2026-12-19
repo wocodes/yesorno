@@ -110,8 +110,12 @@ const CSS = `
 @keyframes v2-lock-pulse { 0% { transform: scale(.97); } 55% { transform: scale(1.018); } 100% { transform: scale(1); } }
 @keyframes v2-shake { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(-9px); } 36% { transform: translateX(8px); } 54% { transform: translateX(-6px); } 72% { transform: translateX(4px); } 88% { transform: translateX(-2px); } }
 @keyframes v2-heart-crack { 0% { transform: scale(.5) rotate(0deg); opacity: 0; } 30% { transform: scale(1.22) rotate(-10deg); opacity: 1; } 55% { transform: scale(1.08) rotate(10deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
-@keyframes v2-timer-thump { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.22); } }
-@keyframes v2-urgent-pulse { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+@keyframes v2-timer-thump { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.26); } }
+@keyframes v2-urgent-pulse { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@keyframes v2-urgent-fire {
+  0%, 100% { transform: scaleY(1) translateY(0); opacity: .78; }
+  50% { transform: scaleY(1.16) translateY(-4px); opacity: 1; }
+}
 @keyframes v2-coin-fly {
   0% { opacity: 0; transform: translate(var(--dx, 0px), 160px) scale(.65) rotate(0deg); }
   18% { opacity: 1; transform: translate(calc(var(--dx, 0px) * .8), 115px) scale(1.1) rotate(90deg); }
@@ -144,8 +148,18 @@ const CSS = `
 .v2-heart-crack { animation: v2-heart-crack .45s cubic-bezier(.22,1,.36,1); }
 .v2-timer-thump { animation: v2-timer-thump .55s ease-out infinite; }
 .v2-urgent-vignette {
-  background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(255,68,68,.26) 100%);
-  animation: v2-urgent-pulse .9s ease-in-out infinite;
+  background: radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(255,56,42,.38) 78%, rgba(255,36,36,.68) 100%);
+  box-shadow: inset 0 0 42px rgba(255,56,42,.68), inset 0 0 95px rgba(255,98,32,.42);
+  animation: v2-urgent-pulse .85s ease-in-out infinite;
+}
+.v2-urgent-vignette.v2-urgent-critical {
+  background: radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(255,42,42,.48) 74%, rgba(255,24,24,.82) 100%);
+  box-shadow: inset 0 0 64px rgba(255,36,36,.88), inset 0 0 130px rgba(255,92,28,.58);
+  animation: v2-urgent-pulse .48s ease-in-out infinite;
+}
+.v2-urgent-flame-floor {
+  background: radial-gradient(ellipse 95% 58% at 50% 105%, rgba(255,48,32,.72), rgba(255,112,32,.36) 45%, transparent 74%);
+  animation: v2-urgent-fire .6s ease-in-out infinite;
 }
 .v2-ice-vignette {
   background: radial-gradient(circle at 50% 45%, transparent 46%, rgba(56,217,255,.32) 100%);
@@ -595,14 +609,35 @@ export default function V2View(P: ViewProps) {
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
 
   const showLanding = !user || previewLanding;
-  const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && left > 0 && left <= 5;
+  const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && left > 0 && left <= 10;
+  const isCritical = isUrgent && left <= 5;
   const activeCombo = result?.correct ? (result.combo ?? 1) : (run?.combo ?? 0);
 
   return (
     <div className="v2-root relative min-h-screen bg-[#09061A] text-[#F7F5FF] font-sans overflow-x-hidden">
       <style>{CSS}</style>
       <div className={`pointer-events-none fixed inset-0 v2-aurora ${q ? 'opacity-65' : 'opacity-100'}`} />
-      {isUrgent && <div className="pointer-events-none fixed inset-0 z-20 v2-urgent-vignette" />}
+      {isUrgent && (
+        <>
+          <div className={`pointer-events-none fixed inset-0 z-30 v2-urgent-vignette ${isCritical ? 'v2-urgent-critical' : ''}`} />
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 h-44 z-20 v2-urgent-flame-floor overflow-hidden">
+            {[8, 18, 29, 41, 52, 64, 76, 87, 94].map((leftPct, i) => (
+              <span
+                key={i}
+                className="v2-ember-rise absolute bottom-0 w-2 h-2 rounded-full"
+                style={{
+                  left: `${leftPct}%`,
+                  background: i % 2 === 0 ? '#FF4D3A' : '#FF9F38',
+                  boxShadow: '0 0 12px rgba(255,68,42,.95)',
+                  animationDuration: isCritical ? '1.15s' : '1.65s',
+                  animationDelay: `${i * 0.19}s`,
+                  ['--ex' as any]: `${(i % 2 === 0 ? 1 : -1) * 18}px`,
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
       {fxFreeze && <div key={fxFreeze} className="pointer-events-none fixed inset-0 z-20 v2-ice-vignette" />}
       {!showLanding && !!q && !!run && activeCombo >= 5 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 h-44 z-0 v2-flame-floor overflow-hidden">
@@ -973,12 +1008,12 @@ export default function V2View(P: ViewProps) {
             {!result && (
               <>
                 <div className="relative mt-3.5 flex items-center gap-3">
-                  <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF6B6B] v2-timer-thump' : left <= 5 ? 'text-[#FF6B6B]' : 'text-[#2EE6A6]'}`}>
-                    {run.frozen && <span>❄️</span>}{left}s
+                  <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF5252] v2-timer-thump drop-shadow-[0_0_8px_rgba(255,64,64,.85)]' : 'text-[#2EE6A6]'}`}>
+                    {run.frozen ? <span>❄️</span> : isUrgent ? <span>🔥</span> : null}{left}s
                   </span>
-                  <div className={`relative flex-1 h-2.5 rounded-full overflow-hidden ${run.frozen ? 'bg-[#38D9FF]/20 ring-1 ring-[#67E8F9]/55' : 'bg-white/10'}`}>
+                  <div className={`relative flex-1 h-2.5 rounded-full overflow-hidden ${run.frozen ? 'bg-[#38D9FF]/20 ring-1 ring-[#67E8F9]/55' : isUrgent ? 'bg-[#FF4D4D]/25 ring-1 ring-[#FF5252]/70 shadow-[0_0_14px_rgba(255,56,42,.55)]' : 'bg-white/10'}`}>
                     <div
-                      className={`h-full rounded-full transition-all duration-1000 linear ${run.frozen ? 'v2-ice-bar' : left <= 5 ? 'bg-[#FF6B6B]' : left <= 12 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
+                      className={`h-full rounded-full transition-all duration-1000 linear ${run.frozen ? 'v2-ice-bar' : isUrgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500]' : left <= 15 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
                       style={{ width: `${Math.max(0, (left / run.seconds) * 100)}%` }}
                     />
                     {run.frozen && (

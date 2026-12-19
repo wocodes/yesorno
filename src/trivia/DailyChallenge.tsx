@@ -273,6 +273,15 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
       animate={v2 ? { opacity: 1, y: 0 } : undefined}
       transition={{ duration: 0.3, ease: EASE_OUT }}
     >
+      {!result && left > 0 && left <= 10 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-30 animate-pulse"
+          style={{
+            background: 'radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(255,56,42,.38) 78%, rgba(255,36,36,.68) 100%)',
+            boxShadow: 'inset 0 0 46px rgba(255,56,42,.72), inset 0 0 100px rgba(255,98,32,.44)',
+          }}
+        />
+      )}
       <div className="mx-auto max-w-xl px-4 pb-24 pt-4">
         <header className="flex items-center justify-between">
           <div>
@@ -293,7 +302,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
 
         <div className="mt-4 flex items-center justify-between">
           <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">{q.category}</span>
-          <span className={`text-lg font-black ${!result && left <= 5 ? 'text-red-300' : 'text-white/80'}`}>{result ? 'Answer reveal' : `⏱ ${left}s`}</span>
+          <span className={`text-lg font-black ${!result && left <= 10 ? 'text-[#FF5252] animate-pulse' : 'text-white/80'}`}>{result ? 'Answer reveal' : `${left <= 10 ? '🔥' : '⏱'} ${left}s`}</span>
         </div>
 
         <motion.div
