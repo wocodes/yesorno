@@ -6,6 +6,7 @@ import { play } from './sound';
 import { AirtimeProgress } from './AirtimeProgress';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
+import { QuestionMedia } from './QuestionMedia';
 
 interface DuelClaim { id: number; phone: string; network: string; naira: number; status: string; createdAt: number }
 interface DuelState {
@@ -28,7 +29,7 @@ interface DuelState {
   claim: DuelClaim | null;
 }
 interface ChPlayer { id: string; name: string; avatar: string; online?: boolean; score: number; status: string; isMe: boolean; friendStatus?: string }
-interface ChQ { id: number; index: number; category: string; text: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
+interface ChQ { id: number; index: number; category: string; text: string; imageUrl?: string; options: { text: string; removed: boolean }[]; secondsLeft: number }
 interface ChState { code: string; creatorName: string; total: number; seconds: number; status?: string; score?: number; answers?: number[]; question?: ChQ; players: ChPlayer[]; duel?: DuelState }
 interface ChAns { correct: boolean; correctIndex: number; timedOut: boolean; explanation: string; state: ChState; user: TUser }
 
@@ -314,6 +315,7 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
             <span>Q{q.index + 1}/{state.total} · {q.category}</span>
             <span className={`font-mono font-bold ${left <= 5 ? 'text-red-400' : ''}`}>{left}s</span>
           </div>
+          <QuestionMedia src={q.imageUrl} revealed={!!res} compact />
           <h4 className="text-base font-bold leading-snug mb-3">{q.text}</h4>
           <div className="grid gap-2">
             {q.options.map((o, i) => {

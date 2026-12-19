@@ -9,11 +9,13 @@ import { MasteryUpCard } from './MasteryBadge';
 import { masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
 import { EASE_OUT, useUIV2 } from './motion';
+import { QuestionMedia } from './QuestionMedia';
 
 interface DailyQuestion {
   index: number;
   category: string;
   text: string;
+  imageUrl?: string;
   options: { text: string; removed: boolean }[];
   secondsLeft: number;
 }
@@ -301,6 +303,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
           animate={v2 ? { opacity: 1, y: 0 } : undefined}
           transition={{ duration: 0.24, ease: EASE_OUT }}
         >
+          <QuestionMedia src={q.imageUrl} revealed={!!result} />
           <h2 className="text-xl font-bold leading-snug">{q.text}</h2>
         </motion.div>
 

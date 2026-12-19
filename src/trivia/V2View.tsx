@@ -19,6 +19,7 @@ import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
 import { AppTour } from './AppTour';
 import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
 import { GoldCoin } from './CoinIcon';
+import { QuestionMedia } from './QuestionMedia';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -996,7 +997,8 @@ export default function V2View(P: ViewProps) {
                   )}
                 </div>
 
-                <div className={`mt-6 mb-5 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
+                <div className={`mt-5 mb-4 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
+                  <QuestionMedia src={q.imageUrl} revealed={!!result} />
                   <div className="flex items-start gap-2.5">
                     <h2 className="flex-1 v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
                     <button

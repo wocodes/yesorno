@@ -8,6 +8,7 @@ import { PlayerAvatar } from './Presence';
 import { play, playComboCorrect } from './sound';
 import { speakHost } from './voice';
 import { GoldCoin } from './CoinIcon';
+import { QuestionMedia } from './QuestionMedia';
 
 export interface DuelTarget {
   id: string;
@@ -49,6 +50,7 @@ export interface LiveDuelState {
     id: number;
     category: string;
     text: string;
+    imageUrl?: string;
     options: string[];
     correctIndex: number | null;
     explanation: string;
@@ -483,6 +485,7 @@ export function LiveDuelArena({
               <span className="text-[#FFC832]">🏆 🪙{state.prizeCoins}</span>
             </div>
 
+            <QuestionMedia src={q.imageUrl} revealed={state.inReveal} compact />
             <h3 className="v2-font-disp text-xl font-extrabold leading-snug">{q.text}</h3>
 
             <div className="grid gap-2">

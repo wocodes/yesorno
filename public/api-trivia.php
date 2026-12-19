@@ -181,7 +181,7 @@ foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'he
 $runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
 $qCols = array_column($pdo->query('PRAGMA table_info(trivia_questions)')->fetchAll(), 'name');
-foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT'] as $def) {
+foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT DEFAULT ''"] as $def) {
     if (!in_array(explode(' ', $def)[0], $qCols)) {
         try { $pdo->exec("ALTER TABLE trivia_questions ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
@@ -228,14 +228,15 @@ function seed_questions($pdo, $file) {
     if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
     $rows = include $file;
     if (!is_array($rows)) return 0;
-    $st = $pdo->prepare("INSERT INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)
+    $st = $pdo->prepare("INSERT INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url) VALUES (?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(hash) DO UPDATE SET
             explanation=CASE WHEN trivia_questions.explanation IS NULL OR trivia_questions.explanation='' THEN excluded.explanation ELSE trivia_questions.explanation END,
             source=CASE WHEN trivia_questions.source IS NULL OR trivia_questions.source='' THEN excluded.source ELSE trivia_questions.source END,
-            source_url=CASE WHEN trivia_questions.source_url IS NULL OR trivia_questions.source_url='' THEN excluded.source_url ELSE trivia_questions.source_url END");
+            source_url=CASE WHEN trivia_questions.source_url IS NULL OR trivia_questions.source_url='' THEN excluded.source_url ELSE trivia_questions.source_url END,
+            image_url=CASE WHEN trivia_questions.image_url IS NULL OR trivia_questions.image_url='' THEN excluded.image_url ELSE trivia_questions.image_url END");
     $n = 0;
     foreach ($rows as $r) {
-        $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4], (string)($r[5] ?? ''), (string)($r[6] ?? ''), (string)($r[7] ?? ''));
+        $n += add_question($st, $r[0], (int)$r[1], $r[2], $r[3], (int)$r[4], (string)($r[5] ?? ''), (string)($r[6] ?? ''), (string)($r[7] ?? ''), (string)($r[8] ?? ''));
     }
     return $n;
 }
@@ -259,14 +260,15 @@ function too_similar($words, $pool) {
     }
     return false;
 }
-function add_question($st, $cat, $diff, $q, $opts, $ans, $explanation = '', $source = '', $sourceUrl = '') {
+function add_question($st, $cat, $diff, $q, $opts, $ans, $explanation = '', $source = '', $sourceUrl = '', $imageUrl = '') {
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5 || count($opts) !== 4 || $ans < 0 || $ans > 3) return 0;
     $explanation = substr(trim((string)$explanation), 0, 600);
     $source = substr(trim((string)$source), 0, 200);
     $sourceUrl = trim((string)$sourceUrl);
     if ($sourceUrl !== '' && (!filter_var($sourceUrl, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $sourceUrl))) $sourceUrl = '';
     if ($source === '' && $sourceUrl !== '') $source = parse_url($sourceUrl, PHP_URL_HOST) ?: 'Source';
-    $st->execute([md5(strtolower(trim($q))), $cat, $diff, trim($q), json_encode(array_values($opts), JSON_UNESCAPED_UNICODE), $ans, $explanation, $source, substr($sourceUrl, 0, 500)]);
+    $imageUrl = substr(trim((string)$imageUrl), 0, 500);
+    $st->execute([md5(strtolower(trim($q))), $cat, $diff, trim($q), json_encode(array_values($opts), JSON_UNESCAPED_UNICODE), $ans, $explanation, $source, substr($sourceUrl, 0, 500), $imageUrl]);
     return $st->rowCount();
 }
 function parse_json_list($text) {
@@ -1250,7 +1252,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
     $list = gemini_json($cfg, $model, $prompt, 0.9);
     $poolQ = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=?'); $poolQ->execute([$cat]);
     $pool = array_map('norm_words', array_column($poolQ->fetchAll(), 'question'));
-    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url) VALUES (?,?,?,?,?,?,?,?,?)');
+    $st = $pdo->prepare('INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $n = 0; $similar = 0;
     foreach ($list as $r) {
         if (!isset($r['q'], $r['options'], $r['answer'])) continue;
@@ -1401,7 +1403,7 @@ function run_view($pdo, $run, $user) {
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
         $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
         $secondsLeft = ((int)$run['cur_started'] > 0) ? max(0, $totalSec - $pause['elapsed']) : $totalSec;
-        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'options' => $shown, 'secondsLeft' => $secondsLeft];
+        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''), 'options' => $shown, 'secondsLeft' => $secondsLeft];
     }
     return $out;
 }
@@ -1531,11 +1533,11 @@ function daily_state($pdo, $attempt, $user) {
     $idx = max(0, min(DAILY_QUESTIONS - 1, (int)$attempt['current_index']));
     $qid = (int)($qids[$idx] ?? 0);
     if (!$qid) { $out['status'] = 'completed'; return $out; }
-    $st = $pdo->prepare('SELECT id,category,question,options,answer FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
+    $st = $pdo->prepare('SELECT id,category,question,options,answer,image_url FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
     if (!$q) fail('Daily Challenge question unavailable', 503);
     $opts = json_decode($q['options'], true) ?: [];
     $started = (int)$attempt['cur_started'];
-    $out['question'] = ['index' => $idx, 'category' => $q['category'], 'text' => $q['question'],
+    $out['question'] = ['index' => $idx, 'category' => $q['category'], 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''),
         'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
         'secondsLeft' => $started > 0 ? max(0, QUESTION_SECONDS - (time() - $started)) : QUESTION_SECONDS];
     return $out;
@@ -1960,11 +1962,11 @@ function challenge_view($pdo, $code, $uid, $dataDir = null) {
         if ($mine['status'] === 'in_progress') {
             $idx = (int)$mine['current_index'];
             if (isset($qids[$idx])) {
-                $qs = $pdo->prepare('SELECT id,category,question,options FROM trivia_questions WHERE id=?'); $qs->execute([$qids[$idx]]); $q = $qs->fetch();
+                $qs = $pdo->prepare('SELECT id,category,question,options,image_url FROM trivia_questions WHERE id=?'); $qs->execute([$qids[$idx]]); $q = $qs->fetch();
                 if ($q) {
                     $opts = json_decode($q['options'], true) ?: [];
                     $started = (int)$mine['cur_started'];
-                    $out['question'] = ['id' => (int)$q['id'], 'index' => $idx, 'category' => $q['category'], 'text' => $q['question'],
+                    $out['question'] = ['id' => (int)$q['id'], 'index' => $idx, 'category' => $q['category'], 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''),
                         'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
                         'secondsLeft' => $started > 0 ? max(0, QUESTION_SECONDS - (time() - $started)) : QUESTION_SECONDS];
                 }
@@ -2074,7 +2076,7 @@ function live_duel_payload($pdo, $d, $uid) {
 
     $qPayload = null;
     if (($d['status'] === 'active' || $d['status'] === 'completed') && isset($qids[$rIdx])) {
-        $qs = $pdo->prepare('SELECT id, category, question, options, answer, explanation FROM trivia_questions WHERE id=?');
+        $qs = $pdo->prepare('SELECT id, category, question, options, answer, explanation, image_url FROM trivia_questions WHERE id=?');
         $qs->execute([$qids[$rIdx]]);
         $qRow = $qs->fetch();
         if ($qRow) {
@@ -2091,6 +2093,7 @@ function live_duel_payload($pdo, $d, $uid) {
                 'id' => (int)$qRow['id'],
                 'category' => (string)$qRow['category'],
                 'text' => (string)$qRow['question'],
+                'imageUrl' => (string)($qRow['image_url'] ?? ''),
                 'options' => $orderedOpts,
                 'correctIndex' => $showAnswer ? $mappedCorrect : null,
                 'explanation' => $showAnswer ? (string)($qRow['explanation'] ?? '') : '',

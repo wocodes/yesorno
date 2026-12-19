@@ -48,7 +48,7 @@ const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.locat
 
 export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
 export interface Opt { text: string; removed: boolean }
-export interface Question { id?: number; category: string; text: string; options: Opt[]; secondsLeft: number }
+export interface Question { id?: number; category: string; text: string; imageUrl?: string; options: Opt[]; secondsLeft: number }
 export interface FriendHelpState {
   id: number;
   mode: string;

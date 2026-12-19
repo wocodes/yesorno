@@ -25,7 +25,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="1. The 15-Level Ladder">
           <ul className="list-disc pl-4 space-y-1">
-            <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more).</li>
+            <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more) — including surprise <b>Visual Rounds</b> with flags, landmarks, wildlife, Nigerian dishes, and logic puzzles (tap any image to zoom!).</li>
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
             <li><b>5-Question Stages:</b> Questions are grouped into crisp <b>5-question stages</b> (Stage 1, Stage 2, Stage 3…). Clearing every 5th question triggers a celebratory Stage Cleared milestone and unlocks a checkpoint!</li>
