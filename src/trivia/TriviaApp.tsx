@@ -242,7 +242,7 @@ export default function TriviaApp() {
 
   // Google button (native Android sign-in inside Flutter WebView, GSI on web)
   useEffect(() => {
-    if (token) return;
+    if (user) return;
     const completeLogin = async (idToken: string) => {
       try {
         const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken, ref: getRef(), guestBonus: getGuestBonus() } });
@@ -277,20 +277,20 @@ export default function TriviaApp() {
     let timer: number;
     const init = () => {
       const g = (window as any).google?.accounts?.id;
-      if (!g) { timer = window.setTimeout(init, 250); return; }
+      const el = btnRef.current;
+      if (!g || !el) { timer = window.setTimeout(init, 250); return; }
+      el.innerHTML = '';
       g.initialize({
         client_id: CLIENT_ID,
         auto_select: false,
-        ux_mode: 'popup',
-        itp_support: true,
         callback: async (resp: { credential: string }) => { await completeLogin(resp.credential); }
       });
+      g.renderButton(el, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with' });
       g.prompt();
-      if (btnRef.current) g.renderButton(btnRef.current, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with' });
     };
     init();
     return () => clearTimeout(timer);
-  }, [token]);
+  }, [user, theme]);
 
   const applyRun = (s: RunState) => { setRun(s); setUser(s.user); setRunOver(null); setLeft(s.question?.secondsLeft ?? s.seconds); };
   const applyState = (s: RunState) => { applyRun(s); setPicked(null); setResult(null); };
