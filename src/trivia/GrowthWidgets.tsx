@@ -18,8 +18,8 @@ export function PwaInstallBanner() {
   const [iosTip, setIosTip] = useState(false);
 
   useEffect(() => {
-    // Register for installed PWAs too; push alerts depend on the service worker.
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=4').catch(() => undefined);
+    // Register 3VIA's dedicated /trivia/ service worker so pushes bind to 3VIA's manifest.
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/trivia/sw.js?v=1', { scope: '/trivia/' }).catch(() => undefined);
     if (isStandalone()) return;
     const handler = (e: Event) => { e.preventDefault(); setDeferred(e as BeforeInstallEvent); };
     window.addEventListener('beforeinstallprompt', handler);
@@ -111,7 +111,7 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
     // Subscribe to real Web Push (VAPID) if Service Worker & PushManager are available
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window && token) {
-        const reg = await navigator.serviceWorker.register('/sw.js?v=4');
+        const reg = await navigator.serviceWorker.register('/trivia/sw.js?v=1', { scope: '/trivia/' });
         await navigator.serviceWorker.ready;
         const { publicKey } = await api<{ publicKey: string }>('vapid_key');
         if (publicKey) {
@@ -124,7 +124,7 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
       }
     } catch { /* email fallback still works */ }
     try {
-      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you when your hearts refill or someone overtakes your leaderboard spot!", icon: '/icons/icon.svg' });
+      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you when your hearts refill or someone overtakes your leaderboard spot!", icon: '/trivia-icon.png' });
     } catch { /* ignore */ }
   }
   if (token) {
