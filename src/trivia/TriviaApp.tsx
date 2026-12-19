@@ -146,6 +146,7 @@ export default function TriviaApp() {
   const toggleTheme = () => setTheme(theme === 'v2' ? 'neo' : 'v2');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState<TUser | null>(null);
+  const [restoring, setRestoring] = useState<boolean>(() => Boolean(localStorage.getItem(TOKEN_KEY)));
   const canUseUIV2 = Boolean(user?.isAdmin);
   const effectiveUIV2 = canUseUIV2 && uiV2 && theme === 'neo';
   useEffect(() => {
@@ -222,12 +223,16 @@ export default function TriviaApp() {
 
   // Restore session (only sign out on explicit 401 invalid token, never on transient network errors)
   useEffect(() => {
-    if (!token) return;
+    if (!token) { setRestoring(false); return; }
+    let active = true;
     api<{ user: TUser }>('me', { token })
-      .then(r => setUser(r.user))
+      .then(r => { if (active) { setUser(r.user); setRestoring(false); } })
       .catch((e: any) => {
+        if (!active) return;
+        setRestoring(false);
         if (e?.status === 401) signOut();
       });
+    return () => { active = false; };
   }, [token, signOut]);
 
   // Single sign-on: reuse the Google credential from the main YesOrNo login
@@ -442,6 +447,22 @@ export default function TriviaApp() {
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
   const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, voiceOn, toggleVoice, readAloudOn, toggleReadAloud, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  if (restoring && !user) {
+    return (
+      <div className="min-h-screen bg-[#09061A] text-[#F7F5FF] grid place-items-center px-6 text-center">
+        <div className="grid gap-3 place-items-center">
+          <div className="text-4xl font-extrabold tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', system-ui, sans-serif" }}>
+            3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span>
+          </div>
+          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#FFC832] to-[#2EE6A6] animate-pulse" />
+          </div>
+          <p className="text-xs font-semibold text-white/55">Restoring your session…</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <UIV2Provider enabled={effectiveUIV2}>
       {theme === 'v2' ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}

@@ -169,6 +169,12 @@ CREATE TABLE IF NOT EXISTS player_nudges (
 );
 CREATE INDEX IF NOT EXISTS idx_nudges_pair ON player_nudges(sender_id, target_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_nudges_target ON player_nudges(target_id, created_at);
+CREATE TABLE IF NOT EXISTS trivia_sessions (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ts_user ON trivia_sessions(user_id, created_at);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
@@ -315,8 +321,13 @@ function auth_user($pdo) {
     $h = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
     $t = preg_match('/Bearer\s+(\S+)/', $h, $m) ? $m[1] : ($_GET['token'] ?? '');
     if (!$t) fail('Not signed in', 401);
-    $s = $pdo->prepare('SELECT * FROM trivia_users WHERE token=?'); $s->execute([$t]);
+    $s = $pdo->prepare('SELECT u.* FROM trivia_sessions s JOIN trivia_users u ON u.id=s.user_id WHERE s.token=?');
+    $s->execute([$t]);
     $u = $s->fetch();
+    if (!$u) {
+        $s2 = $pdo->prepare('SELECT * FROM trivia_users WHERE token=?'); $s2->execute([$t]);
+        $u = $s2->fetch();
+    }
     if (!$u) fail('Session expired', 401);
     $pdo->prepare('UPDATE trivia_users SET last_seen=? WHERE id=?')->execute([time(), $u['id']]);
     return $u;
@@ -326,8 +337,12 @@ function optional_user_id($pdo) {
     $h = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
     $t = preg_match('/Bearer\s+(\S+)/', $h, $m) ? $m[1] : ($_GET['token'] ?? '');
     if (!$t) return '';
-    $s = $pdo->prepare('SELECT id FROM trivia_users WHERE token=?'); $s->execute([$t]);
+    $s = $pdo->prepare('SELECT user_id AS id FROM trivia_sessions WHERE token=?'); $s->execute([$t]);
     $row = $s->fetch();
+    if (!$row) {
+        $s2 = $pdo->prepare('SELECT id FROM trivia_users WHERE token=?'); $s2->execute([$t]);
+        $row = $s2->fetch();
+    }
     return $row ? (string)$row['id'] : '';
 }
 
@@ -841,6 +856,8 @@ if ($action === 'login') {
     $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in) VALUES (?,?,?,?,?,?,?,0)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token,last_seen=excluded.last_seen')
         ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, $now, $now]);
+    $pdo->prepare('INSERT OR REPLACE INTO trivia_sessions (token, user_id, created_at) VALUES (?,?,?)')->execute([$token, $uid, $now]);
+    $pdo->prepare('DELETE FROM trivia_sessions WHERE user_id=? AND token NOT IN (SELECT token FROM trivia_sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 20)')->execute([$uid, $uid]);
     $guestBonus = 0;
     if ($isNew) {
         $gb = max(0, min(30, (int)(body()['guestBonus'] ?? 0)));
