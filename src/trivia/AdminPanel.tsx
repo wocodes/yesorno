@@ -17,7 +17,7 @@ interface AnalyticsData {
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; referredBy?: { id: string; name: string; email: string; avatar?: string; online?: boolean } | null; refPaid?: boolean; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
   referralsList: { id: string; name: string; email: string; avatar?: string; state?: string; createdAt: number; bestLevel: number; totalCorrect: number; refPaid: boolean; online?: boolean }[];
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
@@ -196,6 +196,26 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                 <span>Joined: {new Date(selectedUser.profile.createdAt * 1000).toLocaleDateString()}</span>
                 <span>Refs: {selectedUser.profile.referrals} · Push: {selectedUser.profile.pushSubs > 0 ? 'On' : 'Off'}</span>
               </div>
+              {selectedUser.profile.referredBy ? (
+                <button
+                  type="button"
+                  onClick={() => inspectUser(selectedUser.profile.referredBy!.id)}
+                  className="rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/10 transition"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <PlayerAvatar src={selectedUser.profile.referredBy.avatar} name={selectedUser.profile.referredBy.name} online={selectedUser.profile.referredBy.online} className="w-7 h-7 shrink-0" dotSize="h-2 w-2" />
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-white/45 uppercase font-bold tracking-wider">Referred by</div>
+                      <div className="font-bold text-xs text-amber-300 truncate underline decoration-amber-300/40">{selectedUser.profile.referredBy.name}</div>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${selectedUser.profile.refPaid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/15 text-amber-200'}`}>
+                    {selectedUser.profile.refPaid ? '🪙 Bonus paid' : '⏳ Pending'}
+                  </span>
+                </button>
+              ) : (
+                <div className="text-[11px] text-white/40 px-1">Referred by: Direct / Organic</div>
+              )}
               <div>
                 <div className="font-bold text-white/70 mb-1.5">Recent Activity ({selectedUser.activity.length})</div>
                 <div className="max-h-52 overflow-y-auto grid gap-1.5">

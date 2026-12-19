@@ -1104,6 +1104,22 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             'refPaid' => (int)($r['ref_paid'] ?? 0) === 1,
             'online' => user_is_online((int)($r['last_seen'] ?? 0)),
         ], $refs->fetchAll());
+        $referredBy = null;
+        $refById = trim((string)($tu['referred_by'] ?? ''));
+        if ($refById !== '') {
+            $rb = $pdo->prepare('SELECT id, name, email, avatar, last_seen FROM trivia_users WHERE id=?');
+            $rb->execute([$refById]);
+            $rRow = $rb->fetch();
+            if ($rRow) {
+                $referredBy = [
+                    'id' => (string)$rRow['id'],
+                    'name' => (string)(($rRow['name'] ?? '') !== '' ? $rRow['name'] : 'Player'),
+                    'email' => (string)($rRow['email'] ?? ''),
+                    'avatar' => (string)($rRow['avatar'] ?? ''),
+                    'online' => user_is_online((int)($rRow['last_seen'] ?? 0)),
+                ];
+            }
+        }
         $adminViewerId = optional_user_id($pdo);
         out([
             'profile' => public_user($pdo, $tu) + [
@@ -1111,6 +1127,8 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
                 'createdAt' => (int)$tu['created_at'],
                 'lastSeen' => (int)($tu['last_seen'] ?? 0),
                 'nudgeCooldownSec' => ($adminViewerId !== '' && $adminViewerId !== $targetId) ? nudge_cooldown_remaining($pdo, $adminViewerId, $targetId) : 0,
+                'referredBy' => $referredBy,
+                'refPaid' => (int)($tu['ref_paid'] ?? 0) === 1,
                 'timeTodaySec' => $timeToday,
                 'timeTotalSec' => (int)($tu['total_seconds'] ?? 0),
                 'runsPlayed' => $runCount,
