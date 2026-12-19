@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import { api, Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
+import { inviteLink, shareText } from './Social';
 
 export interface WeeklyPrizeClaim {
   id: number;
@@ -21,6 +22,9 @@ export interface WeeklyPrizeInfo {
   medal?: string;
   naira?: number;
   score?: number;
+  referralRequired?: number;
+  weeklyReferrals?: number;
+  referralMet?: boolean;
   status?: 'unclaimed' | 'pending' | 'paid' | 'rejected' | string;
   claim?: WeeklyPrizeClaim | null;
 }
@@ -75,7 +79,7 @@ export function WeeklyPrizeBanner({ token, user }: { token: string | null; user:
             <div className="mt-0.5 text-xs text-white/75">{money(info.naira || 0)} airtime · {info.weekLabel}</div>
           </div>
           <button onClick={() => setOpen(true)} className="min-h-[42px] shrink-0 rounded-xl bg-amber-400 px-3.5 text-xs font-black text-slate-900 active:scale-95 transition">
-            {pending ? 'View' : rejected ? 'Resubmit' : 'Claim'}
+            {pending ? 'View' : rejected ? 'Resubmit' : info.referralMet === false ? 'Unlock' : 'Claim'}
           </button>
         </div>
         <p className="relative mt-2.5 text-[11px] leading-relaxed text-white/70">
@@ -83,7 +87,9 @@ export function WeeklyPrizeBanner({ token, user }: { token: string | null; user:
             ? `✅ Claim received for ${info.claim?.phone || 'your number'}. We'll send the airtime after review.`
             : info.status === 'rejected'
               ? 'Your last claim could not be completed. Tap Claim to check the number and resubmit.'
-              : `Enter the phone number that should receive your ${money(info.naira || 0)} prize.`}
+              : info.referralMet === false
+                ? '🔒 Invite 1 new friend (who answers 3 questions) to unlock your weekly prize claim.'
+                : `Enter the phone number that should receive your ${money(info.naira || 0)} prize.`}
         </p>
       </div>
       {open && token && (
@@ -110,10 +116,34 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
   const [phone, setPhone] = useState(() => info.claim?.phone || recentPhones[0]?.phone || '');
   const [network, setNetwork] = useState(() => info.claim?.network || recentPhones[0]?.network || 'MTN');
   const [busy, setBusy] = useState(false);
+  const [checkingRef, setCheckingRef] = useState(false);
   const [err, setErr] = useState('');
   const [justClaimed, setJustClaimed] = useState(false);
   const status = info.status || 'unclaimed';
   const canClaim = status === 'unclaimed' || status === 'rejected';
+  const referralLocked = canClaim && info.referralMet === false;
+
+  const inviteFriend = async () => {
+    const link = inviteLink(user);
+    const res = await shareText(
+      `🏆 I just finished #${info.rank} on 3VIA and won ${money(info.naira || 0)} airtime! Join with my link and answer 3 questions — we both earn 100 free coins:`,
+      link,
+    );
+    if (res === 'copied') setErr('Invite link copied! Share it on WhatsApp so your friend can answer 3 questions.');
+  };
+
+  const recheckReferral = async () => {
+    setCheckingRef(true);
+    setErr('');
+    try {
+      const fresh = await api<WeeklyPrizeInfo>('weekly_prize', { token });
+      onClaimed(fresh);
+      if (fresh.referralMet === false) setErr('Still waiting for 1 invited friend to answer 3 questions.');
+    } catch (e: any) {
+      setErr(e.message);
+    }
+    setCheckingRef(false);
+  };
 
   const submit = async () => {
     if (!phone.trim()) { setErr('Enter the phone number that should receive your prize.'); return; }
@@ -143,7 +173,26 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
         </div>
       </div>
 
-      {canClaim && !justClaimed ? (
+      {referralLocked && !justClaimed ? (
+        <div className="mt-4 grid gap-3">
+          <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5 text-left">
+            <div className="text-sm font-black text-amber-300">🔒 1 quick step to unlock your prize</div>
+            <p className="mt-1 text-xs leading-relaxed text-white/80">
+              Invite <b>1 new friend</b> with your link — once they sign up and answer <b>3 questions</b> right, your {money(info.naira || 0)} claim unlocks immediately (plus you both get 🪙100 bonus coins!).
+            </p>
+            <div className="mt-2 text-[11px] font-bold text-amber-200">
+              Progress: {info.weeklyReferrals ?? 0} / {info.referralRequired ?? 1} qualified friend
+            </div>
+          </div>
+          {err && <p className="text-xs text-amber-200">{err}</p>}
+          <button type="button" onClick={inviteFriend} className="min-h-[50px] rounded-2xl bg-emerald-500 text-slate-900 font-black text-sm active:scale-95 transition">
+            📤 Invite 1 Friend on WhatsApp
+          </button>
+          <button type="button" disabled={checkingRef} onClick={recheckReferral} className="min-h-[44px] rounded-2xl bg-white/10 font-bold text-xs disabled:opacity-50">
+            {checkingRef ? 'Checking…' : '🔄 I invited a friend — Check unlock'}
+          </button>
+        </div>
+      ) : canClaim && !justClaimed ? (
         <div className="mt-4 grid gap-3">
           {status === 'rejected' && (
             <div className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200">

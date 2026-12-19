@@ -220,10 +220,14 @@ export default function TriviaApp() {
     return () => clearInterval(t);
   }, [token]);
 
-  // Restore session
+  // Restore session (only sign out on explicit 401 invalid token, never on transient network errors)
   useEffect(() => {
     if (!token) return;
-    api<{ user: TUser }>('me', { token }).then(r => setUser(r.user)).catch(() => signOut());
+    api<{ user: TUser }>('me', { token })
+      .then(r => setUser(r.user))
+      .catch((e: any) => {
+        if (e?.status === 401) signOut();
+      });
   }, [token, signOut]);
 
   // Single sign-on: reuse the Google credential from the main YesOrNo login
@@ -276,7 +280,9 @@ export default function TriviaApp() {
       if (!g) { timer = window.setTimeout(init, 250); return; }
       g.initialize({
         client_id: CLIENT_ID,
-        auto_select: true,
+        auto_select: false,
+        ux_mode: 'popup',
+        itp_support: true,
         callback: async (resp: { credential: string }) => { await completeLogin(resp.credential); }
       });
       g.prompt();

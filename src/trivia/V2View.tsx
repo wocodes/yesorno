@@ -623,6 +623,11 @@ export default function V2View(P: ViewProps) {
       )}
 
       <div className="relative z-10 max-w-md mx-auto px-5 pb-12 min-h-screen flex flex-col">
+        {P.toast && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-[#140E2E]/95 border border-[#FFC832]/40 text-xs font-extrabold text-[#FFD966] shadow-xl backdrop-blur-md text-center">
+            {P.toast}
+          </div>
+        )}
         {/* Header */}
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">

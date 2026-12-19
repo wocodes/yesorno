@@ -17,6 +17,7 @@ const QUESTION_SECONDS = 30;
 const COINS_PER_NGN100 = 1000;
 const MIN_REDEEM_COINS = 2000;
 const WEEKLY_PRIZES = [2000, 1000, 500];
+const WEEKLY_PRIZE_REFERRAL_GATE_START = '2026-12-14'; // Option B: 1 qualified referral/week from this week onward
 const MASTERY_TIERS = [
   ['name' => 'Bronze', 'badge' => '🥉', 'attempts' => 5, 'accuracy' => 60],
   ['name' => 'Silver', 'badge' => '🥈', 'attempts' => 15, 'accuracy' => 70],
@@ -734,6 +735,12 @@ function weekly_winners_payload($pdo) {
         'winners' => $winners,
     ];
 }
+function weekly_qualified_referrals($pdo, $uid, $sinceTs) {
+    if ($uid === '') return 0;
+    $st = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1 AND created_at>=?');
+    $st->execute([$uid, (int)$sinceTs]);
+    return (int)($st->fetch()['c'] ?? 0);
+}
 function weekly_prize_payload($pdo, $uid) {
     $end = week_start();
     $start = $end - 7 * 86400;
@@ -748,6 +755,8 @@ function weekly_prize_payload($pdo, $uid) {
         WHERE user_id=? AND kind='weekly' AND week_start=? ORDER BY id DESC LIMIT 1");
     $st->execute([$uid, $weekStart]);
     $claim = $st->fetch();
+    $refRequired = ($weekStart >= WEEKLY_PRIZE_REFERRAL_GATE_START) ? 1 : 0;
+    $weeklyRefs = $refRequired > 0 ? weekly_qualified_referrals($pdo, $uid, $start) : 1;
     return [
         'eligible' => true,
         'weekStart' => $weekStart,
@@ -756,6 +765,9 @@ function weekly_prize_payload($pdo, $uid) {
         'medal' => ['🥇', '🥈', '🥉'][$rank - 1] ?? '',
         'naira' => (int)WEEKLY_PRIZES[$rank - 1],
         'score' => (int)$winners[$rank - 1]['score'],
+        'referralRequired' => $refRequired,
+        'weeklyReferrals' => $weeklyRefs,
+        'referralMet' => $weeklyRefs >= $refRequired,
         'status' => $claim ? (string)$claim['status'] : 'unclaimed',
         'claim' => $claim ? [
             'id' => (int)$claim['id'],
@@ -804,10 +816,24 @@ $action = $_GET['action'] ?? '';
 if ($action === 'login') {
     $idToken = body()['idToken'] ?? '';
     if (!$idToken) fail('Missing idToken');
-    $ctx = stream_context_create(['http' => ['timeout' => 8]]);
-    $raw = @file_get_contents('https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($idToken), false, $ctx);
-    $info = $raw ? json_decode($raw, true) : null;
-    if (!$info || ($info['aud'] ?? '') !== $googleClientId || ($info['email_verified'] ?? '') !== 'true') fail('Google verification failed', 401);
+    $url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' . urlencode($idToken);
+    $raw = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_FOLLOWLOCATION => true]);
+        $raw = curl_exec($ch);
+        curl_close($ch);
+    }
+    if ($raw === false || $raw === '') {
+        $ctx = stream_context_create(['http' => ['timeout' => 10]]);
+        $raw = @file_get_contents($url, false, $ctx);
+    }
+    if ($raw === false || $raw === '') fail('Could not reach Google to verify sign-in — please retry', 502);
+    $info = json_decode($raw, true);
+    $verified = ($info['email_verified'] ?? '') === 'true' || ($info['email_verified'] ?? false) === true;
+    if (!$info || empty($info['sub'])) fail('Google verification failed — please try again', 401);
+    if (($info['aud'] ?? '') !== $googleClientId) fail('Google sign-in client mismatch — please refresh and retry', 401);
+    if (!$verified) fail('Google account email is not verified', 401);
     $uid = 'g-' . $info['sub'];
     $token = bin2hex(random_bytes(24));
     $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
@@ -950,7 +976,8 @@ if ($action === 'leaderboard') {
             $r['name'] = short_player_name($r['name'] ?? '');
             return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
         }, $rows);
-        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES]);
+        $myWeeklyRefs = $viewerId !== '' ? weekly_qualified_referrals($pdo, $viewerId, $ws) : 0;
+        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES, 'myWeeklyReferrals' => $myWeeklyRefs, 'referralRequired' => 1]);
     }
     $rows = $pdo->query('SELECT id, name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
     $rows = array_map(function($r) use ($now, $friendStatus) {
@@ -2469,6 +2496,7 @@ if ($action === 'claim_weekly_prize') {
     if (!in_array($net, ['MTN', 'Airtel', 'Glo', '9mobile'], true)) fail('Pick a network');
     $prize = weekly_prize_payload($pdo, $uid);
     if (empty($prize['eligible'])) fail('You were not in last week\'s top 3', 403);
+    if (empty($prize['referralMet'])) fail('Invite at least 1 new friend (who answers 3 questions) to unlock your weekly prize claim.', 403);
     $current = $prize['claim'] ? (string)$prize['claim']['status'] : 'unclaimed';
     if ($current === 'pending') fail('Your weekly prize claim is already pending review', 409);
     if ($current === 'paid') fail('Your weekly prize has already been paid', 409);

@@ -62,6 +62,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
   const [rows, setRows] = useState<Leader[]>([]);
   const [prizes, setPrizes] = useState<number[]>([]);
   const [endsAt, setEndsAt] = useState<number | undefined>();
+  const [myWeeklyRefs, setMyWeeklyRefs] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deltas, setDeltas] = useState<Record<string, number>>({});
@@ -72,7 +73,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
   const loadLeaders = useCallback(async (p: 'week' | 'all' | 'states', isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const r = await api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number }>(`leaderboard&period=${p}`, { token });
+      const r = await api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number; myWeeklyReferrals?: number }>(`leaderboard&period=${p}`, { token });
       const list = r.leaders || [];
 
       // Compare against previous stored ranks to compute green ▲ / red ▼ last-move arrows
@@ -106,6 +107,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
       setRows(list);
       setPrizes(r.prizes || []);
       setEndsAt(r.endsAt);
+      if (typeof r.myWeeklyReferrals === 'number') setMyWeeklyRefs(r.myWeeklyReferrals);
       setDeltas(lastDeltas);
       if (Object.keys(freshMoves).length > 0) {
         setJustMoved(freshMoves);
@@ -148,7 +150,22 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
         </button>
       </div>
       {period === 'week' && prizes.length > 0 && (
-        <p className="text-xs text-amber-300 mb-2">🎁 Top {prizes.length} win airtime: {prizes.map((p, i) => `${['🥇', '🥈', '🥉'][i] || i + 1}₦${p.toLocaleString()}`).join('  ')} · resets in {left}</p>
+        <div className="mb-2.5 grid gap-1.5">
+          <p className="text-xs text-amber-300">🎁 Top {prizes.length} win airtime: {prizes.map((p, i) => `${['🥇', '🥈', '🥉'][i] || i + 1}₦${p.toLocaleString()}`).join('  ')} · resets in {left}</p>
+          {token && myWeeklyRefs !== null && (
+            <div className={`rounded-xl px-3 py-1.5 text-[11px] font-bold flex items-center justify-between gap-2 ${
+              myWeeklyRefs >= 1
+                ? 'bg-emerald-500/15 border border-emerald-400/25 text-emerald-300'
+                : 'bg-amber-400/10 border border-amber-400/25 text-amber-200'
+            }`}>
+              <span>
+                {myWeeklyRefs >= 1
+                  ? `✅ Weekly prize claim unlocked (${myWeeklyRefs} friend${myWeeklyRefs === 1 ? '' : 's'} referred this week)`
+                  : '🔒 Refer 1 new friend this week to unlock Top 3 prize claims'}
+              </span>
+            </div>
+          )}
+        </div>
       )}
       {loading && <p className="text-white/50 text-sm">Loading…</p>}
       {!loading && rows.length === 0 && <p className="text-white/60">No players yet. Be the first!</p>}
