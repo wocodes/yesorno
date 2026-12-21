@@ -86,7 +86,7 @@ function send_rank_email($toEmail, $toName, $subject, $bodyText, $dataDir) {
     $html = '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0b0820;color:#fff;border-radius:16px">'
         . '<h2 style="color:#fbbf24;margin:0 0 12px">3VIA-GO · Weekly Leaderboard</h2>'
         . '<p style="font-size:15px;line-height:1.6;color:#e2e8f0">' . htmlspecialchars($bodyText, ENT_QUOTES, 'UTF-8') . '</p>'
-        . '<a href="https://yesorno.chillon.top/trivia/" style="display:inline-block;margin-top:16px;padding:12px 22px;background:#fbbf24;color:#0f172a;font-weight:800;text-decoration:none;border-radius:12px">Reclaim Your Spot →</a>'
+        . '<a href="https://3viago.com/" style="display:inline-block;margin-top:16px;padding:12px 22px;background:#fbbf24;color:#0f172a;font-weight:800;text-decoration:none;border-radius:12px">Reclaim Your Spot →</a>'
         . '</div>';
 
     if (!empty($cfg['resend_api_key']) && function_exists('curl_init')) {

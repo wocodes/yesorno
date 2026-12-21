@@ -14,10 +14,11 @@
   RewriteCond %{HTTP_HOST} ^3viago\.com$ [NC]
   RewriteRule ^$ /trivia/index.html [L,QSA]
 
-  # Once 3viago.com is parked on this public_html (Hostinger redirect removed),
-  # uncomment the 2 lines below to 301-redirect legacy /trivia traffic to 3viago.com:
-  # RewriteCond %{HTTP_HOST} ^yesorno\.chillon\.top$ [NC]
-  # RewriteRule ^trivia/?(.*)$ https://3viago.com/$1 [L,R=301,QSA]
+  # 301-redirect legacy yesorno.chillon.top/trivia traffic to https://3viago.com/ (preserving ?ref= & ?challenge=)
+  # Exclude /trivia/sw.js so legacy service workers never hit a redirect error.
+  RewriteCond %{HTTP_HOST} ^yesorno\.chillon\.top$ [NC]
+  RewriteCond %{REQUEST_URI} !^/trivia/sw\.js$ [NC]
+  RewriteRule ^trivia/?(.*)$ https://3viago.com/$1 [L,R=301,QSA]
 
   # Route sitemap.xml directly to dynamic sitemap.php
   RewriteRule ^sitemap\.xml$ /sitemap.php [L]

@@ -17,6 +17,6 @@ jobs:
       - name: Ask production to send hearts-full pushes
         run: |
           curl -fsS --retry 2 --retry-delay 5 --max-time 60 \
-            'https://yesorno.chillon.top/api-trivia.php?action=heart_push_tick' \
+            'https://3viago.com/api-trivia.php?action=heart_push_tick' \
             > /dev/null
           echo "✅ Heart refill push tick completed."

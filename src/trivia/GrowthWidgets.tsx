@@ -18,8 +18,11 @@ export function PwaInstallBanner() {
   const [iosTip, setIosTip] = useState(false);
 
   useEffect(() => {
-    // Register 3VIA-GO's dedicated /trivia/ service worker so pushes bind to 3VIA-GO's manifest.
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/trivia/sw.js?v=1', { scope: '/trivia/' }).catch(() => undefined);
+    // Register dedicated SW matching the active domain scope (root on 3viago.com, /trivia/ on legacy host)
+    if ('serviceWorker' in navigator) {
+      const isDedicated = window.location.hostname.includes('3viago.com');
+      navigator.serviceWorker.register(isDedicated ? '/sw.js?v=5' : '/trivia/sw.js?v=2', { scope: isDedicated ? '/' : '/trivia/' }).catch(() => undefined);
+    }
     if (isStandalone()) return;
     const handler = (e: Event) => { e.preventDefault(); setDeferred(e as BeforeInstallEvent); };
     window.addEventListener('beforeinstallprompt', handler);
@@ -111,7 +114,8 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
     // Subscribe to real Web Push (VAPID) if Service Worker & PushManager are available
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window && token) {
-        const reg = await navigator.serviceWorker.register('/trivia/sw.js?v=1', { scope: '/trivia/' });
+        const isDedicated = window.location.hostname.includes('3viago.com');
+        const reg = await navigator.serviceWorker.register(isDedicated ? '/sw.js?v=5' : '/trivia/sw.js?v=2', { scope: isDedicated ? '/' : '/trivia/' });
         await navigator.serviceWorker.ready;
         const { publicKey } = await api<{ publicKey: string }>('vapid_key');
         if (publicKey) {
