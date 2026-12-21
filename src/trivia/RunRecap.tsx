@@ -13,7 +13,7 @@ function nextLevelFor(bestLevel: number) {
 export function ChampionBanner({ repeat: _repeat = false }: { repeat?: boolean }) {
   return (
     <div role="status" className="mt-3 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-400/25 via-orange-400/20 to-fuchsia-500/20 p-3.5 text-center shadow-lg shadow-amber-500/15">
-      <p className="text-base font-black text-amber-200">👑🏆 3VIA CHAMPION — Level 15 Conquered!</p>
+      <p className="text-base font-black text-amber-200">👑🏆 3VIA-GO CHAMPION — Level 15 Conquered!</p>
       <p className="mt-1 text-xs font-bold text-white/80">
         Elite status unlocked! Share your crown and keep your streak going.
       </p>

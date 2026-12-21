@@ -10,8 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-const String kAppUrl = 'https://yesorno.chillon.top/trivia/';
-const String kAppHost = 'yesorno.chillon.top';
+const String kAppUrl = 'https://3viago.com/';
+const List<String> kAppHosts = ['3viago.com', 'yesorno.chillon.top'];
 const String kGoogleWebClientId =
     '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
 
@@ -43,7 +43,7 @@ class ThreeViaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '3VIA',
+      title: '3VIA-GO',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: kBgAurora,
@@ -130,8 +130,10 @@ class _ThreeViaShellState extends State<ThreeViaShell>
               return NavigationDecision.prevent;
             }
 
-            // Keep 3VIA / yesorno.chillon.top inside the WebView
-            if (uri.host == kAppHost || uri.host.endsWith('.$kAppHost')) {
+            // Keep 3VIA-GO (3viago.com & legacy yesorno.chillon.top) inside the WebView
+            if (kAppHosts.any(
+              (h) => uri.host == h || uri.host.endsWith('.$h'),
+            )) {
               return NavigationDecision.navigate;
             }
 

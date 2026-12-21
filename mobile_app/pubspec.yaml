@@ -1,7 +1,7 @@
 name: threevia
-description: "3VIA — Nigeria's Trivia Challenge (Android Hybrid App)"
+description: "3VIA-GO — Nigeria's Trivia Challenge (Android Hybrid App)"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.9.2

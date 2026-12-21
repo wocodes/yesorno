@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:label="3VIA"
+        android:label="3VIA-GO"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="false">
@@ -24,11 +24,17 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep links for 3VIA invites (?ref=) and duels (?challenge=) -->
+            <!-- Deep links for 3VIA-GO invites (?ref=) and duels (?challenge=) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="3viago.com" />
+                <data
+                    android:scheme="https"
+                    android:host="www.3viago.com" />
                 <data
                     android:scheme="https"
                     android:host="yesorno.chillon.top"

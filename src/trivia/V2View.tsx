@@ -52,11 +52,11 @@ const stepInStage = (lvl: number) => ((Math.max(1, lvl) - 1) % 5) + 1;
 function stageMeta(stage: number) {
   if (stage === 1) return { icon: '⚡', badge: 'Stage 1 Cleared', title: 'STAGE 1 COMPLETE!', sub: 'Warm-up crushed! Ready to turn up the heat in Stage 2?', cta: '📤 Share Stage 1 Win', grand: false };
   if (stage === 2) return { icon: '🔥', badge: 'Stage 2 Cleared', title: 'SHARP MIND!', sub: '10 questions conquered! One more stage to claim the Champion crown.', cta: '📤 Share Stage 2 Win', grand: false };
-  if (stage === 3) return { icon: '🏆', badge: '👑 Level 15 Conquered', title: '3VIA CHAMPION!', sub: 'Unstoppable! You conquered Level 15 and joined 3VIA’s Hall of Champions!', cta: '📤 Share Champion Crown', grand: true };
+  if (stage === 3) return { icon: '🏆', badge: '👑 Level 15 Conquered', title: '3VIA-GO CHAMPION!', sub: 'Unstoppable! You conquered Level 15 and joined 3VIA-GO’s Hall of Champions!', cta: '📤 Share Champion Crown', grand: true };
   if (stage === 4) return { icon: '💎', badge: 'Stage 4 Cleared', title: 'GRANDMASTER!', sub: '20 levels conquered! Elite territory — very few players ever reach here.', cta: '📤 Share Grandmaster Badge', grand: true };
-  if (stage === 5) return { icon: '🌟', badge: 'Stage 5 Cleared', title: '3VIA LEGEND!', sub: '25 levels conquered! Your knowledge is operating on another level.', cta: '📤 Share Legend Badge', grand: true };
+  if (stage === 5) return { icon: '🌟', badge: 'Stage 5 Cleared', title: '3VIA-GO LEGEND!', sub: '25 levels conquered! Your knowledge is operating on another level.', cta: '📤 Share Legend Badge', grand: true };
   if (stage === 6) return { icon: '🚀', badge: 'Stage 6 Cleared', title: 'MYTHIC TIER!', sub: '30 levels cleared! Pure genius — show off your crown!', cta: '📤 Share Mythic Crown', grand: true };
-  return { icon: '🏆', badge: `Stage ${stage} Cleared`, title: 'UNSTOPPABLE!', sub: `${stage * 5} levels conquered! You’re rewriting 3VIA history.`, cta: `📤 Share Stage ${stage} Crown`, grand: true };
+  return { icon: '🏆', badge: `Stage ${stage} Cleared`, title: 'UNSTOPPABLE!', sub: `${stage * 5} levels conquered! You’re rewriting 3VIA-GO history.`, cta: `📤 Share Stage ${stage} Crown`, grand: true };
 }
 
 function StagePills({ step, cleared = false }: { step: number; cleared?: boolean }) {
@@ -667,7 +667,7 @@ export default function V2View(P: ViewProps) {
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">
             <a href="/trivia/" className="v2-font-disp text-2xl font-extrabold tracking-tight">
-              3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span>
+              3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span><span className="opacity-95">-GO</span>
             </a>
           </div>
 
@@ -913,13 +913,13 @@ export default function V2View(P: ViewProps) {
             <PwaInstallBanner />
 
             <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
-              <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA so far?</div>
+              <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA-GO so far?</div>
               <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
-                Share 3VIA with friends & family — you both earn <b className="text-[#FFC832] inline-flex items-center gap-0.5"><GoldCoin className="w-3.5 h-3.5" />100 coins</b> when they play.
+                Share 3VIA-GO with friends & family — you both earn <b className="text-[#FFC832] inline-flex items-center gap-0.5"><GoldCoin className="w-3.5 h-3.5" />100 coins</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
-                  <span className="text-[11px] text-[#DDD7FA] font-semibold">Rate 3VIA:</span>
+                  <span className="text-[11px] text-[#DDD7FA] font-semibold">Rate 3VIA-GO:</span>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map(n => (
                       <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-[#FFC832] active:scale-90 transition">★</button>
@@ -931,7 +931,7 @@ export default function V2View(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
                     void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
                   }}
                   className="min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs active:scale-95 transition"
@@ -1113,7 +1113,7 @@ export default function V2View(P: ViewProps) {
                   )}
                   {result.champion && (
                     <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#FFD447] to-[#FF9F38] text-[#140E2E] text-xs font-extrabold shadow-lg shadow-amber-500/25">
-                      👑 3VIA CHAMPION · Level 15 Conquered!
+                      👑 3VIA-GO CHAMPION · Level 15 Conquered!
                     </div>
                   )}
                 </div>

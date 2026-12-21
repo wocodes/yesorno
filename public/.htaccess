@@ -6,6 +6,19 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+  # Canonicalize www.3viago.com -> https://3viago.com
+  RewriteCond %{HTTP_HOST} ^www\.3viago\.com$ [NC]
+  RewriteRule ^(.*)$ https://3viago.com/$1 [L,R=301]
+
+  # Serve 3VIA-GO directly at root when accessed via https://3viago.com/
+  RewriteCond %{HTTP_HOST} ^3viago\.com$ [NC]
+  RewriteRule ^$ /trivia/index.html [L,QSA]
+
+  # Once 3viago.com is parked on this public_html (Hostinger redirect removed),
+  # uncomment the 2 lines below to 301-redirect legacy /trivia traffic to 3viago.com:
+  # RewriteCond %{HTTP_HOST} ^yesorno\.chillon\.top$ [NC]
+  # RewriteRule ^trivia/?(.*)$ https://3viago.com/$1 [L,R=301,QSA]
+
   # Route sitemap.xml directly to dynamic sitemap.php
   RewriteRule ^sitemap\.xml$ /sitemap.php [L]
 

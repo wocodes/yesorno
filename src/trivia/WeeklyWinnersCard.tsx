@@ -231,7 +231,7 @@ export async function drawWeeklyWinnersCard(info: WeeklyWinnersInfo, user: TUser
   g.textAlign = 'left';
   const brandGrad = g.createLinearGradient(160, 64, 380, 128);
   brandGrad.addColorStop(0, '#fef3c7'); brandGrad.addColorStop(0.5, '#fbbf24'); brandGrad.addColorStop(1, '#fb923c');
-  g.fillStyle = brandGrad; g.font = `900 60px ${FONT}`; g.fillText('3VIA', 160, 112);
+  g.fillStyle = brandGrad; g.font = `900 60px ${FONT}`; g.fillText('3VIA-GO', 160, 112);
   g.fillStyle = 'rgba(255,255,255,.50)'; g.font = `700 19px ${FONT}`;
   g.fillText("NIGERIA'S FREE TRIVIA GAME", 162, 147);
 
@@ -291,7 +291,7 @@ export async function drawWeeklyWinnersCard(info: WeeklyWinnersInfo, user: TUser
   g.fillStyle = 'rgba(255,255,255,.42)'; g.font = `500 18px ${FONT}`;
   g.fillText('No fees. Just brainpower. Sign up and play in 30 seconds.', 540, panelY + 277);
 
-  const firstName = (user.name || '').trim().split(/\s+/)[0] || 'a 3VIA player';
+  const firstName = (user.name || '').trim().split(/\s+/)[0] || 'a 3VIA-GO player';
   g.fillStyle = 'rgba(255,255,255,.34)'; g.font = `500 17px ${FONT}`;
   g.fillText(`Shared by ${firstName}  ·  Play free at yesorno.chillon.top/trivia`, 540, 1308);
 
@@ -310,7 +310,7 @@ export function WeeklyWinnersShareOverlay({ info, user, onClose }: {
   const [failed, setFailed] = useState(false);
   const link = inviteLink(user);
   const top = info.winners.slice(0, 3).map(w => `${w.rank}. ${w.name} — ${naira(w.prize)} airtime`).join('\n');
-  const message = `🏆 Last week's 3VIA winners:\n${top}\n\nIt's 100% FREE to play. Play, Learn and Earn real airtime on 3VIA.\nJoin free with my link — we both get 100 coins after your first 3 correct answers:`;
+  const message = `🏆 Last week's 3VIA-GO winners:\n${top}\n\nIt's 100% FREE to play. Play, Learn and Earn real airtime on 3VIA-GO.\nJoin free with my link — we both get 100 coins after your first 3 correct answers:`;
 
   useEffect(() => {
     let live = true;
@@ -332,7 +332,7 @@ export function WeeklyWinnersShareOverlay({ info, user, onClose }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.weekStart, user.id]);
 
-  const file = blob ? new File([blob], '3VIA-weekly-winners.png', { type: 'image/png' }) : undefined;
+  const file = blob ? new File([blob], '3VIA-GO-weekly-winners.png', { type: 'image/png' }) : undefined;
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean; share?: (data: ShareData) => Promise<void> };
   let canShareFile = false;
   if (file && typeof nav.share === 'function') {
@@ -343,7 +343,7 @@ export function WeeklyWinnersShareOverlay({ info, user, onClose }: {
     if (!url) return;
     const a = document.createElement('a');
     a.href = url;
-    a.download = '3VIA-weekly-winners.png';
+    a.download = '3VIA-GO-weekly-winners.png';
     document.body.appendChild(a); a.click(); a.remove();
     setStatus('Card downloaded. Attach it to your WhatsApp Status or post.');
   };
@@ -353,7 +353,7 @@ export function WeeklyWinnersShareOverlay({ info, user, onClose }: {
     setBusy(true); setStatus('');
     try {
       if (canShareFile && nav.share) {
-        await nav.share({ files: [file], text: `${message}\n${link}`, title: '3VIA weekly winners' });
+        await nav.share({ files: [file], text: `${message}\n${link}`, title: '3VIA-GO weekly winners' });
         setStatus('Shared!');
       } else {
         download();
@@ -413,7 +413,7 @@ export function WeeklyWinnersShareOverlay({ info, user, onClose }: {
 
         <div className="mt-3 flex min-h-[240px] justify-center">
           {url ? (
-            <img src={url} alt="3VIA weekly winners share card" className="mx-auto max-h-[43vh] w-auto rounded-2xl border border-white/10 shadow-2xl" />
+            <img src={url} alt="3VIA-GO weekly winners share card" className="mx-auto max-h-[43vh] w-auto rounded-2xl border border-white/10 shadow-2xl" />
           ) : failed ? (
             <div className="grid place-items-center rounded-2xl border border-white/10 bg-white/[.04] px-5 text-center text-xs text-white/55">Could not create the card. Please try again.</div>
           ) : (

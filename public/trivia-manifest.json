@@ -1,13 +1,13 @@
 {
-  "name": "3VIA — Nigeria's Trivia Challenge",
-  "short_name": "3VIA",
-  "description": "Climb 15 levels of trivia, earn coins, and win airtime.",
+  "name": "3VIA-GO — Nigeria's Trivia Challenge",
+  "short_name": "3VIA-GO",
+  "description": "Climb 15 levels of trivia, earn coins, and win airtime on 3VIA-GO.",
   "start_url": "/trivia/",
   "scope": "/trivia/",
   "display": "standalone",
   "background_color": "#0b0820",
   "theme_color": "#1e1b4b",
   "icons": [
-    { "src": "/trivia-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/trivia-icon.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

@@ -33,7 +33,9 @@ interface ChQ { id: number; index: number; category: string; text: string; image
 interface ChState { code: string; creatorName: string; total: number; seconds: number; status?: string; score?: number; answers?: number[]; question?: ChQ; players: ChPlayer[]; duel?: DuelState }
 interface ChAns { correct: boolean; correctIndex: number; timedOut: boolean; explanation: string; state: ChState; user: TUser }
 
-const SITE = 'https://yesorno.chillon.top/trivia/';
+const SITE = typeof window !== 'undefined' && window.location.hostname.includes('3viago.com')
+  ? 'https://3viago.com/'
+  : 'https://yesorno.chillon.top/trivia/';
 const money = (n: number) => `₦${Number(n || 0).toLocaleString()}`;
 
 function DuelClaimBox({ token, user, code, duel, claim, onClaimed, onUser, flash }: {
@@ -201,7 +203,7 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
     const url = `${SITE}?challenge=${state.code}`;
     const txt = state.duel
       ? `⚔️ ${state.score ?? 0}/${state.total} in our ${state.duel.category} duel (Level ${state.duel.level}). Winner takes ${money(state.duel.prizeNaira)} airtime!`
-      : `⚔️ I scored ${state.score ?? 0}/${state.total} on a 3VIA Friend Challenge! Think you can beat me on the exact same 5 questions?`;
+      : `⚔️ I scored ${state.score ?? 0}/${state.total} on a 3VIA-GO Friend Challenge! Think you can beat me on the exact same 5 questions?`;
     const r = await shareText(txt, url);
     if (r === 'copied') flash('Challenge link copied!');
   };

@@ -156,7 +156,7 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
   g.fillStyle = ctaG; g.fill();
   g.fillStyle = '#140E2E';
   g.font = `900 42px ${DISP}`;
-  g.fillText(`yesorno.chillon.top/trivia/?ref=${user.refCode}`, 540, 1700);
+  g.fillText(`3viago.com/?ref=${user.refCode}`, 540, 1700);
 
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
@@ -169,7 +169,7 @@ const VIDEOS = [
     src: '/trivia-promo/promo-airtime.mp4?v=2',
     thumb: '/trivia-promo/promo-airtime-thumb.jpg?v=2',
     filename: '3VIA-Win-Airtime-Promo.mp4',
-    caption: "🧠 Think fast, win real airtime! I've been playing 3VIA — Nigeria's hottest trivia game with 5,000+ questions. Join with my link and we both get 100 free coins:",
+    caption: "🧠 Think fast, win real airtime! I've been playing 3VIA-GO — Nigeria's hottest trivia game with 5,000+ questions. Join with my link and we both get 100 free coins:",
   },
   {
     id: 'duel',
@@ -178,37 +178,37 @@ const VIDEOS = [
     src: '/trivia-promo/promo-duel.mp4?v=2',
     thumb: '/trivia-promo/promo-duel-thumb.jpg?v=2',
     filename: '3VIA-Live-Duel-Promo.mp4',
-    caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA! Winner takes 200 instant coins. Join with my link for 100 bonus coins:',
+    caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA-GO! Winner takes 200 instant coins. Join with my link for 100 bonus coins:',
   },
   {
     id: 'how',
-    title: '3VIA in 15 Seconds',
+    title: '3VIA-GO in 15 Seconds',
     desc: '16s crisp Aurora explainer covering sign-up, stages, airtime & ₦2,000 weekly prizes.',
     src: '/trivia-promo/promo-how.mp4?v=2',
     thumb: '/trivia-promo/promo-how-thumb.jpg?v=2',
     filename: '3VIA-How-It-Works-Promo.mp4',
-    caption: '⚡ Here is 3VIA in 15 seconds — answer quick questions, win real airtime & chase ₦2,000 weekly prizes! Join with my link for 100 free coins:',
+    caption: '⚡ Here is 3VIA-GO in 15 seconds — answer quick questions, win real airtime & chase ₦2,000 weekly prizes! Join with my link for 100 free coins:',
   },
 ];
 
 const POSTERS: { id: PosterKind; title: string; subtitle: string; caption: string }[] = [
   {
     id: 'hype',
-    title: 'Main 3VIA Hype Poster',
+    title: 'Main 3VIA-GO Hype Poster',
     subtitle: 'Stamped with your personal invite code',
-    caption: "🧠 Play 3VIA — 5,000+ Naija & World questions, live 1v1 duels, and real airtime rewards! Join with my link for 100 free coins:",
+    caption: "🧠 Play 3VIA-GO — 5,000+ Naija & World questions, live 1v1 duels, and real airtime rewards! Join with my link for 100 free coins:",
   },
   {
     id: 'invite',
     title: 'Invite & Earn (+100 Coins)',
     subtitle: 'High-converting gold voucher for WhatsApp Status',
-    caption: '🎁 Want 100 free coins on 3VIA? Sign up with my link and answer 3 questions right — we both win!',
+    caption: '🎁 Want 100 free coins on 3VIA-GO? Sign up with my link and answer 3 questions right — we both win!',
   },
   {
     id: 'weekly',
     title: 'Weekly Prizes (₦2,000 / ₦1,000 / ₦500)',
     subtitle: 'Great for group chats & socials',
-    caption: '🏆 Top 3 players on 3VIA win up to ₦2,000 airtime every Monday! Join with my link and start climbing:',
+    caption: '🏆 Top 3 players on 3VIA-GO win up to ₦2,000 airtime every Monday! Join with my link and start climbing:',
   },
 ];
 
@@ -274,7 +274,7 @@ export function PromoKitSheet({
 
   const sharePoster = async (p: typeof POSTERS[number]) => {
     const blob = posterBlobs[p.id];
-    const file = blob ? new File([blob], `3VIA-${p.id}-poster.png`, { type: 'image/png' }) : undefined;
+    const file = blob ? new File([blob], `3VIA-GO-${p.id}-poster.png`, { type: 'image/png' }) : undefined;
     const res = await shareText(p.caption, link, file);
     if (res === 'copied') flash('Caption & link copied!');
   };
@@ -404,7 +404,7 @@ export function PromoKitSheet({
                   <button
                     type="button"
                     disabled={!posterUrls[p.id]}
-                    onClick={() => downloadBlob(posterUrls[p.id], `3VIA-${p.id}-poster.png`)}
+                    onClick={() => downloadBlob(posterUrls[p.id], `3VIA-GO-${p.id}-poster.png`)}
                     className="min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs inline-flex items-center justify-center gap-1.5 active:scale-95 transition disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" /> Download PNG

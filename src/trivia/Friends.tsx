@@ -284,7 +284,7 @@ export function AskFriendSheet({ token, user, run, onRun, onClose, onOpenFriends
       </div>
 
       <div className="mt-4 border-t border-white/10 pt-3">
-        <p className="text-xs font-bold text-white/80">Friend not on 3VIA?</p>
+        <p className="text-xs font-bold text-white/80">Friend not on 3VIA-GO?</p>
         <p className="mt-0.5 text-[11px] text-white/50">Pause the question for up to 30 seconds and share it with anyone.</p>
         <button disabled={busy} onClick={startShare} className="mt-2 min-h-[46px] w-full rounded-xl border border-fuchsia-400/35 bg-fuchsia-500/15 text-sm font-black text-fuchsia-200 disabled:opacity-40">
           ⏸ Pause &amp; share question
@@ -307,7 +307,7 @@ function ShareQuestionSheet({ token, user, run, onRun, onClose, flash }: {
   if (!q) return null;
   const paused = !!run.paused;
   const remaining = run.pauseRemaining ?? 0;
-  const text = `🧠 Help me with this 3VIA question:\n\n${q.text}\n\n${q.options.map((o, i) => `${LETTERS[i]}) ${o.text}`).join('\n')}\n\nReply with the letter.`;
+  const text = `🧠 Help me with this 3VIA-GO question:\n\n${q.text}\n\n${q.options.map((o, i) => `${LETTERS[i]}) ${o.text}`).join('\n')}\n\nReply with the letter.`;
   const link = inviteLink(user);
 
   const resume = async () => {

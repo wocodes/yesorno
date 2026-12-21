@@ -55,7 +55,7 @@ export function ZeroReferralModal({
   if (!open) return null;
 
   const link = inviteLink(user);
-  const msg = "🧠 I've been playing 3VIA — Nigeria's trivia game where you learn, duel friends, and win real airtime! Join with my link and we both get 100 free coins:";
+  const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, duel friends, and win real airtime! Join with my link and we both get 100 free coins:";
 
   const share = async () => {
     const r = await shareText(msg, link);
@@ -94,7 +94,7 @@ export function ZeroReferralModal({
               Invite your first friend, {user.name.split(' ')[0]}!
             </h3>
             <p className="mt-1.5 text-xs text-[#CBC5E8] leading-relaxed">
-              You haven’t referred anyone yet. Share 3VIA with friends or family so they can learn, duel you, and win free airtime too!
+              You haven’t referred anyone yet. Share 3VIA-GO with friends or family so they can learn, duel you, and win free airtime too!
             </p>
           </div>
 
@@ -144,7 +144,7 @@ export function EnjoyingModal({
   if (!open) return null;
 
   const link = inviteLink(user);
-  const msg = "🧠 I'm loving 3VIA — Nigeria's trivia game where you learn cool facts, duel friends, and win real airtime! Join with my link and we both get 100 coins:";
+  const msg = "🧠 I'm loving 3VIA-GO — Nigeria's trivia game where you learn cool facts, duel friends, and win real airtime! Join with my link and we both get 100 coins:";
   const onAndroid = isAndroidApp();
 
   const share = async () => {
@@ -157,7 +157,7 @@ export function EnjoyingModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Enjoying 3VIA? Share and rate"
+        aria-label="Enjoying 3VIA-GO? Share and rate"
         className="v2-pop relative w-full max-w-sm rounded-[28px] bg-[#120D2D] border border-[#7C5CFF]/55 p-6 text-center text-white overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
       >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(260px_180px_at_50%_0%,rgba(124,92,255,.32),transparent_70%)]" />
@@ -168,10 +168,10 @@ export function EnjoyingModal({
 
           <div>
             <h3 className="v2-font-disp text-[22px] font-extrabold leading-tight">
-              Looks like you’re enjoying 3VIA!
+              Looks like you’re enjoying 3VIA-GO!
             </h3>
             <p className="mt-1.5 text-xs text-[#CBC5E8] leading-relaxed">
-              You’re on a roll! Take a quick second to share 3VIA with your friends (you both get <b className="text-[#FFC832]">🪙100 coins</b>) or leave us a rating.
+              You’re on a roll! Take a quick second to share 3VIA-GO with your friends (you both get <b className="text-[#FFC832]">🪙100 coins</b>) or leave us a rating.
             </p>
           </div>
 
@@ -185,7 +185,7 @@ export function EnjoyingModal({
           {!user.appRating && (
             <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
               <div className="text-[11px] font-bold text-[#DDD7FA] mb-1.5 inline-flex items-center gap-1">
-                <Star className="w-3.5 h-3.5 text-[#FFC832] fill-current" /> Tap a star to rate 3VIA
+                <Star className="w-3.5 h-3.5 text-[#FFC832] fill-current" /> Tap a star to rate 3VIA-GO
               </div>
               <div className="flex items-center justify-center gap-2">
                 {[1, 2, 3, 4, 5].map(n => (

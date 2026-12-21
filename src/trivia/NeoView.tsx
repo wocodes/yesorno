@@ -114,7 +114,7 @@ export default function NeoView(P: ViewProps) {
         {/* Header */}
         <header className="flex items-center justify-between py-4">
           <div className="flex items-center gap-2">
-            <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3VIA</a>
+            <a href="/trivia/" className="text-3xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-pink-400 bg-clip-text text-transparent">3VIA-GO</a>
             {v2 && <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200">V2 Preview</span>}
             <a href="/" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">YesOrNo</a>
             <a href="/fanzone" className="hidden sm:inline text-[11px] px-2.5 py-1 rounded-full nv-glass">⚽ FanZone</a>
@@ -278,13 +278,13 @@ export default function NeoView(P: ViewProps) {
             <button onClick={() => setPanel('invite')} className="mt-3 w-full min-h-[52px] rounded-2xl nv-glass font-bold text-sm">🎁 Invite friends · you both get 🪙100</button>
             <PwaInstallBanner />
             <div className="mt-4 rounded-3xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/15 via-indigo-500/10 to-amber-500/15 p-5 text-left">
-              <div className="text-sm font-black text-amber-300">💜 Enjoying 3VIA so far?</div>
+              <div className="text-sm font-black text-amber-300">💜 Enjoying 3VIA-GO so far?</div>
               <p className="mt-1 text-xs leading-relaxed text-white/75">
-                Help us spread the fun! Share 3VIA with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
+                Help us spread the fun! Share 3VIA-GO with your friends, family, WhatsApp groups, and socials — you both get <b className="text-amber-300">🪙100 coins</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/20 px-3 py-2">
-                  <span className="text-[11px] text-white/70 font-semibold">Rate 3VIA:</span>
+                  <span className="text-[11px] text-white/70 font-semibold">Rate 3VIA-GO:</span>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map(n => (
                       <button key={n} onClick={() => P.openRate(n)} aria-label={`Rate ${n} stars`} className="text-lg text-white/30 hover:text-amber-400 active:scale-90 transition">★</button>
@@ -296,7 +296,7 @@ export default function NeoView(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
                     void shareText(msg, link).then(r => { if (r === 'copied') P.flash('Invite link copied!'); });
                   }}
                   className="min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition"

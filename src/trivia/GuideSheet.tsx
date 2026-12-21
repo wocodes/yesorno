@@ -7,19 +7,19 @@ import { triggerAppTour } from './AppTour';
 export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; onFeedback: () => void; onClose: () => void; flash: (m: string) => void }) {
   const shareApp = async () => {
     const link = inviteLink(user);
-    const msg = "🧠 Join me on 3VIA — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
+    const msg = "🧠 Join me on 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:";
     const r = await shareText(msg, link);
     if (r === 'copied') flash('Invite link copied! Paste it to friends & family.');
   };
 
   return (
-    <Sheet title="📖 How to Play 3VIA" onClose={onClose}>
+    <Sheet title="📖 How to Play 3VIA-GO" onClose={onClose}>
       <div className="grid gap-3.5 text-xs leading-relaxed text-white/80">
         <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5">
-          <div className="font-black text-sm text-amber-300">Welcome to 3VIA! 🧠🇳🇬</div>
+          <div className="font-black text-sm text-amber-300">Welcome to 3VIA-GO! 🧠🇳🇬</div>
           <p className="mt-1">
-            3VIA is Nigeria’s trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.
-            Don’t keep it to yourself — <b>share 3VIA with your friends and family</b> so they can learn and earn too!
+            3VIA-GO is Nigeria’s trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.
+            Don’t keep it to yourself — <b>share 3VIA-GO with your friends and family</b> so they can learn and earn too!
           </p>
         </div>
 
@@ -29,7 +29,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
             <li><b>5-Question Stages:</b> Questions are grouped into crisp <b>5-question stages</b> (Stage 1, Stage 2, Stage 3…). Clearing every 5th question triggers a celebratory Stage Cleared milestone and unlocks a checkpoint!</li>
-            <li><b>👑 Champion Achievement:</b> Clearing Stage 3 (Level 15) crowns you a <b>3VIA Champion</b> with a massive celebration, a live shout-out on the pulse bar, and a shareable Champion crown!</li>
+            <li><b>👑 Champion Achievement:</b> Clearing Stage 3 (Level 15) crowns you a <b>3VIA-GO Champion</b> with a massive celebration, a live shout-out on the pulse bar, and a shareable Champion crown!</li>
           </ul>
         </Section>
 
@@ -38,7 +38,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li>You have <b>5 Hearts</b>. Missing a question ends your run and costs <b>1 Heart</b>.</li>
             <li>Hearts refill automatically at <b>+1 Heart every 30 minutes</b>.</li>
             <li>When your hearts refill to full while you’re away, we’ll send a gentle push so you can come back and play.</li>
-            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3VIA with a friend for +2 Free Hearts</b>!</li>
+            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3VIA-GO with a friend for +2 Free Hearts</b>!</li>
           </ul>
         </Section>
 
@@ -47,7 +47,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>✂️ 50:50 (30 🪙):</b> Removes 2 wrong options.</li>
             <li><b>❄️ +15s Freeze (25 🪙):</b> Adds 15 extra seconds to the clock.</li>
             <li><b>⏭️ Skip (60 🪙):</b> Swaps to a fresh question.</li>
-            <li><b>👥 Ask a Friend (FREE once per run, then 10 🪙):</b> Online friends add <b>+5s</b>; offline friends add <b>+10s</b>. If your friend isn’t on 3VIA, pause the question for up to <b>30 seconds</b> and share it externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
+            <li><b>👥 Ask a Friend (FREE once per run, then 10 🪙):</b> Online friends add <b>+5s</b>; offline friends add <b>+10s</b>. If your friend isn’t on 3VIA-GO, pause the question for up to <b>30 seconds</b> and share it externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
             <li><b>🎁 Free Lifelines:</b> Clearing Level 5 or 10 gives you <b>+1 Free Lifeline</b> — and <b>sharing your milestone</b> with friends unlocks <b>+1 extra Free Lifeline</b>!</li>
             <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+5 bonus coins</b>.</li>
             <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+10 bonus coins</b> per question.</li>
@@ -75,8 +75,8 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next airtime milestone (starting at <b>₦200</b>).</li>
             <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
             <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). To unlock your Top 3 weekly prize claim, refer at least <b>1 new friend</b> (who answers 3 questions) during that week or before claiming. Winners get a claim card in the app after the week closes.</li>
-            <li><b>Online status, Last seen & Nudge:</b> A green dot means a player was active in the last 5 minutes. Tap any player on the leaderboard to see when they were <b>last seen</b> — and tap <b>👋 Nudge</b> on offline players to send them a friendly alert back to 3VIA (12-hour cooldown).</li>
-            <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3VIA really pays!</li>
+            <li><b>Online status, Last seen & Nudge:</b> A green dot means a player was active in the last 5 minutes. Tap any player on the leaderboard to see when they were <b>last seen</b> — and tap <b>👋 Nudge</b> on offline players to send them a friendly alert back to 3VIA-GO (12-hour cooldown).</li>
+            <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3VIA-GO really pays!</li>
           </ul>
         </Section>
 
@@ -88,13 +88,13 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>Share Score & Payout Cards:</b> Flex your Level, Daily Challenge grid, and airtime wins everywhere!</li>
           </ul>
           <button onClick={shareApp} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
-            📤 Share 3VIA with Friends & Family
+            📤 Share 3VIA-GO with Friends & Family
           </button>
         </Section>
 
         <Section title="8. Ranks, State Wars & Settings 🇳🇬">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA Legend.</li>
+            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA-GO Legend.</li>
             <li><b>State Wars:</b> Pick your Nigerian State from your profile menu so every coin you earn lifts your state on the weekly <b>🇳🇬 States</b> leaderboard.</li>
             <li><b>Dark / Light Mode & Views:</b> Tap the <b>☀️ / 🌙</b> button at the top (or open <b>Settings</b> under your avatar) to switch between <b>Dark</b> and <b>Light</b> mode, or toggle between <b>v2</b> and <b>v1</b> views anytime.</li>
             <li><b>Settings & Feedback:</b> Tap your avatar to toggle <b>🎙️ Host Voice</b>, <b>🔊 Auto-Read Questions</b>, music/sound/push alerts, view <b>My Rewards</b>, or send us feedback anytime.</li>
@@ -102,7 +102,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         </Section>
         <Section title="9. Your Feedback Matters to Us 💬">
           <p>
-            We’re building 3VIA for you! Whether you want to <b>rate 3VIA (1–5 stars)</b> or share a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
+            We’re building 3VIA-GO for you! Whether you want to <b>rate 3VIA-GO (1–5 stars)</b> or share a <b>suggestion, commendation, complaint, or enquiry</b>, your feedback is super important to us and we read every message.
           </p>
           <button onClick={onFeedback} className="mt-3 w-full min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-xs active:scale-95 transition">
             💬 Send Feedback Now

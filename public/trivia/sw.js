@@ -1,4 +1,4 @@
-// 3VIA Service Worker v1 (scoped to /trivia/)
+// 3VIA-GO Service Worker v2 (scoped to /trivia/)
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -16,8 +16,8 @@ self.addEventListener('message', (event) => {
 // 3VIA Web Push handler: fetches the latest unread alert
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let title = '🔔 3VIA update';
-    let body = "Tap to see what's waiting for you on 3VIA.";
+    let title = '🔔 3VIA-GO update';
+    let body = "Tap to see what's waiting for you on 3VIA-GO.";
     let url = '/trivia/';
     try {
       const sub = await self.registration.pushManager.getSubscription();
@@ -33,8 +33,8 @@ self.addEventListener('push', (event) => {
     } catch { /* fallback to default copy */ }
     await self.registration.showNotification(title, {
       body,
-      icon: '/trivia-icon.png',
-      badge: '/trivia-icon.png',
+      icon: '/trivia-icon.png?v=2',
+      badge: '/trivia-icon.png?v=2',
       data: { url }
     });
   })());

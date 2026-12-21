@@ -11,7 +11,9 @@ import { useUIV2 } from './motion';
 import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
 import { GoldCoin } from './CoinIcon';
 
-const SITE = 'https://yesorno.chillon.top/trivia/';
+const SITE = typeof window !== 'undefined' && window.location.hostname.includes('3viago.com')
+  ? 'https://3viago.com/'
+  : 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
 interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string }; friendStatus?: string }
@@ -344,10 +346,10 @@ export async function shareText(text: string, url: string, file?: File) {
 
 export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user: TUser; isV2?: boolean; onOpenPromo?: () => void; onClose: () => void; flash: (m: string) => void }) {
   const link = inviteLink(user);
-  const msg = `🧠 Join me on 3VIA, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`;
+  const msg = `🧠 Join me on 3VIA-GO, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
   const copy = async () => { try { await navigator.clipboard.writeText(link); flash('Link copied!'); } catch { flash(link); } };
-  const waMsg = `I dey play 3VIA and winning airtime. You fit beat me? ${link}`;
+  const waMsg = `I dey play 3VIA-GO and winning airtime. You fit beat me? ${link}`;
   if (isV2) {
     return (
       <Sheet title="Invite friends" onClose={onClose}>
@@ -362,7 +364,7 @@ export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user:
         </div>
         <div className="mt-3 rounded-[18px] bg-white/[0.06] border border-white/10 p-4">
           <div className="text-[11px] font-bold text-[#A69FC9] mb-1">Your message</div>
-          <div className="text-sm font-bold leading-snug">I dey play 3VIA and winning airtime. You fit beat me?</div>
+          <div className="text-sm font-bold leading-snug">I dey play 3VIA-GO and winning airtime. You fit beat me?</div>
           <div className="mt-2 text-xs font-semibold text-[#2EE6A6] break-all">{link}</div>
         </div>
         <p className="mt-2 text-[11px] text-[#A69FC9]">Up to 20 friends a day.</p>
@@ -471,7 +473,7 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
 
   const stage = Math.max(1, Math.ceil(level / 5));
   const step = ((Math.max(1, level) - 1) % 5) + 1;
-  const badgeTxt = champion ? '👑 3VIA CHAMPION' : `🔥 STAGE ${stage} · ${user.name.split(' ')[0].toUpperCase()}`;
+  const badgeTxt = champion ? '👑 3VIA-GO CHAMPION' : `🔥 STAGE ${stage} · ${user.name.split(' ')[0].toUpperCase()}`;
   g.font = `800 30px Inter, system-ui, sans-serif`;
   const bw = Math.min(760, g.measureText(badgeTxt).width + 72);
   rr(g, 540 - bw / 2, 294, bw, 62, 31);
@@ -517,11 +519,11 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
   g.fill();
   g.fillStyle = '#140E2E';
   g.font = `900 34px ${DISP_FONT}`;
-  g.fillText('yesorno.chillon.top/trivia', 540, 979);
+  g.fillText('3viago.com', 540, 979);
 
   const blob: Blob | null = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = blob ? new File([blob], '3VIA-score.png', { type: 'image/png' }) : undefined;
-  const r = await shareText(`I reached Level ${champion ? Math.max(15, level) + ' and became a 3VIA Champion' : level} on 3VIA! 🧠🔥 Can you beat me? Join with my link and we both get 100 coins.`, inviteLink(user), file);
+  const file = blob ? new File([blob], '3VIA-GO-score.png', { type: 'image/png' }) : undefined;
+  const r = await shareText(`I reached Level ${champion ? Math.max(15, level) + ' and became a 3VIA-GO Champion' : level} on 3VIA-GO! 🧠🔥 Can you beat me? Join with my link and we both get 100 coins.`, inviteLink(user), file);
   if (r === 'copied') flash('Score copied, paste it anywhere!');
 }
 
@@ -665,7 +667,7 @@ export async function drawQuestionCard(data: AnswerShareData): Promise<Blob | nu
   ctaGrad.addColorStop(0, '#FFC832'); ctaGrad.addColorStop(1, '#FFA62E');
   rr(g, 260, 1592, 560, 70, 35); g.fillStyle = ctaGrad; g.fill();
   g.fillStyle = '#140E2E'; g.font = `900 29px ${DISP_FONT}`;
-  g.fillText('yesorno.chillon.top/trivia', 540, 1638);
+  g.fillText('3viago.com', 540, 1638);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
@@ -690,10 +692,10 @@ function QuestionShareSheet({ data, onClose, flash }: { data: AnswerShareData; o
   const cardKey = JSON.stringify(data);
   const link = inviteLink(data.user);
   const text = data.correct
-    ? 'I got this 3VIA question right! 🧠 Can you? I just learned something new.'
+    ? 'I got this 3VIA-GO question right! 🧠 Can you? I just learned something new.'
     : data.timedOut
-      ? 'This 3VIA question stumped me — can you get it? 🧠 I just learned something new.'
-      : 'I missed this one on 3VIA — can you get it? 🧠 I just learned something new.';
+      ? 'This 3VIA-GO question stumped me — can you get it? 🧠 I just learned something new.'
+      : 'I missed this one on 3VIA-GO — can you get it? 🧠 I just learned something new.';
 
   useEffect(() => {
     let u = '';
@@ -705,9 +707,9 @@ function QuestionShareSheet({ data, onClose, flash }: { data: AnswerShareData; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardKey]);
 
-  const file = blob ? new File([blob], '3VIA-question.png', { type: 'image/png' }) : undefined;
+  const file = blob ? new File([blob], '3VIA-GO-question.png', { type: 'image/png' }) : undefined;
   const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
-  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = '3VIA-question.png'; a.click(); };
+  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = '3VIA-GO-question.png'; a.click(); };
   const copyImage = async () => {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); return; }
     catch { /* try the text fallback below */ }
@@ -841,7 +843,7 @@ export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<B
   ctaGrad.addColorStop(0, '#FFC832'); ctaGrad.addColorStop(1, '#FFA62E');
   rr(g, 190, 1630, 700, 112, 56); g.fillStyle = ctaGrad; g.fill();
   g.fillStyle = '#140E2E'; g.font = `900 46px ${DISP_FONT}`;
-  g.fillText('yesorno.chillon.top/trivia', 540, 1703);
+  g.fillText('3viago.com', 540, 1703);
 
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
@@ -850,7 +852,7 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState('');
   const link = inviteLink(user);
-  const text = `🎉 I just earned ₦${reward.naira} free ${reward.network} airtime playing 3VIA! 🧠 Play trivia, win airtime. Join with my link and we both get 100 coins:`;
+  const text = `🎉 I just earned ₦${reward.naira} free ${reward.network} airtime playing 3VIA-GO! 🧠 Play trivia, win airtime. Join with my link and we both get 100 coins:`;
 
   useEffect(() => {
     let u = '';
@@ -858,9 +860,9 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
     return () => { if (u) URL.revokeObjectURL(u); };
   }, [user, reward]);
 
-  const file = blob ? new File([blob], `3VIA-${reward.naira}-airtime.png`, { type: 'image/png' }) : undefined;
+  const file = blob ? new File([blob], `3VIA-GO-${reward.naira}-airtime.png`, { type: 'image/png' }) : undefined;
   const share = async () => { const r = await shareText(text, link, file); if (r === 'copied') flash('Text and link copied'); };
-  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = `3VIA-${reward.naira}-airtime.png`; a.click(); };
+  const download = () => { if (!url) return; const a = document.createElement('a'); a.href = url; a.download = `3VIA-GO-${reward.naira}-airtime.png`; a.click(); };
   const copyImage = async () => {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]); flash('Image copied'); return; }
     catch { /* try the text fallback below */ }
@@ -982,18 +984,18 @@ export function FeedbackSheet({ token, user, initialRating = 0, onUser, onClose,
       <Sheet title="Thank you! 💜" onClose={onClose}>
         <div className="text-center py-2">
           <div className="text-3xl">{'⭐'.repeat(rating)}</div>
-          <p className="mt-2 text-sm font-bold">We’re glad you’re loving 3VIA!</p>
+          <p className="mt-2 text-sm font-bold">We’re glad you’re loving 3VIA-GO!</p>
           <p className="mt-1 text-xs text-white/70">Help your friends & family learn and win airtime too — you both earn 🪙100 coins!</p>
           <button
             onClick={() => {
               const link = inviteLink(user);
-              const msg = "🧠 I'm loving 3VIA — Nigeria's trivia game where you learn and win real airtime! Join with my link and we both get 100 coins:";
+              const msg = "🧠 I'm loving 3VIA-GO — Nigeria's trivia game where you learn and win real airtime! Join with my link and we both get 100 coins:";
               void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
               onClose();
             }}
             className="mt-4 w-full min-h-[48px] rounded-2xl bg-amber-400 text-slate-900 font-black text-sm"
           >
-            📤 Share 3VIA with Friends & Family
+            📤 Share 3VIA-GO with Friends & Family
           </button>
         </div>
       </Sheet>
@@ -1003,7 +1005,7 @@ export function FeedbackSheet({ token, user, initialRating = 0, onUser, onClose,
   return (
     <Sheet title="⭐ Rate & Feedback" onClose={onClose}>
       <div className="text-center mb-3">
-        <p className="text-xs text-white/70 mb-1.5">How are you enjoying 3VIA?</p>
+        <p className="text-xs text-white/70 mb-1.5">How are you enjoying 3VIA-GO?</p>
         <div className="flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map(n => (
             <button key={n} type="button" onClick={() => setRating(n)} aria-label={`Rate ${n} stars`}
@@ -1061,7 +1063,7 @@ export function HeartsSheet({ token, user, onUser, onClose, flash }: { token: st
   const refillShare = async () => {
     setBusy(true);
     const link = inviteLink(user);
-    const msg = "🧠 I'm playing 3VIA — Nigeria's trivia game where you win real airtime! Join with my link and we both get 100 coins:";
+    const msg = "🧠 I'm playing 3VIA-GO — Nigeria's trivia game where you win real airtime! Join with my link and we both get 100 coins:";
     await shareText(msg, link);
     try {
       const r = await api<{ user: TUser; added?: number }>('refill_hearts', { token, body: { method: 'share' } });

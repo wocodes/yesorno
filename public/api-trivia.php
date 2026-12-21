@@ -1,6 +1,6 @@
 <?php
 /**
- * 3VIA — trivia game API (SQLite, server-authoritative).
+ * 3VIA-GO — trivia game API (SQLite, server-authoritative).
  * Config (optional) in data/trivia_config.json:
  *   { "googleClientId": "...", "adminKey": "...", "geminiApiKey": "...", "model": "gemini-1.5-flash" }
  */
@@ -373,7 +373,7 @@ function user_is_online($lastSeen, $now = null) {
     return (int)$lastSeen >= $now - ONLINE_WINDOW_SEC;
 }
 function rank_for($bestLevel, $totalCorrect) {
-    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3VIA Legend', 'badge' => '👑'];
+    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3VIA-GO Legend', 'badge' => '👑'];
     if ($bestLevel >= 12 || $totalCorrect >= 100) return ['title' => 'Professor', 'badge' => '🎓'];
     if ($bestLevel >= 9 || $totalCorrect >= 50) return ['title' => 'Chief', 'badge' => '🦁'];
     if ($bestLevel >= 6 || $totalCorrect >= 20) return ['title' => 'Sharp Guy', 'badge' => '⚡'];
@@ -607,7 +607,7 @@ function notify_admin_user_open($pdo, $u, $dataDir) {
     $body = implode(' · ', $bits);
     foreach ($admins as $adminId) {
         if ((string)$adminId === (string)$u['id']) continue;
-        try { send_push_alert($pdo, $adminId, "🔔 {$first} just opened 3VIA", $body, $dataDir, false, 'admin_login'); } catch (Throwable $e) { /* never block login on a push failure */ }
+        try { send_push_alert($pdo, $adminId, "🔔 {$first} just opened 3VIA-GO", $body, $dataDir, false, 'admin_login'); } catch (Throwable $e) { /* never block login on a push failure */ }
     }
 }
 function maybe_send_hearts_full_push($pdo, $userId, $dataDir, $force = false) {
@@ -618,7 +618,7 @@ function maybe_send_hearts_full_push($pdo, $userId, $dataDir, $force = false) {
     $now = time();
     if (!$force && (int)($u['last_seen'] ?? 0) >= $now - HEART_PUSH_OFFLINE_SEC) return false;
     if ((int)($u['last_heart_push_at'] ?? 0) > $now - HEART_PUSH_COOLDOWN) return false;
-    $sent = send_push_alert($pdo, $userId, '❤️ Your hearts are full on 3VIA!', 'You have 5 hearts waiting. Jump back in and keep your streak alive.', $dataDir, false, 'hearts');
+    $sent = send_push_alert($pdo, $userId, '❤️ Your hearts are full on 3VIA-GO!', 'You have 5 hearts waiting. Jump back in and keep your streak alive.', $dataDir, false, 'hearts');
     $pdo->prepare('UPDATE trivia_users SET last_heart_push_at=? WHERE id=?')->execute([$now, $userId]);
     return $sent;
 }
@@ -965,7 +965,7 @@ if ($action === 'pulse') {
             '🔥 Tolu just reached Level 9!',
             '📱 Chidi just redeemed ₦100 airtime!',
             '⚡ Amina hit a 5x combo in Naija Culture!',
-            '🧠 Climb 15 levels to become a 3VIA Legend!'
+            '🧠 Climb 15 levels to become a 3VIA-GO Legend!'
         ]);
     }
     out(['online' => $online, 'events' => array_slice(array_values(array_unique($events)), 0, 6)]);
@@ -1647,14 +1647,14 @@ if ($action === 'nudge_player') {
     $pdo->prepare('INSERT INTO player_nudges (sender_id, target_id, created_at) VALUES (?,?,?)')->execute([$uid, $targetId, $now]);
     $asAdmin = $isAdminSender && !empty($b['asAdmin']);
     if ($asAdmin) {
-        $title = '👋 3VIA misses you!';
-        $msg = 'Hop back into 3VIA — your daily bonus & fresh trivia questions are waiting! 🔥';
+        $title = '👋 3VIA-GO misses you!';
+        $msg = 'Hop back into 3VIA-GO — your daily bonus & fresh trivia questions are waiting! 🔥';
     } else {
         $senderShort = short_player_name($user['name'] ?? 'A player');
         $variants = [
-            ["👋 {$senderShort} nudged you!", 'Hop back into 3VIA — the leaderboard is heating up and coins are waiting! 🔥'],
-            ["👋 {$senderShort} is calling you back!", "Don't lose your spot on 3VIA! Come answer a few questions & stack coins."],
-            ["⚡ {$senderShort} nudged you on 3VIA!", "Come back and play — your next airtime reward won't win itself! 📱"],
+            ["👋 {$senderShort} nudged you!", 'Hop back into 3VIA-GO — the leaderboard is heating up and coins are waiting! 🔥'],
+            ["👋 {$senderShort} is calling you back!", "Don't lose your spot on 3VIA-GO! Come answer a few questions & stack coins."],
+            ["⚡ {$senderShort} nudged you on 3VIA-GO!", "Come back and play — your next airtime reward won't win itself! 📱"],
         ];
         [$title, $msg] = $variants[$now % count($variants)];
     }
@@ -1956,7 +1956,7 @@ function challenge_settle($pdo, $ch, $dataDir) {
     } else {
         $loserId = $winner === $creatorId ? $targetId : $creatorId;
         $winnerName = $names[$winner] ?? 'Player';
-        $messages[$winner] = ['🏆 You won your 3VIA duel!', 'Claim your ₦' . DUEL_PRIZE_NAIRA . ' airtime in 3VIA.'];
+        $messages[$winner] = ['🏆 You won your 3VIA-GO duel!', 'Claim your ₦' . DUEL_PRIZE_NAIRA . ' airtime in 3VIA-GO.'];
         $messages[$loserId] = ['⚔️ Duel complete', $winnerName . ' won the ₦' . DUEL_PRIZE_NAIRA . ' airtime duel.'];
     }
     foreach ($messages as $recipient => $msg) {
@@ -2243,7 +2243,7 @@ if ($action === 'live_duel_invite') {
 
     $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
     $body = '5 live rounds of ' . $category . ' · Level ' . $level . '. Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' instant coins!';
-    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a live 3VIA duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
+    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a live 3VIA-GO duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
 
     $d = live_duel_sync($pdo, $code);
     out(live_duel_payload($pdo, $d, $uid));
@@ -2376,7 +2376,7 @@ if ($action === 'duel_create') {
     $pdo->prepare('INSERT INTO challenge_attempts (code,user_id,cur_started,created_at) VALUES (?,?,?,?)')->execute([$code, $uid, $now, $now]);
     $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
     $body = '5 rounds of ' . $category . ' · Level ' . $level . '. Winner gets ₦' . DUEL_PRIZE_NAIRA . ' airtime.';
-    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a 3VIA duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
+    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a 3VIA-GO duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
     out(challenge_view($pdo, $code, $uid, $dataDir));
 }
 
@@ -2720,7 +2720,7 @@ if ($action === 'friend_request') {
             if ($existing['requested_by'] === $uid) fail('Friend request already sent');
             $pdo->prepare("UPDATE trivia_friendships SET status='accepted', updated_at=? WHERE id=?")->execute([$now, $existing['id']]);
             $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
-            try { send_push_alert($pdo, $target['id'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
+            try { send_push_alert($pdo, $target['id'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA-GO.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
             out(['ok' => true, 'status' => 'accepted', 'friendRequests' => friend_request_count($pdo, $uid)]);
         }
         $pdo->prepare("UPDATE trivia_friendships SET requested_by=?, status='pending', blocked_by='', updated_at=? WHERE id=?")->execute([$uid, $now, $existing['id']]);
@@ -2729,7 +2729,7 @@ if ($action === 'friend_request') {
             ->execute([$a, $bId, $uid, 'pending', '', $now, $now]);
     }
     $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
-    try { send_push_alert($pdo, $target['id'], '👥 New friend request', "$myFirst wants to be friends on 3VIA. Open Friends to accept.", $dataDir, false, 'friend_request'); } catch (Throwable $e) { /* best effort */ }
+    try { send_push_alert($pdo, $target['id'], '👥 New friend request', "$myFirst wants to be friends on 3VIA-GO. Open Friends to accept.", $dataDir, false, 'friend_request'); } catch (Throwable $e) { /* best effort */ }
     out(['ok' => true, 'status' => 'pending', 'friendRequests' => friend_request_count($pdo, $uid)]);
 }
 
@@ -2744,7 +2744,7 @@ if ($action === 'friend_respond') {
     if ($act === 'accept') {
         $pdo->prepare("UPDATE trivia_friendships SET status='accepted', updated_at=? WHERE id=?")->execute([$now, $id]);
         $myFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
-        try { send_push_alert($pdo, $fr['requested_by'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
+        try { send_push_alert($pdo, $fr['requested_by'], '✅ Friend request accepted', "$myFirst accepted your friend request on 3VIA-GO.", $dataDir, false, 'friend_accept'); } catch (Throwable $e) { /* best effort */ }
         out(['ok' => true, 'status' => 'accepted', 'friendRequests' => friend_request_count($pdo, $uid)]);
     }
     if ($act === 'decline') {
@@ -2954,7 +2954,7 @@ if ($action === 'friend_help_request') {
     if ($cost > 0) credit($pdo, $uid, -$cost, 'friend_help');
     $requesterFirst = explode(' ', trim((string)$user['name']))[0] ?: 'A player';
     $secondsLeft = max(0, $deadline - time());
-    try { send_push_alert($pdo, $helperId, '👥 Help request', "$requesterFirst needs help on a 3VIA question. You have {$secondsLeft}s to reply.", $dataDir, false, 'friend_help'); } catch (Throwable $e) { /* best effort */ }
+    try { send_push_alert($pdo, $helperId, '👥 Help request', "$requesterFirst needs help on a 3VIA-GO question. You have {$secondsLeft}s to reply.", $dataDir, false, 'friend_help'); } catch (Throwable $e) { /* best effort */ }
     out(run_view($pdo, $run, reload_user($pdo, $uid)));
 }
 
@@ -2996,7 +2996,7 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             $recent->execute([$row['id'], $cooldown]);
             if ($recent->fetch()) continue;
             $diff = $newScore - $sc;
-            $title = "🔥 You dropped to #$newRank on 3VIA!";
+            $title = "🔥 You dropped to #$newRank on 3VIA-GO!";
             $body = "While you were away, $actorFirst passed you on this week's leaderboard. You're only $diff coins behind — jump back in and reclaim your spot.";
             // Always leave an in-app alert. Push/email delivery is only for players who opted in.
             try { record_rank_alert($pdo, $row['id'], $title, $body, 'rank'); } catch (Throwable $e) { /* never break the answer flow */ }
@@ -3026,7 +3026,7 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             $recentThreat->execute([$above['id'], $threatCd]);
             if (!$recentThreat->fetch()) {
                 $variants = [
-                    ["👀 Watch your back on 3VIA!", "$actorFirst is just $gap coins away from stealing your #$aboveRank spot! Jump in now and defend your throne."],
+                    ["👀 Watch your back on 3VIA-GO!", "$actorFirst is just $gap coins away from stealing your #$aboveRank spot! Jump in now and defend your throne."],
                     ["🔥 Your #$aboveRank spot is in danger!", "$actorFirst is heating up — only $gap coins behind you right now! Play a quick round before they pass you."],
                     ["⚡ Rival closing in fast!", "$actorFirst is only $gap coins behind your #$aboveRank spot on this week's leaderboard. Don't let them take it!"],
                 ];

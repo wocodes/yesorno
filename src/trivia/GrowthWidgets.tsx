@@ -18,7 +18,7 @@ export function PwaInstallBanner() {
   const [iosTip, setIosTip] = useState(false);
 
   useEffect(() => {
-    // Register 3VIA's dedicated /trivia/ service worker so pushes bind to 3VIA's manifest.
+    // Register 3VIA-GO's dedicated /trivia/ service worker so pushes bind to 3VIA-GO's manifest.
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/trivia/sw.js?v=1', { scope: '/trivia/' }).catch(() => undefined);
     if (isStandalone()) return;
     const handler = (e: Event) => { e.preventDefault(); setDeferred(e as BeforeInstallEvent); };
@@ -45,7 +45,7 @@ export function PwaInstallBanner() {
     <div className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-left">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-xs text-amber-300">📲 Install 3VIA on your phone</div>
+          <div className="font-bold text-xs text-amber-300">📲 Install 3VIA-GO on your phone</div>
           <div className="text-[11px] text-white/65">Instant launch & faster gameplay</div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -124,7 +124,7 @@ export async function toggleNotifications(currentOn: boolean, token: string | nu
       }
     } catch { /* email fallback still works */ }
     try {
-      new Notification('3VIA Alerts Enabled 🔔', { body: "We'll alert you when your hearts refill or someone overtakes your leaderboard spot!", icon: '/trivia-icon.png' });
+      new Notification('3VIA-GO Alerts Enabled 🔔', { body: "We'll alert you when your hearts refill or someone overtakes your leaderboard spot!", icon: '/trivia-icon.png' });
     } catch { /* ignore */ }
   }
   if (token) {

@@ -130,7 +130,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   };
 
   return (
-    <Sheet title={isV2 ? "Admin" : "🛡️ 3VIA Admin"} onClose={onClose}>
+    <Sheet title={isV2 ? "Admin" : "🛡️ 3VIA-GO Admin"} onClose={onClose}>
       {!isAdmin ? (
         <div className="py-4 text-center">
           <p className="text-sm text-white/75">Admin access is restricted to the authorized administrator account.</p>
@@ -170,7 +170,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   ? 'Sending nudge…'
                   : (selectedUser.profile.nudgeCooldownSec ?? 0) > 0
                     ? `👋 Nudged · ${Math.floor((selectedUser.profile.nudgeCooldownSec ?? 0) / 3600)}h ${Math.max(1, Math.floor(((selectedUser.profile.nudgeCooldownSec ?? 0) % 3600) / 60))}m left`
-                    : `👋 Nudge ${selectedUser.profile.name.split(' ')[0]} back to 3VIA`}
+                    : `👋 Nudge ${selectedUser.profile.name.split(' ')[0]} back to 3VIA-GO`}
               </button>
             )}
           </div>

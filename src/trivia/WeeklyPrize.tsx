@@ -126,7 +126,7 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
   const inviteFriend = async () => {
     const link = inviteLink(user);
     const res = await shareText(
-      `🏆 I just finished #${info.rank} on 3VIA and won ${money(info.naira || 0)} airtime! Join with my link and answer 3 questions — we both earn 100 free coins:`,
+      `🏆 I just finished #${info.rank} on 3VIA-GO and won ${money(info.naira || 0)} airtime! Join with my link and answer 3 questions — we both earn 100 free coins:`,
       link,
     );
     if (res === 'copied') setErr('Invite link copied! Share it on WhatsApp so your friend can answer 3 questions.');

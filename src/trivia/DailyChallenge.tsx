@@ -162,7 +162,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
     if (!state) return;
     const correct = state.result?.correctCount ?? state.correctCount ?? 0;
     const grid = Array.from({ length: state.total }, (_, i) => state.result && state.result.grid[i] ? '🟩' : '🟥').join('');
-    const text = `3VIA Daily Challenge — ${correct}/${state.total}\n${grid}\n🔥 ${state.streak}-day streak\nCan you beat me?`;
+    const text = `3VIA-GO Daily Challenge — ${correct}/${state.total}\n${grid}\n🔥 ${state.streak}-day streak\nCan you beat me?`;
     const r = await shareText(text, inviteLink(state.user ?? user));
     if (r === 'copied') flash('Daily result copied!');
   };

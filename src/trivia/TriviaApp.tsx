@@ -452,7 +452,7 @@ export default function TriviaApp() {
       <div className="min-h-screen bg-[#09061A] text-[#F7F5FF] grid place-items-center px-6 text-center">
         <div className="grid gap-3 place-items-center">
           <div className="text-4xl font-extrabold tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', system-ui, sans-serif" }}>
-            3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span>
+            3<span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">VIA</span><span>-GO</span>
           </div>
           <div className="h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
             <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#FFC832] to-[#2EE6A6] animate-pulse" />
@@ -719,7 +719,7 @@ function ClassicView(P: ViewProps) {
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white font-sans">
       <header className="flex items-center justify-between px-4 py-3 max-w-xl mx-auto">
         <div className="flex items-center gap-3">
-          <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">VIA</span></a>
+          <a href="/" className="text-2xl font-black tracking-tight">3<span className="text-amber-400">VIA</span>-GO</a>
           <a href="/" className="hidden sm:inline text-xs px-2.5 py-1 rounded-full bg-white/10">← YesOrNo</a>
           <a href="/fanzone" className="hidden sm:inline text-xs px-2.5 py-1 rounded-full bg-white/10">⚽ FanZone</a>
         </div>

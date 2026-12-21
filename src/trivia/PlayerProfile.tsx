@@ -127,7 +127,7 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
         body: { targetId: profile.id },
       });
       setNudgeCd(r.cooldownSec || 43200);
-      flash?.(`👋 Nudged ${shortPlayerName(profile.name)} to hop back into 3VIA!`);
+      flash?.(`👋 Nudged ${shortPlayerName(profile.name)} to hop back into 3VIA-GO!`);
     } catch (e: any) {
       flash?.(e?.message || 'Could not send nudge');
     }
@@ -182,7 +182,7 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
                 ? 'Sending nudge…'
                 : nudgeCd > 0
                   ? `👋 Nudged · available in ${fmtCooldown(nudgeCd)}`
-                  : `👋 Nudge ${name.split(' ')[0]} back to 3VIA`}
+                  : `👋 Nudge ${name.split(' ')[0]} back to 3VIA-GO`}
             </button>
           )}
 
