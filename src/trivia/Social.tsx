@@ -233,7 +233,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                           <span className="font-bold text-sm truncate">{l.name}</span>
                         ) : (
                           <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
-                            <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                            {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>} <span className="text-[10px] text-white/30">›</span>
                           </button>
                         )}
                         {period !== 'states' && l.id && l.id !== currentUserId && (
@@ -267,7 +267,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                         <span className="truncate font-semibold">{l.name}</span>
                       ) : (
                         <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
-                          <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                          {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>} <span className="text-[10px] text-white/30">›</span>
                         </button>
                       )}
                       {period !== 'states' && l.id && l.id !== currentUserId && (
@@ -319,7 +319,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                   aria-label={`View ${shortPlayerName(l.name)}'s profile`}
                   title="View profile"
                 >
-                  <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''}
+                  {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>}
                   <span className="ml-0.5 text-[10px] text-white/25" aria-hidden="true">›</span>
                 </button>
               )}

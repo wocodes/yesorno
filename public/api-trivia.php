@@ -175,6 +175,24 @@ CREATE TABLE IF NOT EXISTS trivia_sessions (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ts_user ON trivia_sessions(user_id, created_at);
+CREATE TABLE IF NOT EXISTS trivia_announcements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    tone TEXT DEFAULT 'aurora',
+    is_visible INTEGER DEFAULT 1,
+    pushed_at INTEGER DEFAULT 0,
+    pushed_count INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ta_vis ON trivia_announcements(is_visible, created_at);
+CREATE TABLE IF NOT EXISTS trivia_announcement_dismissals (
+    user_id TEXT NOT NULL,
+    announcement_id INTEGER NOT NULL,
+    dismissed_at INTEGER NOT NULL,
+    PRIMARY KEY(user_id, announcement_id)
+);
 ");
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
@@ -610,6 +628,33 @@ function deliver_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail 
 function send_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail = false, $kind = 'alert') {
     record_rank_alert($pdo, $userId, $title, $body, $kind);
     return deliver_push_alert($pdo, $userId, $title, $body, $dataDir, $allowEmail);
+}
+function strip_announcement_markup($text) {
+    $s = (string)$text;
+    $s = preg_replace('/\*\*(.+?)\*\*/s', '$1', $s);
+    $s = preg_replace('/__(.+?)__/s', '$1', $s);
+    $s = preg_replace('/\*(.+?)\*/s', '$1', $s);
+    return trim(preg_replace('/\s+/', ' ', $s));
+}
+function broadcast_announcement_push($pdo, $title, $body, $dataDir) {
+    $cleanTitle = strip_announcement_markup($title) ?: '3VIA-GO Announcement';
+    $cleanBody = strip_announcement_markup($body);
+    if (function_exists('mb_substr')) $cleanBody = mb_substr($cleanBody, 0, 180);
+    else $cleanBody = substr($cleanBody, 0, 180);
+    $now = time();
+    // Record an in-app alert for every user so both push & notification bell show it
+    $allUsers = $pdo->query('SELECT id FROM trivia_users')->fetchAll();
+    $ins = $pdo->prepare("INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)");
+    foreach ($allUsers as $u) {
+        $ins->execute([(string)$u['id'], 'announcement', $cleanTitle, $cleanBody, $now]);
+    }
+    // Fire VAPID push to every subscribed device
+    $subs = $pdo->query('SELECT DISTINCT endpoint FROM push_subscriptions')->fetchAll();
+    $pushed = 0;
+    foreach ($subs as $sub) {
+        if (!empty($sub['endpoint']) && send_vapid_ping($sub['endpoint'], $dataDir)) $pushed++;
+    }
+    return $pushed;
 }
 function admin_user_ids($pdo) {
     if (empty(ADMIN_EMAILS)) return [];
@@ -1082,7 +1127,7 @@ if ($action === 'user_profile') {
     out(['profile' => user_profile_payload($pdo, $target, optional_user_id($pdo))]);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions','admin_announcements','admin_announcement_save','admin_announcement_toggle','admin_announcement_delete','admin_announcement_push'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email, u.last_seen FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
@@ -1129,6 +1174,85 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         if ($id <= 0) fail('Bad feedback id');
         $pdo->prepare("UPDATE trivia_feedback SET status='resolved' WHERE id=?")->execute([$id]);
         out(['ok' => true]);
+    }
+    if ($action === 'admin_announcements') {
+        $rows = $pdo->query("SELECT a.*, (SELECT COUNT(*) FROM trivia_announcement_dismissals d WHERE d.announcement_id=a.id) AS dismissals
+            FROM trivia_announcements a
+            ORDER BY a.created_at DESC, a.id DESC LIMIT 100")->fetchAll();
+        $rows = array_map(fn($r) => [
+            'id' => (int)$r['id'],
+            'title' => (string)$r['title'],
+            'body' => (string)$r['body'],
+            'tone' => (string)($r['tone'] ?: 'aurora'),
+            'isVisible' => (int)$r['is_visible'] === 1,
+            'pushedAt' => (int)($r['pushed_at'] ?? 0),
+            'pushedCount' => (int)($r['pushed_count'] ?? 0),
+            'dismissals' => (int)($r['dismissals'] ?? 0),
+            'createdAt' => (int)$r['created_at'],
+            'updatedAt' => (int)$r['updated_at'],
+        ], $rows);
+        out(['announcements' => $rows]);
+    }
+    if ($action === 'admin_announcement_save') {
+        $b = body();
+        $id = (int)($b['id'] ?? 0);
+        $title = trim((string)($b['title'] ?? ''));
+        $msg = trim((string)($b['body'] ?? ''));
+        $tone = (string)($b['tone'] ?? 'aurora');
+        if (!in_array($tone, ['aurora', 'gold', 'emerald', 'coral'], true)) $tone = 'aurora';
+        $isVis = array_key_exists('isVisible', $b) ? (!empty($b['isVisible']) ? 1 : 0) : 1;
+        $sendPush = !empty($b['sendPush']);
+        if ($title === '' || $msg === '') fail('Title and message are required');
+        $titleLen = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
+        $msgLen = function_exists('mb_strlen') ? mb_strlen($msg) : strlen($msg);
+        if ($titleLen > 140) fail('Title is too long (max 140 chars)');
+        if ($msgLen > 1200) fail('Message is too long (max 1200 chars)');
+        $now = time();
+        if ($id > 0) {
+            $st = $pdo->prepare('UPDATE trivia_announcements SET title=?, body=?, tone=?, is_visible=?, updated_at=? WHERE id=?');
+            $st->execute([$title, $msg, $tone, $isVis, $now, $id]);
+        } else {
+            $st = $pdo->prepare('INSERT INTO trivia_announcements (title, body, tone, is_visible, created_at, updated_at) VALUES (?,?,?,?,?,?)');
+            $st->execute([$title, $msg, $tone, $isVis, $now, $now]);
+            $id = (int)$pdo->lastInsertId();
+        }
+        $pushed = 0;
+        if ($sendPush && $isVis === 1) {
+            try {
+                $pushed = broadcast_announcement_push($pdo, $title, $msg, $dataDir);
+                $pdo->prepare('UPDATE trivia_announcements SET pushed_at=?, pushed_count=? WHERE id=?')->execute([$now, $pushed, $id]);
+            } catch (Throwable $e) { /* best-effort broadcast */ }
+        }
+        out(['ok' => true, 'id' => $id, 'pushed' => $pushed]);
+    }
+    if ($action === 'admin_announcement_toggle') {
+        $b = body();
+        $id = (int)($b['id'] ?? 0);
+        if ($id <= 0) fail('Bad announcement id');
+        $isVis = !empty($b['isVisible']) ? 1 : 0;
+        $pdo->prepare('UPDATE trivia_announcements SET is_visible=?, updated_at=? WHERE id=?')->execute([$isVis, time(), $id]);
+        out(['ok' => true, 'isVisible' => $isVis === 1]);
+    }
+    if ($action === 'admin_announcement_delete') {
+        $id = (int)(body()['id'] ?? 0);
+        if ($id <= 0) fail('Bad announcement id');
+        $pdo->prepare('DELETE FROM trivia_announcement_dismissals WHERE announcement_id=?')->execute([$id]);
+        $pdo->prepare('DELETE FROM trivia_announcements WHERE id=?')->execute([$id]);
+        out(['ok' => true]);
+    }
+    if ($action === 'admin_announcement_push') {
+        $id = (int)(body()['id'] ?? 0);
+        if ($id <= 0) fail('Bad announcement id');
+        $st = $pdo->prepare('SELECT * FROM trivia_announcements WHERE id=?');
+        $st->execute([$id]);
+        $row = $st->fetch();
+        if (!$row) fail('Announcement not found', 404);
+        $pushed = 0;
+        try {
+            $pushed = broadcast_announcement_push($pdo, (string)$row['title'], (string)$row['body'], $dataDir);
+            $pdo->prepare('UPDATE trivia_announcements SET pushed_at=?, pushed_count=? WHERE id=?')->execute([time(), $pushed, $id]);
+        } catch (Throwable $e) { /* best-effort */ }
+        out(['ok' => true, 'pushed' => $pushed]);
     }
     if ($action === 'admin_analytics') {
         $now = time(); $d1 = $now - 86400; $d7 = $now - 7 * 86400;
@@ -1886,6 +2010,32 @@ if ($action === 'set_preferences') {
         $pdo->prepare('UPDATE trivia_users SET ' . implode(',', $fields) . ' WHERE id=?')->execute($vals);
     }
     out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
+}
+
+if ($action === 'announcements') {
+    $st = $pdo->prepare("SELECT a.id, a.title, a.body, a.tone, a.created_at
+        FROM trivia_announcements a
+        LEFT JOIN trivia_announcement_dismissals d ON d.announcement_id=a.id AND d.user_id=?
+        WHERE a.is_visible=1 AND d.announcement_id IS NULL
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT 10");
+    $st->execute([$uid]);
+    $rows = array_map(fn($r) => [
+        'id' => (int)$r['id'],
+        'title' => (string)$r['title'],
+        'body' => (string)$r['body'],
+        'tone' => (string)($r['tone'] ?: 'aurora'),
+        'createdAt' => (int)$r['created_at'],
+    ], $st->fetchAll());
+    out(['announcements' => $rows]);
+}
+
+if ($action === 'dismiss_announcement') {
+    $id = (int)(body()['id'] ?? 0);
+    if ($id <= 0) fail('Bad announcement id');
+    $pdo->prepare('INSERT OR REPLACE INTO trivia_announcement_dismissals (user_id, announcement_id, dismissed_at) VALUES (?,?,?)')
+        ->execute([$uid, $id, time()]);
+    out(['ok' => true]);
 }
 
 if ($action === 'notifications_clear') {

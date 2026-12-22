@@ -235,7 +235,7 @@ export default function NeoView(P: ViewProps) {
               <PlayerAvatar src={user.avatar} name={user.name} online={user.online} className="w-16 h-16 ring-4 ring-amber-400/40" dotSize="h-3.5 w-3.5" />
               <h2 className="mt-3 text-2xl font-black">Hey {user.name.split(' ')[0]} 👋</h2>
               <div className="mt-1.5 flex items-center justify-center gap-2 flex-wrap">
-                {user.rank && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-xs font-bold">{user.rank.badge} {user.rank.title}</span>}
+                {user.rank && <span className="px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-xs font-bold"><span className="mr-1 text-[10px] leading-none">{user.rank.badge}</span>{user.rank.title}</span>}
                 <button onClick={() => setPanel('state')} className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-bold hover:bg-white/15">
                   🇳🇬 {user.state || 'Pick State'}
                 </button>

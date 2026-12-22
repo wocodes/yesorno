@@ -240,7 +240,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
           <div className="flex items-center justify-between border-b border-white/10 px-3.5 pb-2.5">
             <div>
               <div className="text-sm font-black">🔔 Notifications</div>
-              <div className="text-[10px] text-white/40">Friend requests, prizes & payouts</div>
+              <div className="text-[10px] text-white/40">Friend requests, prizes & updates</div>
             </div>
             <div className="flex items-center gap-2">
               {loading && <span className="animate-pulse text-[10px] text-amber-300">Updating…</span>}
@@ -404,13 +404,26 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               <>
                 <Section>Updates</Section>
                 <div className="grid gap-1.5">
-                  {data.alerts.map(row => (
-                    <div key={row.id} className={`rounded-2xl bg-white/5 p-2.5 ${row.read ? 'opacity-65' : ''}`}>
-                      <div className="text-xs font-bold">{row.title}</div>
-                      <div className="mt-0.5 text-[10px] leading-relaxed text-white/55">{row.body}</div>
-                      <div className="mt-1 text-[9px] text-white/30">{timeAgo(row.sent_at)}</div>
-                    </div>
-                  ))}
+                  {data.alerts.map(row => {
+                    const isAnnouncement = row.kind === 'announcement';
+                    return (
+                      <div
+                        key={row.id}
+                        className={`rounded-2xl p-2.5 ${isAnnouncement ? 'border border-[#7C5CFF]/30 bg-gradient-to-br from-[#7C5CFF]/15 via-[#120D2D]/60 to-[#2EE6A6]/10' : 'bg-white/5'} ${row.read ? 'opacity-65' : ''}`}
+                      >
+                        <div className="flex items-start gap-2">
+                          {isAnnouncement && (
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-xs text-[#140E2E]" aria-hidden="true">📣</span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold">{row.title}</div>
+                            <div className="mt-0.5 text-[10px] leading-relaxed text-white/55">{row.body}</div>
+                            <div className="mt-1 text-[9px] text-white/30">{timeAgo(row.sent_at)}</div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )}

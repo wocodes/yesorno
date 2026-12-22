@@ -525,13 +525,13 @@ export default function V2View(P: ViewProps) {
 
   // Auto-read question aloud when enabled in Settings
   useEffect(() => {
-    if (!q || result || !P.readAloudOn) { stopReading(); return; }
+    if (!q || result || run?.checkpoint || !P.readAloudOn) { stopReading(); return; }
     speakTextAloud(q.text);
     return () => stopReading();
-  }, [q?.id, q?.text, result, P.readAloudOn]);
+  }, [q?.id, q?.text, result, P.readAloudOn, run?.checkpoint]);
 
   useEffect(() => {
-    if (!q || !run || result || run.paused || left <= 0 || left > 5) {
+    if (!q || !run || result || run.paused || run.checkpoint || left <= 0 || left > 5) {
       lastBeatRef.current = -1;
       return;
     }
@@ -614,7 +614,7 @@ export default function V2View(P: ViewProps) {
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
 
   const showLanding = !user || previewLanding;
-  const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && left > 0 && left <= 10;
+  const isUrgent = !showLanding && !!user && !!q && !!run && !result && !run.paused && !run.checkpoint && left > 0 && left <= 10;
   const isCritical = isUrgent && left <= 5;
   const activeCombo = result?.correct ? (result.combo ?? 1) : (run?.combo ?? 0);
 
@@ -842,7 +842,7 @@ export default function V2View(P: ViewProps) {
             <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
               <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</span>
               <div className="flex items-center gap-1.5">
-                {user.rank && <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[11px] font-bold">{user.rank.badge} {user.rank.title}</span>}
+                {user.rank && <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[11px] font-bold"><span className="mr-1 text-[9px] leading-none">{user.rank.badge}</span>{user.rank.title}</span>}
                 {ng ? (
                   <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
                 ) : (
@@ -1037,6 +1037,17 @@ export default function V2View(P: ViewProps) {
 
             {/* QUESTION STATE */}
             {!result && (
+              run.checkpoint ? (
+                <div className="mt-4">
+                  <CheckpointCard
+                    checkpoint={run.checkpoint}
+                    busy={busy}
+                    onBank={() => checkpointChoice('bank')}
+                    onPush={() => checkpointChoice('push')}
+                    neo
+                  />
+                </div>
+              ) : (
               <>
                 <div className="relative mt-3.5 flex items-center gap-3">
                   <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF5252] v2-timer-thump drop-shadow-[0_0_8px_rgba(255,64,64,.85)]' : 'text-[#2EE6A6]'}`}>
@@ -1129,6 +1140,7 @@ export default function V2View(P: ViewProps) {
                   </div>
                 </div>
               </>
+              )
             )}
 
             {/* CORRECT ANSWER STATE */}
@@ -1239,10 +1251,27 @@ export default function V2View(P: ViewProps) {
                   </div>
                 )}
 
+                {result.state.status !== 'active' && (
+                  <div className="mt-4">
+                    <RunRecap
+                      run={result.state}
+                      user={result.state.user}
+                      champion={!!result.champion}
+                      onPlayAgain={() => { tap(15); start(); }}
+                      onShare={shareRun}
+                      onMenu={() => { setRun(null); setResult(null); }}
+                      busy={busy}
+                      neo
+                    />
+                  </div>
+                )}
+
                 <div className="mt-auto pt-5">
-                  <button disabled={busy} onClick={() => { tap(10); next(); }} className="w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
-                    {busy ? 'Loading…' : 'Next question ▶'}
-                  </button>
+                  {!result.state.checkpoint && result.state.status === 'active' && (
+                    <button disabled={busy} onClick={() => { tap(10); next(); }} className="w-full min-h-[56px] rounded-[18px] v2-btn-gold font-extrabold text-base active:scale-95 transition">
+                      {busy ? 'Loading…' : 'Next question ▶'}
+                    </button>
+                  )}
                   <div className="mt-3 flex justify-between text-xs font-bold text-[#A69FC9]">
                     <button onClick={shareRun} className="inline-flex items-center gap-1.5 hover:text-white"><Share2 className="w-3.5 h-3.5" />Share</button>
                     {q.id && <button onClick={() => reportQuestion(q.id!)} className="inline-flex items-center gap-1.5 hover:text-white"><Flag className="w-3.5 h-3.5" />Report</button>}

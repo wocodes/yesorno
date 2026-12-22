@@ -158,10 +158,16 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
             <PlayerAvatar src={profile.avatar} name={name} online={profile.online} className="h-16 w-16" dotSize="h-3 w-3" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="truncate text-xl font-black">{isoToFlag(profile.countryCode)} {name}</h4>
+                <h4 className="flex min-w-0 items-center gap-1.5 text-xl font-black">
+                  <span className="truncate">{name}</span>
+                  <span className="shrink-0 text-[11px] leading-none opacity-85" aria-label={country.name}>{isoToFlag(profile.countryCode)}</span>
+                </h4>
                 {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
               </div>
-              <p className="mt-0.5 text-xs font-bold text-amber-300">{profile.rank?.badge ?? '🌱'} {profile.rank?.title ?? 'Player'}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-amber-300">
+                <span className="text-[10px] leading-none">{profile.rank?.badge ?? '🌱'}</span>
+                <span>{profile.rank?.title ?? 'Player'}</span>
+              </p>
               <p className="mt-0.5 text-[11px] text-white/55">
                 {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
                 {profile.state ? ` · ${profile.state}` : ` · ${country.name}`}

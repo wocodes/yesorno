@@ -39,7 +39,7 @@ function FriendRow({ friend, right }: { friend: FriendUser; right?: ReactNode })
         <div className="truncate text-sm font-bold">{friend.name}</div>
         <div className="flex items-center gap-1.5 text-[11px] text-white/50">
           <span className={friend.online ? 'text-emerald-300' : ''}>{onlineLabel(friend.online)}</span>
-          {friend.rank && <span className="truncate">· {friend.rank.badge} {friend.rank.title}</span>}
+          {friend.rank && <span className="truncate">· <span className="text-[10px] leading-none">{friend.rank.badge}</span> {friend.rank.title}</span>}
           {friend.state && <span className="truncate">· {friend.state}</span>}
         </div>
       </div>

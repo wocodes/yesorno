@@ -29,8 +29,8 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   const menuBody = (
     <div className="w-56 rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
       <div className="px-3.5 py-2 border-b border-white/10">
-        <div className="font-bold truncate flex items-center gap-1.5"><span>{country.flag}</span><span className="truncate">{user.name}</span></div>
-        {user.rank && <div className="text-[11px] text-amber-300">{user.rank.badge} {user.rank.title}</div>}
+        <div className="font-bold truncate flex items-center gap-1.5"><span className="truncate">{user.name}</span><span className="shrink-0 text-[10px] leading-none opacity-85" aria-label={country.name}>{country.flag}</span></div>
+        {user.rank && <div className="text-[11px] text-amber-300"><span className="mr-1 text-[10px] leading-none">{user.rank.badge}</span>{user.rank.title}</div>}
       </div>
 
       <button onClick={() => pick('guide')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">

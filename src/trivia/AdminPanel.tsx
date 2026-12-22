@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Wallet, Users, Activity, Play, CheckCircle2 } from 'lucide-react';
+import { Wallet, Users, Activity, Play, CheckCircle2, Megaphone, Plus, Pencil, Trash2, Send, Eye, EyeOff, Save, X } from 'lucide-react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar, PresenceDot } from './Presence';
 import { fmtLastSeen } from './PlayerProfile';
 import { getCountry, isoToFlag } from './countries';
+import { ANNOUNCEMENT_TONE_OPTIONS, AnnouncementCard, announcementTheme, announcementTone, formatAnnouncementDate } from './Announcements';
+import type { AnnouncementTone } from './Announcements';
 
 const API = '/api-trivia.php';
 
@@ -28,6 +30,7 @@ function fmtDur(sec: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
+interface AnnouncementAdminRow { id: number; title: string; body: string; tone: string; isVisible: boolean; pushedAt: number; pushedCount: number; dismissals: number; createdAt: number; updatedAt: number }
 
 async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -41,13 +44,22 @@ async function adminApi<T>(action: string, token: string, body?: unknown): Promi
 }
 
 export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser | null; token: string | null; isV2?: boolean; onClose: () => void; flash: (m: string) => void }) {
-  const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats'>('analytics');
+  const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats' | 'announcements'>('analytics');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [winners, setWinners] = useState<{ weekStart: string; weekEnd?: string; prizes: number[]; winners: Winner[] } | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [announcements, setAnnouncements] = useState<AnnouncementAdminRow[]>([]);
+  const [annFormOpen, setAnnFormOpen] = useState(false);
+  const [annEditId, setAnnEditId] = useState<number | null>(null);
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+  const [annTone, setAnnTone] = useState<AnnouncementTone>('aurora');
+  const [annVisible, setAnnVisible] = useState(true);
+  const [annSendPush, setAnnSendPush] = useState(false);
+  const [annBusy, setAnnBusy] = useState(false);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [userTab, setUserTab] = useState<'overview' | 'referrals'>('overview');
@@ -67,6 +79,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       if (t === 'winners') setWinners(await adminApi('admin_weekly', token));
       if (t === 'stats') setStats(await adminApi('admin_stats', token));
       if (t === 'analytics') setAnalytics(await adminApi('admin_analytics', token));
+      if (t === 'announcements') setAnnouncements((await adminApi<{ announcements: AnnouncementAdminRow[] }>('admin_announcements', token)).announcements);
     } catch (e: any) {
       setErr(e.message);
     }
@@ -130,6 +143,109 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
     setNudging(false);
   };
 
+  const resetAnnouncementForm = (open = false) => {
+    setAnnFormOpen(open);
+    setAnnEditId(null);
+    setAnnTitle('');
+    setAnnBody('');
+    setAnnTone('aurora');
+    setAnnVisible(true);
+    setAnnSendPush(false);
+  };
+
+  const openNewAnnouncement = () => {
+    resetAnnouncementForm(true);
+  };
+
+  const openEditAnnouncement = (announcement: AnnouncementAdminRow) => {
+    setAnnFormOpen(true);
+    setAnnEditId(announcement.id);
+    setAnnTitle(announcement.title);
+    setAnnBody(announcement.body);
+    setAnnTone(announcementTone(announcement.tone));
+    setAnnVisible(announcement.isVisible);
+    setAnnSendPush(false);
+  };
+
+  const saveAnnouncement = async () => {
+    if (!token || annBusy) return;
+    const title = annTitle.trim();
+    const body = annBody.trim();
+    if (!title || !body) {
+      flash('Add a title and message first');
+      return;
+    }
+    setAnnBusy(true);
+    try {
+      const sendPush = annSendPush && annVisible;
+      const result = await adminApi<{ ok: boolean; id: number; pushed: number }>('admin_announcement_save', token, {
+        ...(annEditId ? { id: annEditId } : {}),
+        title,
+        body,
+        tone: annTone,
+        isVisible: annVisible,
+        sendPush,
+      });
+      if (sendPush) {
+        flash(result.pushed > 0
+          ? `📣 Announcement live · push sent to ${result.pushed} device${result.pushed === 1 ? '' : 's'}`
+          : '📣 Announcement live · in-app alert sent to all players');
+      } else {
+        flash(annEditId ? 'Announcement updated' : 'Announcement saved');
+      }
+      resetAnnouncementForm(false);
+      await loadTab('announcements');
+    } catch (e: any) {
+      flash(e?.message || 'Could not save announcement');
+    }
+    setAnnBusy(false);
+  };
+
+  const toggleAnnouncementVisibility = async (announcement: AnnouncementAdminRow) => {
+    if (!token || annBusy) return;
+    setAnnBusy(true);
+    try {
+      const nextVisible = !announcement.isVisible;
+      await adminApi('admin_announcement_toggle', token, { id: announcement.id, isVisible: nextVisible });
+      setAnnouncements(previous => previous.map(item => item.id === announcement.id ? { ...item, isVisible: nextVisible } : item));
+      flash(nextVisible ? 'Announcement is visible again' : 'Announcement hidden');
+    } catch (e: any) {
+      flash(e?.message || 'Could not update announcement');
+    }
+    setAnnBusy(false);
+  };
+
+  const deleteAnnouncement = async (announcement: AnnouncementAdminRow) => {
+    if (!token || annBusy) return;
+    if (!window.confirm(`Delete "${announcement.title}"? This cannot be undone.`)) return;
+    setAnnBusy(true);
+    try {
+      await adminApi('admin_announcement_delete', token, { id: announcement.id });
+      setAnnouncements(previous => previous.filter(item => item.id !== announcement.id));
+      if (annEditId === announcement.id) resetAnnouncementForm(false);
+      flash('Announcement deleted');
+    } catch (e: any) {
+      flash(e?.message || 'Could not delete announcement');
+    }
+    setAnnBusy(false);
+  };
+
+  const pushAnnouncement = async (announcement: AnnouncementAdminRow) => {
+    if (!token || annBusy || !announcement.isVisible) return;
+    if (!window.confirm(`Send "${announcement.title}" to every player now?`)) return;
+    setAnnBusy(true);
+    try {
+      const result = await adminApi<{ ok: boolean; pushed: number }>('admin_announcement_push', token, { id: announcement.id });
+      flash(result.pushed > 0
+        ? `📣 Push sent to ${result.pushed} device${result.pushed === 1 ? '' : 's'} · in-app alert sent to all players`
+        : '📣 In-app alert sent to all players · no push devices yet');
+      await loadTab('announcements');
+    } catch (e: any) {
+      flash(e?.message || 'Could not send announcement');
+    }
+    setAnnBusy(false);
+  };
+
   return (
     <Sheet title={isV2 ? "Admin" : "🛡️ 3VIA-GO Admin"} onClose={onClose}>
       {!isAdmin ? (
@@ -144,10 +260,14 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
             <div className="flex items-center gap-3">
               <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
               <div className="min-w-0 flex-1">
-                <div className="font-black text-sm truncate">{isoToFlag(selectedUser.profile.countryCode)} {selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
+                <div className="flex min-w-0 items-center gap-1 text-sm font-black">
+                  <span className="truncate">{selectedUser.profile.name}</span>
+                  <span className="shrink-0 text-[10px] leading-none opacity-80" aria-label={getCountry(selectedUser.profile.countryCode).name}>{isoToFlag(selectedUser.profile.countryCode)}</span>
+                  {selectedUser.profile.rank?.badge && <span className="shrink-0 text-[10px] leading-none" title={selectedUser.profile.rank.title}>{selectedUser.profile.rank.badge}</span>}
+                </div>
                 <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
                 <div className="text-[11px] text-amber-300 mt-0.5">
-                  {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · ${isoToFlag(selectedUser.profile.countryCode)} ${selectedUser.profile.state}` : ` · ${getCountry(selectedUser.profile.countryCode).name}`} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
+                  {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · ${selectedUser.profile.state}` : ` · ${getCountry(selectedUser.profile.countryCode).name}`} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
                 </div>
                 <div className="text-[11px] mt-0.5">
                   {selectedUser.profile.online
@@ -272,7 +392,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       ) : (
         <div>
           <div className={`grid grid-cols-3 gap-2 mb-4 text-xs font-bold`}>
-            {([['analytics', isV2 ? 'Overview' : '📊 Analytics'], ['payouts', isV2 ? 'Payouts' : '💰 Payouts'], ['reports', isV2 ? 'Reports' : '🚩 Reports'], ['feedback', isV2 ? 'Feedback' : '💬 Feedback'], ['winners', isV2 ? 'Winners' : '🏆 Winners'], ['stats', isV2 ? 'Bank' : '📚 Bank']] as const).map(([id, label]) => (
+            {([['analytics', isV2 ? 'Overview' : '📊 Analytics'], ['payouts', isV2 ? 'Payouts' : '💰 Payouts'], ['reports', isV2 ? 'Reports' : '🚩 Reports'], ['feedback', isV2 ? 'Feedback' : '💬 Feedback'], ['winners', isV2 ? 'Winners' : '🏆 Winners'], ['stats', isV2 ? 'Bank' : '📚 Bank'], ['announcements', isV2 ? 'Announce' : '📣 Announce']] as const).map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-[14px] transition ${
                 tab === id
                   ? (isV2 ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold shadow-md shadow-amber-500/20' : 'bg-amber-400 text-slate-900')
@@ -347,7 +467,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   {analytics.users.map(u => (
                     <div key={u.id} className="rounded-xl bg-white/5 px-3 py-2">
                       <div className="flex justify-between items-center gap-2">
-                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{isoToFlag(u.countryCode)} {u.name}{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
+                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name} <span className="align-middle text-[10px] leading-none opacity-75" aria-label={getCountry(u.countryCode).name}>{isoToFlag(u.countryCode)}</span>{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
                         <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
                       </div>
                       <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d · {u.online ? 'Online now' : fmtLastSeen(u.last_seen)}</div>
@@ -444,6 +564,212 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {tab === 'announcements' && (
+            <div className="grid gap-3 text-xs">
+              <div className="relative overflow-hidden rounded-[22px] border border-white/10 bg-gradient-to-br from-[#1A123F] via-[#120D2D] to-[#0D0A24] p-4">
+                <div className="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full bg-[#7C5CFF]/30 blur-3xl" />
+                <div className="pointer-events-none absolute -bottom-16 -left-10 h-32 w-32 rounded-full bg-[#2EE6A6]/20 blur-3xl" />
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[15px] bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20">
+                      <Megaphone className="h-4 w-4" strokeWidth={2.4} />
+                    </span>
+                    <div>
+                      <div className="text-[10px] font-black uppercase tracking-[.18em] text-[#CDBFFF]">Broadcast</div>
+                      <div className="mt-0.5 text-base font-black text-white">Announcements</div>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-white/50">Share news, rewards and updates with every player in a sleek aurora popup.</p>
+                    </div>
+                  </div>
+                  {!annFormOpen && (
+                    <button type="button" onClick={openNewAnnouncement} className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] px-3 text-[11px] font-extrabold text-[#140E2E] shadow-md shadow-amber-500/20 active:scale-95 transition">
+                      <Plus className="h-3.5 w-3.5" /> New
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {annFormOpen && (
+                <div className="grid gap-3 rounded-[20px] border border-white/10 bg-white/[0.045] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-black text-white">{annEditId ? 'Edit announcement' : 'New announcement'}</div>
+                    <button type="button" onClick={() => resetAnnouncementForm(false)} aria-label="Close announcement editor" className="grid h-8 w-8 place-items-center rounded-full bg-white/5 text-white/45 hover:bg-white/10 hover:text-white">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div>
+                    <label htmlFor="ann-title" className="mb-1 block text-[10px] font-black uppercase tracking-[.14em] text-white/45">Title</label>
+                    <input
+                      id="ann-title"
+                      value={annTitle}
+                      onChange={event => setAnnTitle(event.target.value)}
+                      maxLength={140}
+                      placeholder="e.g. ₦5,000 Weekly Prize Week!"
+                      className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0B081E]/80 px-3 text-sm font-semibold text-white placeholder:text-white/25 outline-none focus:border-[#FFC832]/60"
+                    />
+                    <div className="mt-1 text-right text-[9px] text-white/30">{annTitle.length}/140</div>
+                  </div>
+                  <div>
+                    <label htmlFor="ann-body" className="mb-1 block text-[10px] font-black uppercase tracking-[.14em] text-white/45">Message</label>
+                    <textarea
+                      id="ann-body"
+                      value={annBody}
+                      onChange={event => setAnnBody(event.target.value)}
+                      maxLength={1200}
+                      rows={4}
+                      placeholder="Write a clear, friendly message… Supports **bold** and *italic*."
+                      className="w-full resize-y rounded-xl border border-white/10 bg-[#0B081E]/80 px-3 py-2.5 text-sm font-medium leading-relaxed text-white placeholder:text-white/25 outline-none focus:border-[#FFC832]/60"
+                    />
+                    <div className="mt-1 text-right text-[9px] text-white/30">{annBody.length}/1200</div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-black uppercase tracking-[.14em] text-white/45">Aurora tone</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {ANNOUNCEMENT_TONE_OPTIONS.map(option => {
+                        const theme = announcementTheme(option.value);
+                        const selected = annTone === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setAnnTone(option.value)}
+                            aria-pressed={selected}
+                            className="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition active:scale-[.98]"
+                            style={{
+                              borderColor: selected ? theme.border : 'rgba(255,255,255,.08)',
+                              background: selected ? 'rgba(255,255,255,.09)' : 'rgba(255,255,255,.025)',
+                            }}
+                          >
+                            <span className="h-6 w-6 shrink-0 rounded-full shadow-inner" style={{ background: theme.swatch }} />
+                            <span className="min-w-0">
+                              <span className="block text-[11px] font-extrabold text-white">{option.label}</span>
+                              <span className="block truncate text-[9px] text-white/40">{option.hint}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={annVisible}
+                      onClick={() => {
+                        const next = !annVisible;
+                        setAnnVisible(next);
+                        if (!next) setAnnSendPush(false);
+                      }}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition ${annVisible ? 'border-emerald-400/25 bg-emerald-400/10' : 'border-white/10 bg-white/[0.025]'}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {annVisible ? <Eye className="h-4 w-4 text-emerald-300" /> : <EyeOff className="h-4 w-4 text-white/40" />}
+                        <span>
+                          <span className="block text-[11px] font-bold text-white">Visible in app</span>
+                          <span className="block text-[9px] text-white/40">Players see it as an aurora popup until dismissed.</span>
+                        </span>
+                      </span>
+                      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${annVisible ? 'bg-emerald-400' : 'bg-white/15'}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${annVisible ? 'left-[18px]' : 'left-0.5'}`} />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={annSendPush && annVisible}
+                      disabled={!annVisible}
+                      onClick={() => setAnnSendPush(previous => !previous)}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-45 ${annSendPush && annVisible ? 'border-[#FFC832]/30 bg-[#FFC832]/10' : 'border-white/10 bg-white/[0.025]'}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Send className={`h-4 w-4 ${annSendPush && annVisible ? 'text-[#FFC832]' : 'text-white/40'}`} />
+                        <span>
+                          <span className="block text-[11px] font-bold text-white">Send push notification</span>
+                          <span className="block text-[9px] text-white/40">{annVisible ? 'Also sends a push + bell alert to all players.' : 'Make the announcement visible to enable push.'}</span>
+                        </span>
+                      </span>
+                      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${annSendPush && annVisible ? 'bg-[#FFC832]' : 'bg-white/15'}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${annSendPush && annVisible ? 'left-[18px]' : 'left-0.5'}`} />
+                      </span>
+                    </button>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-black uppercase tracking-[.14em] text-white/45">Live preview</div>
+                    <AnnouncementCard
+                      announcement={{
+                        id: annEditId ?? 0,
+                        title: annTitle.trim() || 'Your announcement title',
+                        body: annBody.trim() || 'Your message will appear here with the same aurora glow players see in the app.',
+                        tone: annTone,
+                        createdAt: Math.floor(Date.now() / 1000),
+                      }}
+                      compact
+                      preview
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={annBusy || !annTitle.trim() || !annBody.trim()} onClick={() => void saveAnnouncement()} className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-xs font-extrabold text-[#140E2E] shadow-md shadow-amber-500/20 disabled:opacity-45 active:scale-[.99] transition">
+                      <Save className="h-4 w-4" />{annBusy ? 'Saving…' : annEditId ? 'Save changes' : 'Publish announcement'}
+                    </button>
+                    <button type="button" disabled={annBusy} onClick={() => resetAnnouncementForm(false)} className="min-h-[44px] rounded-xl bg-white/10 px-4 text-xs font-bold text-white/70 hover:bg-white/15">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {announcements.length === 0 && !annFormOpen ? (
+                <div className="rounded-[20px] border border-dashed border-white/10 bg-white/[0.025] px-4 py-8 text-center">
+                  <div className="text-2xl">📣</div>
+                  <div className="mt-1 text-sm font-black text-white/85">No announcements yet</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-white/45">Create one to share news, milestones or rewards with every player.</p>
+                </div>
+              ) : announcements.length > 0 && (
+                <div className="grid gap-2">
+                  {announcements.map(announcement => {
+                    const theme = announcementTheme(announcement.tone);
+                    return (
+                      <div key={announcement.id} className={`rounded-[18px] border p-3.5 ${announcement.isVisible ? 'border-white/10 bg-white/[0.055]' : 'border-white/5 bg-white/[0.025]'}`}>
+                        <div className="flex items-start gap-2.5">
+                          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl text-[#0B071C]" style={{ background: theme.swatch, boxShadow: `0 8px 20px ${theme.glowA}` }}>
+                            <Megaphone className="h-3.5 w-3.5" strokeWidth={2.4} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-sm font-black text-white">{announcement.title}</span>
+                              <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${announcement.isVisible ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/10 text-white/45'}`}>{announcement.isVisible ? 'Visible' : 'Hidden'}</span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-[11px] leading-relaxed text-white/55">{announcement.body}</p>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-white/35">
+                              <span>{formatAnnouncementDate(announcement.createdAt)}</span>
+                              <span>· {announcement.dismissals} dismissed</span>
+                              {announcement.pushedAt > 0 && (
+                                <span>· {announcement.pushedCount > 0 ? `pushed ${announcement.pushedCount} device${announcement.pushedCount === 1 ? '' : 's'}` : 'alert sent'}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <button type="button" disabled={annBusy} onClick={() => openEditAnnouncement(announcement)} className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[10px] font-bold text-white/75 hover:bg-white/15 disabled:opacity-40">
+                            <Pencil className="h-3 w-3" /> Edit
+                          </button>
+                          <button type="button" disabled={annBusy} onClick={() => void toggleAnnouncementVisibility(announcement)} className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[10px] font-bold text-white/75 hover:bg-white/15 disabled:opacity-40">
+                            {announcement.isVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />} {announcement.isVisible ? 'Hide' : 'Show'}
+                          </button>
+                          <button type="button" disabled={annBusy || !announcement.isVisible} title={!announcement.isVisible ? 'Make visible before pushing' : 'Send push to all players'} onClick={() => void pushAnnouncement(announcement)} className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#FFC832]/15 px-2.5 text-[10px] font-bold text-[#FFD966] hover:bg-[#FFC832]/25 disabled:opacity-35">
+                            <Send className="h-3 w-3" /> Push
+                          </button>
+                          <button type="button" disabled={annBusy} onClick={() => void deleteAnnouncement(announcement)} className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-red-500/15 px-2.5 text-[10px] font-bold text-red-300 hover:bg-red-500/25 disabled:opacity-40">
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

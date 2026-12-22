@@ -6,6 +6,7 @@ import { AvatarMenu, SettingsSheet } from './UserMenu';
 import { NotificationBell } from './Notifications';
 import { ReturnNudge } from './ReturnNudge';
 import { WeeklyWinnersModal } from './WeeklyWinners';
+import { AnnouncementsModal } from './Announcements';
 import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
 import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
@@ -419,6 +420,7 @@ export default function TriviaApp() {
   };
 
   const lifeline = async (type: 'fifty' | 'skip' | 'freeze') => {
+    if (busy || result || run?.checkpoint) return;
     play('lifeline');
     setBusy(true);
     try { applyState(await api<RunState>('lifeline', { token, body: { type } })); }
@@ -427,7 +429,7 @@ export default function TriviaApp() {
   };
 
   const next = async () => {
-    if (!result || busy) return;
+    if (!result || busy || result.state.checkpoint || run?.checkpoint) return;
     if (result.state.status !== 'active') { applyState({ ...result.state, question: undefined }); return; }
     setBusy(true);
     try { applyState(await api<RunState>('start', { token, body: {} })); }
@@ -497,6 +499,12 @@ export default function TriviaApp() {
           enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep && Boolean(user?.onboarded)}
         />
       )}
+      <AnnouncementsModal
+        token={token}
+        user={user}
+        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep && Boolean(user?.onboarded)}
+        flash={flash}
+      />
       {user && token && (!user.onboarded || prefsStep) && (
         <GlobalOnboardingModal
           token={token}
