@@ -6,6 +6,7 @@ import { PlayerAvatar } from './Presence';
 import { play } from './sound';
 import { speakHost } from './voice';
 import { GoldCoin } from './CoinIcon';
+import { isNigeria } from './countries';
 
 export interface IncomingDuelInvite {
   code: string;
@@ -32,15 +33,18 @@ const INVITE_CSS = `
 
 export function LiveDuelIncoming({
   token,
+  countryCode,
   busyPlaying,
   onAccept,
   flash,
 }: {
   token: string | null;
+  countryCode?: string;
   busyPlaying: boolean;
   onAccept: (code: string) => void;
   flash: (m: string) => void;
 }) {
+  const ng = isNigeria(countryCode);
   const [invite, setInvite] = useState<IncomingDuelInvite | null>(null);
   const [dismissedCode, setDismissedCode] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -120,7 +124,7 @@ export function LiveDuelIncoming({
               ⚔️ {invite.challenger.name} wants to duel!
             </div>
             <div className="text-[10px] font-bold text-[#FFC832] truncate">
-              {invite.category} · 🪙{invite.prizeCoins}{invite.playingAs ? ` · As ${invite.playingAs.name}` : ''}
+              {invite.category} · {ng ? `🪙${invite.prizeCoins}` : `⭐${invite.prizeCoins} pts`}{invite.playingAs ? ` · As ${invite.playingAs.name}` : ''}
             </div>
           </div>
           <button
@@ -183,7 +187,9 @@ export function LiveDuelIncoming({
 
           <div className="rounded-[18px] bg-gradient-to-r from-[#FFD447] to-[#FFA62E] p-3 text-[#140E2E]">
             <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">Instant Reward</div>
-            <div className="v2-font-disp text-xl font-extrabold inline-flex items-center justify-center gap-1.5">🏆 Winner gets <GoldCoin className="w-5 h-5" />{invite.prizeCoins} coins</div>
+            <div className="v2-font-disp text-xl font-extrabold inline-flex items-center justify-center gap-1.5">
+              {ng ? <>🏆 Winner gets <GoldCoin className="w-5 h-5" />{invite.prizeCoins} coins</> : <>🏆 Winner gets ⭐ {invite.prizeCoins} points</>}
+            </div>
           </div>
 
           <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#A69FC9]">

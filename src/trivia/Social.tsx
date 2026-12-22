@@ -10,13 +10,14 @@ import type { DuelTarget } from './Duel';
 import { useUIV2 } from './motion';
 import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
 import { GoldCoin } from './CoinIcon';
+import { getCountry, isNigeria, isoToFlag } from './countries';
 
 const SITE = typeof window !== 'undefined' && window.location.hostname.includes('3viago.com')
   ? 'https://3viago.com/'
   : 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; online?: boolean; rank?: { title: string; badge: string }; friendStatus?: string }
+interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; countryCode?: string; online?: boolean; rank?: { title: string; badge: string }; friendStatus?: string }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -49,18 +50,23 @@ function RankDelta({ delta }: { delta?: number }) {
   );
 }
 
-export function LeaderboardSheet({ onClose, token, currentUserId, currentUserName, isV2, onPlay, flash, onChallenge }: {
+export function LeaderboardSheet({ onClose, token, currentUserId, currentUserName, currentUserCountry, isV2, onPlay, flash, onChallenge }: {
   onClose: () => void;
   token?: string | null;
   currentUserId?: string;
   currentUserName?: string;
+  currentUserCountry?: string;
   isV2?: boolean;
   onPlay?: () => void;
   flash?: (m: string) => void;
   onChallenge?: (target: DuelTarget) => void;
 }) {
   const v2 = useUIV2();
+  const ng = isNigeria(currentUserCountry);
+  const myCountry = getCountry(currentUserCountry);
+  const unit = ng ? 'coins' : 'pts';
   const [period, setPeriod] = useState<'week' | 'all' | 'states'>('week');
+  const [scope, setScope] = useState<'country' | 'global'>('country');
   const [rows, setRows] = useState<Leader[]>([]);
   const [prizes, setPrizes] = useState<number[]>([]);
   const [endsAt, setEndsAt] = useState<number | undefined>();
@@ -72,15 +78,15 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
   const [profileId, setProfileId] = useState<string | null>(null);
   const left = useCountdown(endsAt);
 
-  const loadLeaders = useCallback(async (p: 'week' | 'all' | 'states', isManual = false) => {
+  const loadLeaders = useCallback(async (p: 'week' | 'all' | 'states', s: 'country' | 'global', isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const r = await api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number; myWeeklyReferrals?: number }>(`leaderboard&period=${p}`, { token });
+      const r = await api<{ leaders: Leader[]; prizes?: number[]; endsAt?: number; myWeeklyReferrals?: number }>(`leaderboard&period=${p}&scope=${s}`, { token });
       const list = r.leaders || [];
 
       // Compare against previous stored ranks to compute green ▲ / red ▼ last-move arrows
-      const rankKey = `3via_lb_ranks_${p}`;
-      const deltaKey = `3via_lb_deltas_${p}`;
+      const rankKey = `3via_lb_ranks_${p}_${s}`;
+      const deltaKey = `3via_lb_deltas_${p}_${s}`;
       let prevRanks: Record<string, number> = {};
       let lastDeltas: Record<string, number> = {};
       try {
@@ -125,24 +131,46 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
 
   useEffect(() => {
     setLoading(true);
-    void loadLeaders(period, false);
+    void loadLeaders(period, scope, false);
     const poll = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadLeaders(period, false);
+      if (document.visibilityState === 'visible') void loadLeaders(period, scope, false);
     }, 15000);
     return () => clearInterval(poll);
-  }, [period, loadLeaders]);
+  }, [period, scope, loadLeaders]);
+
+  const periodTabs = ng
+    ? ([['week', 'This week'], ['states', '🇳🇬 States'], ['all', 'All time']] as const)
+    : ([['week', 'This week'], ['all', 'All time']] as const);
 
   return (
     <Sheet title="Leaderboard" onClose={onClose}>
+      {period !== 'states' && (
+        <div className="mb-2.5 inline-flex w-full rounded-xl bg-white/[0.06] p-1 border border-white/10">
+          <button
+            type="button"
+            onClick={() => setScope('country')}
+            className={`flex-1 min-h-[34px] rounded-lg text-xs font-extrabold transition ${scope === 'country' ? 'bg-white/15 text-white shadow' : 'text-white/55 hover:text-white/80'}`}
+          >
+            {myCountry.flag} {myCountry.name}
+          </button>
+          <button
+            type="button"
+            onClick={() => setScope('global')}
+            className={`flex-1 min-h-[34px] rounded-lg text-xs font-extrabold transition ${scope === 'global' ? 'bg-white/15 text-white shadow' : 'text-white/55 hover:text-white/80'}`}
+          >
+            🌍 Global
+          </button>
+        </div>
+      )}
       <div className="flex items-center gap-1.5 mb-3">
-        <div className="grid grid-cols-3 gap-1.5 flex-1">
-          {([['week', 'This week'], ['states', '🇳🇬 States'], ['all', 'All time']] as const).map(([p, label]) => (
+        <div className={`grid ${ng ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 flex-1`}>
+          {periodTabs.map(([p, label]) => (
             <button key={p} onClick={() => setPeriod(p)} className={`min-h-[40px] rounded-xl text-xs font-bold transition ${period === p ? 'bg-amber-400 text-slate-900' : 'bg-white/10'}`}>{label}</button>
           ))}
         </div>
         <button
           type="button"
-          onClick={() => void loadLeaders(period, true)}
+          onClick={() => void loadLeaders(period, scope, true)}
           disabled={refreshing}
           aria-label="Refresh leaderboard"
           title="Refresh rankings"
@@ -151,7 +179,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
           <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
       </div>
-      {period === 'week' && prizes.length > 0 && (
+      {period === 'week' && ng && scope === 'country' && prizes.length > 0 && (
         <div className="mb-2.5 grid gap-1.5">
           <p className="text-xs text-amber-300">🎁 Top {prizes.length} win airtime: {prizes.map((p, i) => `${['🥇', '🥈', '🥉'][i] || i + 1}₦${p.toLocaleString()}`).join('  ')} · resets in {left}</p>
           {token && myWeeklyRefs !== null && (
@@ -205,17 +233,17 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                           <span className="font-bold text-sm truncate">{l.name}</span>
                         ) : (
                           <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
-                            {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                            <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
                           </button>
                         )}
                         {period !== 'states' && l.id && l.id !== currentUserId && (
                           <FriendButton token={token} userId={l.id} name={shortPlayerName(l.name)} status={l.friendStatus} flash={flash ?? (() => undefined)} />
                         )}
                       </div>
-                      <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} coins`}</div>
+                      <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} ${unit}`}</div>
                     </div>
                   </div>
-                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <><GoldCoin className="w-4 h-4" />{(l.score ?? 0).toLocaleString()}</>}</span>
+                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && ng && scope === 'country' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <>{ng ? <GoldCoin className="w-4 h-4" /> : '⭐'}{(l.score ?? 0).toLocaleString()}</>}</span>
                 </motion.div>
               );
             }
@@ -239,7 +267,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                         <span className="truncate font-semibold">{l.name}</span>
                       ) : (
                         <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
-                          {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
+                          <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''} <span className="text-[10px] text-white/30">›</span>
                         </button>
                       )}
                       {period !== 'states' && l.id && l.id !== currentUserId && (
@@ -267,7 +295,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                     <span>{me ? (period === 'all' ? `L${me.best_level}` : (me.score ?? 0).toLocaleString()) : '—'}</span>
                   </div>
                   <div className="relative z-10 text-xs font-bold opacity-85 mt-1">
-                    {gap && above && period === 'week' ? `${gap.toLocaleString()} more coins to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1! Defend your lead.' : 'Play a run to climb higher!'}
+                    {gap && above && period === 'week' ? `${gap.toLocaleString()} more ${unit} to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1! Defend your lead.' : 'Play a run to climb higher!'}
                   </div>
                 </div>
                 {onPlay && <button onClick={onPlay} className="mt-2.5 w-full min-h-[48px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Play to climb</button>}
@@ -291,7 +319,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                   aria-label={`View ${shortPlayerName(l.name)}'s profile`}
                   title="View profile"
                 >
-                  {shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''}
+                  <span className="mr-1">{isoToFlag(l.countryCode)}</span>{shortPlayerName(l.name)}{l.rank ? ` ${l.rank.badge}` : ''}
                   <span className="ml-0.5 text-[10px] text-white/25" aria-hidden="true">›</span>
                 </button>
               )}
@@ -314,7 +342,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
               <div className="text-[11px] text-white/50 truncate">{l.rank?.title}{l.state ? ` · ${l.state}` : ''}</div>
             )}
           </div>
-          <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `🪙${l.score}`}</span>
+          <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `${ng ? '🪙' : '⭐'}${l.score}`}</span>
         </div>
       ))}
       {profileId && (
@@ -345,26 +373,32 @@ export async function shareText(text: string, url: string, file?: File) {
 }
 
 export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user: TUser; isV2?: boolean; onOpenPromo?: () => void; onClose: () => void; flash: (m: string) => void }) {
+  const ng = isNigeria(user.countryCode);
+  const unit = ng ? 'coins' : 'points';
   const link = inviteLink(user);
-  const msg = `🧠 Join me on 3VIA-GO, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`;
+  const msg = ng
+    ? `🧠 Join me on 3VIA-GO, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`
+    : `🧠 Join me on 3VIA-GO, fast-paced global trivia! Answer questions, earn points, and climb the leaderboards. Sign up with my link and we both get 100 points.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
   const copy = async () => { try { await navigator.clipboard.writeText(link); flash('Link copied!'); } catch { flash(link); } };
-  const waMsg = `I dey play 3VIA-GO and winning airtime. You fit beat me? ${link}`;
+  const waMsg = ng
+    ? `I dey play 3VIA-GO and winning airtime. You fit beat me? ${link}`
+    : `I'm playing 3VIA-GO trivia! Think you can beat my score? ${link}`;
   if (isV2) {
     return (
       <Sheet title="Invite friends" onClose={onClose}>
         <div className="relative overflow-hidden p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
           <Gift className="pointer-events-none absolute -right-4 -bottom-4 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
-          <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 100 coins.<br />So does your friend.</div>
-          <p className="mt-2 text-xs font-bold opacity-85">Paid when they answer 3 questions correctly.</p>
+          <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 100 {unit}.<br />So does your friend.</div>
+          <p className="mt-2 text-xs font-bold opacity-85">Awarded when they answer 3 questions correctly.</p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referrals}</div><div className="text-xs text-[#A69FC9]">Friends joined</div></div>
-          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referralCoins.toLocaleString()}</div><div className="text-xs text-[#A69FC9]">Coins earned</div></div>
+          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referralCoins.toLocaleString()}</div><div className="text-xs text-[#A69FC9]">{ng ? 'Coins earned' : 'Points earned'}</div></div>
         </div>
         <div className="mt-3 rounded-[18px] bg-white/[0.06] border border-white/10 p-4">
           <div className="text-[11px] font-bold text-[#A69FC9] mb-1">Your message</div>
-          <div className="text-sm font-bold leading-snug">I dey play 3VIA-GO and winning airtime. You fit beat me?</div>
+          <div className="text-sm font-bold leading-snug">{ng ? 'I dey play 3VIA-GO and winning airtime. You fit beat me?' : "I'm playing 3VIA-GO trivia! Think you can beat my score?"}</div>
           <div className="mt-2 text-xs font-semibold text-[#2EE6A6] break-all">{link}</div>
         </div>
         <p className="mt-2 text-[11px] text-[#A69FC9]">Up to 20 friends a day.</p>

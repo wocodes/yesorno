@@ -4,6 +4,7 @@ import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar, PresenceDot } from './Presence';
 import { fmtLastSeen } from './PlayerProfile';
+import { getCountry, isoToFlag } from './countries';
 
 const API = '/api-trivia.php';
 
@@ -14,10 +15,10 @@ interface Winner { id: string; email: string; name: string; score: number; onlin
 interface AnalyticsData {
   kpis: { totalUsers: number; newToday: number; newWeek: number; active24h: number; active7d: number; totalRuns: number; dailyCompleted: number; friendChallenges: number; pushSubs: number; paidNaira: number; pendingNaira: number; coinsEarned: number; coinsSpent: number; avgRating?: number; ratingCount?: number };
   activity: { id: number; user_id?: string; delta: number; reason: string; created_at: number; name: string; email: string; online?: boolean }[];
-  users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
+  users: { id: string; name: string; email: string; state: string; countryCode?: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; referredBy?: { id: string; name: string; email: string; avatar?: string; online?: boolean } | null; refPaid?: boolean; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; duels?: { played: number; won: number; lost: number; draws: number }; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; countryCode?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; referredBy?: { id: string; name: string; email: string; avatar?: string; online?: boolean } | null; refPaid?: boolean; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; duels?: { played: number; won: number; lost: number; draws: number }; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
   referralsList: { id: string; name: string; email: string; avatar?: string; state?: string; createdAt: number; bestLevel: number; totalCorrect: number; refPaid: boolean; online?: boolean }[];
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
@@ -143,10 +144,10 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
             <div className="flex items-center gap-3">
               <PlayerAvatar src={selectedUser.profile.avatar} name={selectedUser.profile.name} online={selectedUser.profile.online} className="w-12 h-12" dotSize="h-3 w-3" />
               <div className="min-w-0 flex-1">
-                <div className="font-black text-sm truncate">{selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
+                <div className="font-black text-sm truncate">{isoToFlag(selectedUser.profile.countryCode)} {selectedUser.profile.name} {selectedUser.profile.rank?.badge}</div>
                 <div className="text-[11px] text-white/60 truncate">{selectedUser.profile.email}</div>
                 <div className="text-[11px] text-amber-300 mt-0.5">
-                  {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · 🇳🇬 ${selectedUser.profile.state}` : ''} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
+                  {selectedUser.profile.rank?.title}{selectedUser.profile.state ? ` · ${isoToFlag(selectedUser.profile.countryCode)} ${selectedUser.profile.state}` : ` · ${getCountry(selectedUser.profile.countryCode).name}`} · ❤️ {selectedUser.profile.hearts ?? 5}/{selectedUser.profile.maxHearts ?? 5}
                 </div>
                 <div className="text-[11px] mt-0.5">
                   {selectedUser.profile.online
@@ -346,7 +347,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   {analytics.users.map(u => (
                     <div key={u.id} className="rounded-xl bg-white/5 px-3 py-2">
                       <div className="flex justify-between items-center gap-2">
-                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{u.name}{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
+                        <button onClick={() => inspectUser(u.id)} className="font-bold truncate text-left underline decoration-white/30 hover:text-amber-300">{isoToFlag(u.countryCode)} {u.name}{u.state ? ` (${u.state})` : ''}{u.online && <PresenceDot online size="h-1.5 w-1.5" ring={false} className="ml-1 align-middle" />}</button>
                         <span className="font-black text-amber-300 shrink-0">L{u.best_level} · 🪙{u.coins}</span>
                       </div>
                       <div className="text-[10px] text-white/45 truncate">{u.email} · {u.total_correct} correct · 🔥{u.streak}d · {u.online ? 'Online now' : fmtLastSeen(u.last_seen)}</div>

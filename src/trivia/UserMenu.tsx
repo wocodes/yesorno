@@ -4,6 +4,7 @@ import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { EASE_OUT, useUIV2 } from './motion';
+import { getCountry, isNigeria } from './countries';
 
 export function AvatarMenu({ user, onOpen, onSignOut }: {
   user: TUser;
@@ -22,11 +23,13 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   }, [open]);
 
   const pick = (p: 'settings' | 'history' | 'state' | 'feedback' | 'guide' | 'admin' | 'mastery' | 'friends' | 'promo') => { setOpen(false); onOpen(p); };
+  const ng = isNigeria(user.countryCode);
+  const country = getCountry(user.countryCode);
 
   const menuBody = (
     <div className="w-56 rounded-2xl border border-white/15 bg-slate-900/95 py-2 text-sm shadow-2xl backdrop-blur-xl">
       <div className="px-3.5 py-2 border-b border-white/10">
-        <div className="font-bold truncate">{user.name}</div>
+        <div className="font-bold truncate flex items-center gap-1.5"><span>{country.flag}</span><span className="truncate">{user.name}</span></div>
         {user.rank && <div className="text-[11px] text-amber-300">{user.rank.badge} {user.rank.title}</div>}
       </div>
 
@@ -46,12 +49,16 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
       <button onClick={() => pick('settings')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
         <span>⚙️</span><span>Settings</span>
       </button>
-      <button onClick={() => pick('history')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
-        <span>📜</span><span>My Rewards</span>
-      </button>
-      <button onClick={() => pick('state')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
-        <span>🇳🇬</span><span>{user.state ? `State: ${user.state}` : 'Rep Your State'}</span>
-      </button>
+      {ng && (
+        <button onClick={() => pick('history')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+          <span>📜</span><span>My Rewards</span>
+        </button>
+      )}
+      {ng && (
+        <button onClick={() => pick('state')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
+          <span>🇳🇬</span><span>{user.state ? `State: ${user.state}` : 'Rep Your State'}</span>
+        </button>
+      )}
       <button onClick={() => pick('feedback')} className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 flex items-center gap-2.5">
         <span>💬</span><span>Feedback</span>
       </button>
@@ -97,7 +104,9 @@ export function AvatarMenu({ user, onOpen, onSignOut }: {
   );
 }
 
-export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSetTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, voiceOn, onToggleVoice, readAloudOn, onToggleReadAloud, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
+export function SettingsSheet({ user, onEditPrefs, theme, colorMode, onSetColorMode, isAdmin, onSetTheme, soundOn, onToggleSound, musicOn, onToggleMusic, musicVol, onMusicVol, voiceOn, onToggleVoice, readAloudOn, onToggleReadAloud, notifyOn, onToggleNotify, uiV2, canUseUIV2, onToggleUIV2, onClose }: {
+  user?: TUser | null;
+  onEditPrefs?: (step: 'country' | 'categories') => void;
   theme: 'classic' | 'neo' | 'v2';
   colorMode: 'dark' | 'light';
   onSetColorMode: (m: 'dark' | 'light') => void;
@@ -121,9 +130,36 @@ export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSet
   onToggleUIV2: () => void;
   onClose: () => void;
 }) {
+  const country = getCountry(user?.countryCode);
+  const ng = isNigeria(user?.countryCode);
+  const favCount = user?.favCategories?.length ?? 0;
+
   return (
     <Sheet title="⚙️ Settings" onClose={onClose}>
       <div className="grid gap-3">
+        {user && onEditPrefs && (
+          <div className="rounded-2xl bg-white/5 p-3.5 grid gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-bold text-sm">Country</div>
+                <div className="text-xs text-white/65">{country.flag} {country.name}</div>
+              </div>
+              <button onClick={() => onEditPrefs('country')} className="min-h-[36px] px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white/90">
+                Change
+              </button>
+            </div>
+            <div className="border-t border-white/10 pt-2.5 flex items-center justify-between gap-3">
+              <div>
+                <div className="font-bold text-sm">Favourite Topics</div>
+                <div className="text-xs text-white/65">{favCount === 0 ? 'All topics' : `${favCount} topic${favCount === 1 ? '' : 's'} selected`}</div>
+              </div>
+              <button onClick={() => onEditPrefs('categories')} className="min-h-[36px] px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white/90">
+                Edit
+              </button>
+            </div>
+          </div>
+        )}
+
         {theme === 'v2' && (
           <div className="rounded-2xl bg-white/5 p-3.5">
             <div className="flex items-center justify-between gap-3">
@@ -216,7 +252,7 @@ export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSet
         <div className="rounded-2xl bg-white/5 p-3.5 flex items-center justify-between gap-3">
           <div>
             <div className="font-bold text-sm">Hearts & Rank Alerts</div>
-            <div className="text-xs text-white/50">Hearts refill, leaderboard drops & weekly prizes</div>
+            <div className="text-xs text-white/50">{ng ? 'Hearts refill, leaderboard drops & weekly prizes' : 'Hearts refill, leaderboard drops & duels'}</div>
           </div>
           <button onClick={onToggleNotify} className={`min-h-[40px] px-4 rounded-xl font-bold text-xs ${notifyOn ? 'bg-emerald-500 text-slate-900' : 'bg-white/10 text-white/70'}`}>
             {notifyOn ? '🔔 On' : '🔕 Off'}
@@ -254,6 +290,12 @@ export function SettingsSheet({ theme, colorMode, onSetColorMode, isAdmin, onSet
             )}
           </div>
         )}
+
+        <div className="flex items-center justify-center gap-4 pt-1 text-[11px] text-white/45">
+          <a href="/trivia-terms.html" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white/75">Terms of Service</a>
+          <span>·</span>
+          <a href="/trivia-privacy.html" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white/75">Privacy Policy</a>
+        </div>
       </div>
     </Sheet>
   );

@@ -179,7 +179,8 @@ CREATE INDEX IF NOT EXISTS idx_ts_user ON trivia_sessions(user_id, created_at);
 // Lightweight column migrations
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
 foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'hearts_full_at INTEGER DEFAULT 0', 'last_heart_push_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
-    'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT', 'last_admin_login_notify INTEGER DEFAULT 0'] as $def) {
+    'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT', 'last_admin_login_notify INTEGER DEFAULT 0',
+    "country_code TEXT DEFAULT 'NG'", "fav_categories TEXT DEFAULT ''", 'onboarded INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $cols)) {
         try { $pdo->exec("ALTER TABLE trivia_users ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
@@ -188,12 +189,14 @@ foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'he
 $runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
 $qCols = array_column($pdo->query('PRAGMA table_info(trivia_questions)')->fetchAll(), 'name');
-foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT DEFAULT ''"] as $def) {
+foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT DEFAULT ''", "country_code TEXT DEFAULT ''"] as $def) {
     if (!in_array(explode(' ', $def)[0], $qCols)) {
         try { $pdo->exec("ALTER TABLE trivia_questions ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
     }
 }
+// Tag Nigeria-specific culture questions as NG so non-Nigerian players receive global + their own country pack
+try { $pdo->exec("UPDATE trivia_questions SET country_code='NG' WHERE category='Naija Culture' AND (country_code IS NULL OR country_code='')"); } catch (Throwable $e) {}
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0',
@@ -470,6 +473,7 @@ function user_profile_payload($pdo, $target, $viewerId = '') {
         'bestLevel' => $bestLevel,
         'totalCorrect' => $totalCorrect,
         'state' => (string)($target['state'] ?? ''),
+        'countryCode' => user_country_code($target),
         'online' => user_is_online((int)($target['last_seen'] ?? 0)),
         'lastSeen' => (int)($target['last_seen'] ?? 0),
         'nudgeCooldownSec' => ($viewerId !== '' && $viewerId !== $uid) ? nudge_cooldown_remaining($pdo, $viewerId, $uid) : 0,
@@ -706,13 +710,28 @@ function reward_phone_suggestions($pdo, $uid, $limit = 4) {
     }
     return $out;
 }
+function detect_request_country($fallback = 'NG') {
+    foreach (['HTTP_CF_IPCOUNTRY', 'HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE', 'HTTP_X_VERCEL_IP_COUNTRY'] as $k) {
+        $v = strtoupper(trim((string)($_SERVER[$k] ?? '')));
+        if (preg_match('/^[A-Z]{2}$/', $v) && $v !== 'XX' && $v !== 'T1') return $v;
+    }
+    $fb = strtoupper(trim((string)$fallback));
+    return preg_match('/^[A-Z]{2}$/', $fb) ? $fb : 'NG';
+}
+function user_country_code($u) {
+    $cc = strtoupper(trim((string)($u['country_code'] ?? 'NG')));
+    return preg_match('/^[A-Z]{2}$/', $cc) ? $cc : 'NG';
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
     $n = (int)$r->fetch()['c'];
+    $favs = json_decode((string)($u['fav_categories'] ?? '[]'), true);
+    if (!is_array($favs)) $favs = [];
+    $favs = array_values(array_intersect($favs, CATEGORIES));
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => user_country_code($u), 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'rewardPhones' => reward_phone_suggestions($pdo, $u['id'], 3),
@@ -736,14 +755,18 @@ function pay_referral_if_due($pdo, $uid) {
     if ((int)$cap->fetch()['c'] < REFERRAL_DAILY_CAP) credit($pdo, $u['referred_by'], REFERRAL_COINS, 'referral_bonus');
 }
 function week_start() { return strtotime('monday this week 00:00'); }
-function weekly_board_rows($pdo, $start, $end, $limit = 20) {
+function weekly_board_rows($pdo, $start, $end, $limit = 20, $countryCode = '') {
     $limit = max(1, min(100, (int)$limit));
-    $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.avatar, u.best_level, u.total_correct, u.state, u.last_seen,
+    $cc = strtoupper(trim((string)$countryCode));
+    $whereCc = (preg_match('/^[A-Z]{2}$/', $cc)) ? " AND COALESCE(NULLIF(u.country_code,''),'NG')=?" : '';
+    $st = $pdo->prepare("SELECT u.id, u.email, u.name, u.avatar, u.best_level, u.total_correct, u.state, COALESCE(NULLIF(u.country_code,''),'NG') AS country_code, u.last_seen,
         COALESCE(SUM(l.delta),0) AS score, MAX(l.created_at) AS last_score_at
         FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
-        WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? AND l.created_at<?
+        WHERE (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=? AND l.created_at<? $whereCc
         GROUP BY l.user_id ORDER BY score DESC, last_score_at ASC, u.id ASC LIMIT $limit");
-    $st->execute([$start, $end]);
+    $params = [$start, $end];
+    if ($whereCc !== '') $params[] = $cc;
+    $st->execute($params);
     return $st->fetchAll();
 }
 function weekly_winners_payload($pdo) {
@@ -877,9 +900,10 @@ if ($action === 'login') {
     $token = bin2hex(random_bytes(24));
     $exists = $pdo->prepare('SELECT 1 FROM trivia_users WHERE id=?'); $exists->execute([$uid]); $isNew = !$exists->fetch();
     $now = time();
-    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in) VALUES (?,?,?,?,?,?,?,0)
+    $detectedCountry = detect_request_country((string)(body()['countryGuess'] ?? 'NG'));
+    $pdo->prepare('INSERT INTO trivia_users (id,email,name,avatar,token,created_at,last_seen,notify_opt_in,country_code,onboarded) VALUES (?,?,?,?,?,?,?,0,?,0)
         ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,avatar=excluded.avatar,token=excluded.token,last_seen=excluded.last_seen')
-        ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, $now, $now]);
+        ->execute([$uid, $info['email'], $info['name'] ?? explode('@', $info['email'])[0], $info['picture'] ?? '', $token, $now, $now, $detectedCountry]);
     $pdo->prepare('INSERT OR REPLACE INTO trivia_sessions (token, user_id, created_at) VALUES (?,?,?)')->execute([$token, $uid, $now]);
     $pdo->prepare('DELETE FROM trivia_sessions WHERE user_id=? AND token NOT IN (SELECT token FROM trivia_sessions WHERE user_id=? ORDER BY created_at DESC LIMIT 20)')->execute([$uid, $uid]);
     $guestBonus = 0;
@@ -997,43 +1021,61 @@ if ($action === 'pulse') {
 
 if ($action === 'leaderboard') {
     $period = $_GET['period'] ?? 'all';
+    $scope = strtolower(trim((string)($_GET['scope'] ?? 'country')));
+    $reqCountry = strtoupper(trim((string)($_GET['country'] ?? '')));
     $now = time();
     $viewerId = optional_user_id($pdo);
+    $viewerCountry = 'NG';
+    if ($viewerId !== '') {
+        $vc = $pdo->prepare('SELECT country_code FROM trivia_users WHERE id=?'); $vc->execute([$viewerId]);
+        $vRow = $vc->fetch();
+        if ($vRow && !empty($vRow['country_code'])) $viewerCountry = strtoupper(trim((string)$vRow['country_code']));
+    }
+    $filterCountry = ($scope === 'global') ? '' : (preg_match('/^[A-Z]{2}$/', $reqCountry) ? $reqCountry : $viewerCountry);
     $friendStatus = friend_status_map($pdo, $viewerId);
     if ($period === 'states') {
         $st = $pdo->prepare("SELECT u.state AS name, COUNT(DISTINCT u.id) AS players, COALESCE(SUM(l.delta),0) AS score
             FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
-            WHERE u.state IS NOT NULL AND u.state<>'' AND (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=?
+            WHERE u.state IS NOT NULL AND u.state<>'' AND COALESCE(NULLIF(u.country_code,''),'NG')='NG' AND (l.reason LIKE 'correct_L%' OR l.reason='champion' OR l.reason='daily_correct') AND l.created_at>=?
             GROUP BY u.state ORDER BY score DESC LIMIT 20");
         $st->execute([week_start()]);
         out(['leaders' => $st->fetchAll(), 'period' => 'states', 'endsAt' => week_start() + 7 * 86400]);
     }
     if ($period === 'week') {
         $ws = week_start();
-        $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20);
+        $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20, $filterCountry);
         $rows = array_map(function($r) use ($now, $friendStatus) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
-            unset($r['last_seen'], $r['email'], $r['last_score_at']);
+            $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
+            unset($r['last_seen'], $r['email'], $r['last_score_at'], $r['country_code']);
             $r['name'] = short_player_name($r['name'] ?? '');
-            return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
+            return $r + ['countryCode' => $cc, 'rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
         }, $rows);
         $myWeeklyRefs = $viewerId !== '' ? weekly_qualified_referrals($pdo, $viewerId, $ws) : 0;
-        out(['leaders' => $rows, 'period' => 'week', 'endsAt' => $ws + 7 * 86400, 'prizes' => WEEKLY_PRIZES, 'myWeeklyReferrals' => $myWeeklyRefs, 'referralRequired' => 1]);
+        $showPrizes = ($viewerCountry === 'NG' && ($filterCountry === 'NG' || $filterCountry === ''));
+        out(['leaders' => $rows, 'period' => 'week', 'scope' => $scope, 'countryCode' => $filterCountry, 'endsAt' => $ws + 7 * 86400, 'prizes' => $showPrizes ? WEEKLY_PRIZES : [], 'myWeeklyReferrals' => $myWeeklyRefs, 'referralRequired' => 1]);
     }
-    $rows = $pdo->query('SELECT id, name, avatar, best_level, total_correct, state, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20')->fetchAll();
+    if ($filterCountry !== '') {
+        $stAll = $pdo->prepare("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 AND COALESCE(NULLIF(country_code,''),'NG')=? ORDER BY best_level DESC, total_correct DESC LIMIT 20");
+        $stAll->execute([$filterCountry]);
+        $rows = $stAll->fetchAll();
+    } else {
+        $rows = $pdo->query("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20")->fetchAll();
+    }
     $rows = array_map(function($r) use ($now, $friendStatus) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
-        unset($r['last_seen']);
+        $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
+        unset($r['last_seen'], $r['country_code']);
         $r['name'] = short_player_name($r['name'] ?? '');
-        return $r + ['rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
+        return $r + ['countryCode' => $cc, 'rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
     }, $rows);
-    out(['leaders' => $rows, 'period' => 'all']);
+    out(['leaders' => $rows, 'period' => 'all', 'scope' => $scope, 'countryCode' => $filterCountry]);
 }
 
 if ($action === 'user_profile') {
     $targetId = trim((string)($_GET['id'] ?? $_GET['uid'] ?? ''));
     if ($targetId === '') fail('Missing player');
-    $st = $pdo->prepare('SELECT id, name, avatar, best_level, total_correct, state, last_seen, created_at, total_seconds, streak FROM trivia_users WHERE id=?');
+    $st = $pdo->prepare('SELECT id, name, avatar, best_level, total_correct, state, country_code, last_seen, created_at, total_seconds, streak FROM trivia_users WHERE id=?');
     $st->execute([$targetId]);
     $target = $st->fetch();
     if (!$target) fail('Player not found', 404);
@@ -1111,7 +1153,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             FROM coin_ledger l LEFT JOIN trivia_users u ON u.id=l.user_id
             ORDER BY l.id DESC LIMIT 30")->fetchAll();
         $activity = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0), $now)], $activity);
-        $users = $pdo->query("SELECT u.id, u.name, u.email, u.state, u.best_level, u.total_correct, u.streak, u.last_seen, u.created_at,
+        $users = $pdo->query("SELECT u.id, u.name, u.email, u.state, COALESCE(NULLIF(u.country_code,''),'NG') AS countryCode, u.best_level, u.total_correct, u.streak, u.last_seen, u.created_at,
             COALESCE((SELECT SUM(delta) FROM coin_ledger WHERE user_id=u.id),0) AS coins
             FROM trivia_users u ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 40")->fetchAll();
         $users = array_map(fn($u) => $u + ['online' => user_is_online((int)($u['last_seen'] ?? 0), $now)], $users);
@@ -1494,25 +1536,59 @@ function run_view($pdo, $run, $user) {
     }
     return $out;
 }
-function pick_question($pdo, $diffs, $ex, $used) {
+function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats = []) {
     $in = implode(',', $diffs);
-    $catSql = "SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex";
-    if ($used) $catSql .= ' AND category NOT IN (' . implode(',', array_fill(0, count($used), '?')) . ')';
-    $st = $pdo->prepare($catSql); $st->execute($used);
+    $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
+    // Country filter: NG gets global ('') + NG; non-NG excludes Naija Culture & NG-only questions, gets global ('') + their country
+    if ($cc === 'NG') {
+        $cSql = " AND (country_code IS NULL OR country_code='' OR country_code='NG')";
+        $cParams = [];
+    } else {
+        $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)";
+        $cParams = [$cc];
+    }
+    $allowed = is_array($favCats) ? array_values(array_intersect($favCats, CATEGORIES)) : [];
+    if ($cc === 'NG' && $allowed && !in_array('Naija Culture', $allowed, true)) {
+        $allowed[] = 'Naija Culture'; // Country culture auto-included for Nigeria
+    }
+    $favSql = '';
+    $favParams = [];
+    if ($allowed) {
+        $favSql = ' AND category IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')';
+        $favParams = $allowed;
+    }
+
+    $catSql = "SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql $favSql";
+    $params = array_merge($cParams, $favParams);
+    if ($used) {
+        $catSql .= ' AND category NOT IN (' . implode(',', array_fill(0, count($used), '?')) . ')';
+        $params = array_merge($params, $used);
+    }
+    $st = $pdo->prepare($catSql); $st->execute($params);
     $cats = array_column($st->fetchAll(), 'category');
-    if (!$cats && $used) { // every category at this difficulty was already used: allow repeats
-        $st = $pdo->prepare("SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex");
-        $st->execute();
+    if (!$cats && $used) {
+        $st = $pdo->prepare("SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql $favSql");
+        $st->execute(array_merge($cParams, $favParams));
+        $cats = array_column($st->fetchAll(), 'category');
+    }
+    if (!$cats && $favSql !== '') {
+        // Fallback to all country-eligible categories if chosen favourites are temporarily exhausted
+        $st = $pdo->prepare("SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql");
+        $st->execute($cParams);
         $cats = array_column($st->fetchAll(), 'category');
     }
     if (!$cats) return null;
-    // Pick a category uniformly, not weighted by how many questions it has.
     $cat = $cats[array_rand($cats)];
-    $st = $pdo->prepare("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex AND category=? ORDER BY RANDOM() LIMIT 1");
-    $st->execute([$cat]);
+    $st = $pdo->prepare("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql AND category=? ORDER BY RANDOM() LIMIT 1");
+    $st->execute(array_merge($cParams, [$cat]));
     return $st->fetch() ?: null;
 }
 function next_question($pdo, &$run, $uid, $deferStart = false) {
+    $uSt = $pdo->prepare('SELECT country_code, fav_categories FROM trivia_users WHERE id=?');
+    $uSt->execute([$uid]);
+    $uRow = $uSt->fetch() ?: [];
+    $uCountry = user_country_code($uRow);
+    $uFavs = json_decode((string)($uRow['fav_categories'] ?? '[]'), true) ?: [];
     $lvl = (int)$run['level'];
     if ($lvl > 15) {
         // Endless climb shifted 1 level easier: Easy (2), Medium (3), Hard (4)
@@ -1531,10 +1607,10 @@ function next_question($pdo, &$run, $uid, $deferStart = false) {
     $q = null;
     foreach ([[$diff], [$diff - 1, $diff + 1], [$diff - 2, $diff + 2]] as $ds) {
         $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 5)); if (!$ds) continue;
-        $q = pick_question($pdo, $ds, $ex, $used);
+        $q = pick_question($pdo, $ds, $ex, $used, $uCountry, $uFavs);
         if ($q) break;
     }
-    if (!$q) $q = pick_question($pdo, [$diff], '', $used); // bank exhausted: reuse
+    if (!$q) $q = pick_question($pdo, [$diff], '', $used, $uCountry, $uFavs); // bank exhausted: reuse
     if (!$q) fail('No questions available yet', 503);
     $order = [0, 1, 2, 3]; shuffle($order);
     $used[] = $q['category'];
@@ -1788,6 +1864,28 @@ if ($action === 'notifications') {
         'paid' => $paid,
         'alerts' => $alerts,
     ]);
+}
+
+if ($action === 'set_preferences') {
+    $b = body();
+    $fields = []; $vals = [];
+    if (isset($b['countryCode'])) {
+        $cc = strtoupper(trim((string)$b['countryCode']));
+        if (!preg_match('/^[A-Z]{2}$/', $cc)) fail('Pick a valid country');
+        $fields[] = 'country_code=?'; $vals[] = $cc;
+    }
+    if (isset($b['favCategories']) && is_array($b['favCategories'])) {
+        $favs = array_values(array_unique(array_intersect($b['favCategories'], CATEGORIES)));
+        $fields[] = 'fav_categories=?'; $vals[] = json_encode($favs);
+    }
+    if (array_key_exists('onboarded', $b)) {
+        $fields[] = 'onboarded=?'; $vals[] = !empty($b['onboarded']) ? 1 : 0;
+    }
+    if ($fields) {
+        $vals[] = $uid;
+        $pdo->prepare('UPDATE trivia_users SET ' . implode(',', $fields) . ' WHERE id=?')->execute($vals);
+    }
+    out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
 }
 
 if ($action === 'notifications_clear') {

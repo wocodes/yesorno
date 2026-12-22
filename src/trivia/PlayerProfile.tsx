@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sheet, api } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
+import { getCountry, isNigeria, isoToFlag } from './countries';
 
 export interface PublicPlayerProfile {
   id: string;
@@ -10,6 +11,7 @@ export interface PublicPlayerProfile {
   bestLevel: number;
   totalCorrect: number;
   state?: string;
+  countryCode?: string;
   online?: boolean;
   lastSeen?: number;
   nudgeCooldownSec?: number;
@@ -136,6 +138,8 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
   };
 
   const name = profile ? shortPlayerName(profile.name) : '';
+  const ng = isNigeria(profile?.countryCode);
+  const country = getCountry(profile?.countryCode);
 
   return (
     <Sheet title="Player profile" onClose={onClose}>
@@ -146,7 +150,7 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
           <div className="mb-3 p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
             <div className="text-xs font-extrabold opacity-80">This week</div>
             <div className="v2-font-disp text-4xl font-extrabold leading-none my-1">#{profile.weeklyRank}</div>
-            <div className="text-xs font-bold opacity-85">{profile.weeklyScore.toLocaleString()} coins</div>
+            <div className="text-xs font-bold opacity-85">{profile.weeklyScore.toLocaleString()} {ng ? 'coins' : 'pts'}</div>
           </div>
         )}
         <>
@@ -154,13 +158,13 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
             <PlayerAvatar src={profile.avatar} name={name} online={profile.online} className="h-16 w-16" dotSize="h-3 w-3" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="truncate text-xl font-black">{name}</h4>
+                <h4 className="truncate text-xl font-black">{isoToFlag(profile.countryCode)} {name}</h4>
                 {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
               </div>
               <p className="mt-0.5 text-xs font-bold text-amber-300">{profile.rank?.badge ?? '🌱'} {profile.rank?.title ?? 'Player'}</p>
               <p className="mt-0.5 text-[11px] text-white/55">
                 {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
-                {profile.state ? ` · ${profile.state}` : ''}
+                {profile.state ? ` · ${profile.state}` : ` · ${country.name}`}
               </p>
             </div>
             {!profile.isSelf && (
@@ -188,9 +192,13 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
           )}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <Stat icon="🪙" label="Coins earned" value={profile.coinsEarned.toLocaleString()} sub="Lifetime" />
-            <Stat icon="📱" label="Airtime received" value={`₦${profile.airtimeReceived.toLocaleString()}`} sub={`${profile.airtimeCount} reward${profile.airtimeCount === 1 ? '' : 's'}`} />
-            <Stat icon="🏆" label="This week" value={profile.weeklyRank ? `#${profile.weeklyRank}` : 'Unranked'} sub={`${profile.weeklyScore.toLocaleString()} coins`} />
+            <Stat icon={ng ? '🪙' : '⭐'} label={ng ? 'Coins earned' : 'Points earned'} value={profile.coinsEarned.toLocaleString()} sub="Lifetime" />
+            {ng ? (
+              <Stat icon="📱" label="Airtime received" value={`₦${profile.airtimeReceived.toLocaleString()}`} sub={`${profile.airtimeCount} reward${profile.airtimeCount === 1 ? '' : 's'}`} />
+            ) : (
+              <Stat icon="🎮" label="Runs played" value={profile.runsPlayed.toLocaleString()} sub={`${profile.dailyCompleted} dailies`} />
+            )}
+            <Stat icon="🏆" label="This week" value={profile.weeklyRank ? `#${profile.weeklyRank}` : 'Unranked'} sub={`${profile.weeklyScore.toLocaleString()} ${ng ? 'coins' : 'pts'}`} />
             <Stat icon="👑" label="All-time" value={profile.allRank ? `#${profile.allRank}` : 'Unranked'} sub={`Best L${profile.bestLevel}`} />
             <Stat icon="⏱️" label="Active time" value={fmtDuration(profile.activeSeconds)} sub={`${fmtDuration(profile.activeTodaySeconds)} today`} />
             <Stat icon="🧠" label="Correct answers" value={profile.totalCorrect.toLocaleString()} sub={`${profile.streak}-day streak`} />

@@ -9,6 +9,7 @@ import { play, playComboCorrect } from './sound';
 import { speakHost } from './voice';
 import { GoldCoin } from './CoinIcon';
 import { QuestionMedia } from './QuestionMedia';
+import { isNigeria } from './countries';
 
 export interface DuelTarget {
   id: string;
@@ -775,7 +776,7 @@ export function DuelSetupSheet({
             <Sparkles className="w-3.5 h-3.5" /> Real-Time Head-to-Head
           </div>
           <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
-            Winner gets <GoldCoin className="w-6 h-6" />500 instant coins!
+            {isNigeria(user.countryCode) ? <>Winner gets <GoldCoin className="w-6 h-6" />500 instant coins!</> : <>Winner gets ⭐ 500 instant points!</>}
           </div>
           <p className="mt-1 text-xs font-bold opacity-85">
             Same 5 questions, live together. Battle a random opponent or challenge a friend!
@@ -850,7 +851,7 @@ export function DuelSetupSheet({
             <div className="text-3xl">😅</div>
             <div className="v2-font-disp text-lg font-extrabold">No opponents jumped in right now</div>
             <p className="text-xs text-[#CBC5E8] leading-relaxed">
-              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>🪙500 coins</b>.
+              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>{isNigeria(user.countryCode) ? '🪙500 coins' : '⭐500 points'}</b>.
             </p>
             <div className="grid gap-2 mt-1">
               <button
@@ -880,7 +881,7 @@ export function DuelSetupSheet({
                 className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
               >
                 <option value="Random">🎲 Random Mix (All Categories)</option>
-                {CATEGORIES.map(c => (
+                {CATEGORIES.filter(c => isNigeria(user.countryCode) || c !== 'Naija Culture').map(c => (
                   <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
                 ))}
               </select>
@@ -1002,7 +1003,7 @@ export function DuelSetupSheet({
                 className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
               >
                 <option value="Random">🎲 Random Mix (All Categories)</option>
-                {CATEGORIES.map(c => (
+                {CATEGORIES.filter(c => isNigeria(user.countryCode) || c !== 'Naija Culture').map(c => (
                   <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
                 ))}
               </select>

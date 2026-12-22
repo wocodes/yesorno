@@ -31,6 +31,8 @@ import { DuelSetupSheet } from './Duel';
 import type { DuelTarget } from './Duel';
 import { LiveDuelIncoming } from './LiveDuelIncoming';
 import { PromoKitSheet } from './PromoKit';
+import { GlobalOnboardingModal } from './GlobalOnboardingModal';
+import { guessCountryFromTimezone, isNigeria } from './countries';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Smartphone } from 'lucide-react';
@@ -46,7 +48,7 @@ const getRef = () => localStorage.getItem('3via_ref') || '';
 const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1', motionV2: u.get('motion') === 'v2' }; } catch { return { challenge: '', admin: false, friends: false, motionV2: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; rank?: { title: string; badge: string }; friendRequests?: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; countryCode?: string; favCategories?: string[]; onboarded?: boolean; isNewAccount?: boolean; rank?: { title: string; badge: string }; friendRequests?: number }
 export interface Opt { text: string; removed: boolean }
 export interface Question { id?: number; category: string; text: string; imageUrl?: string; options: Opt[]; secondsLeft: number }
 export interface FriendHelpState {
@@ -164,6 +166,8 @@ export default function TriviaApp() {
   const [toast, setToast] = useState('');
   const [reward, setReward] = useState<{ naira: number; network: string } | null>(null);
   const [panel, setPanel] = useState<null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo'>(null);
+  const [prefsStep, setPrefsStep] = useState<'country' | 'categories' | null>(null);
+  const openPrefs = (step: 'country' | 'categories') => { setPanel(null); setPrefsStep(step); };
   const [dailyOpen, setDailyOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [liveDuelCode, setLiveDuelCode] = useState('');
@@ -240,8 +244,8 @@ export default function TriviaApp() {
     if (token) return;
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
-    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef(), guestBonus: getGuestBonus() } })
-      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`); if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); } })
+    api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef(), guestBonus: getGuestBonus(), countryGuess: guessCountryFromTimezone() } })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); const unit = isNigeria(r.user.countryCode) ? 'coins' : 'points'; if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial ${unit} claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} ${unit}`); if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); } })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
@@ -250,9 +254,10 @@ export default function TriviaApp() {
     if (user) return;
     const completeLogin = async (idToken: string) => {
       try {
-        const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken, ref: getRef(), guestBonus: getGuestBonus() } });
+        const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken, ref: getRef(), guestBonus: getGuestBonus(), countryGuess: guessCountryFromTimezone() } });
         localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
-        if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial coins claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} coins`);
+        const unit = isNigeria(r.user.countryCode) ? 'coins' : 'points';
+        if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial ${unit} claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} ${unit}`);
         if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); }
       } catch (e: any) { flash(e.message); }
     };
@@ -446,7 +451,7 @@ export default function TriviaApp() {
   const shareRun = () => { if (user) void shareScore(user, result?.state.user.bestLevel ?? user.bestLevel, flash, !!result?.champion); };
   const openDaily = () => setDailyOpen(true);
   const openRate = (stars: number) => { setInitRating(stars); setPanel('feedback'); };
-  const P: ViewProps = { openRate, initRating, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, voiceOn, toggleVoice, readAloudOn, toggleReadAloud, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
+  const P: ViewProps = { openRate, initRating, openPrefs, setTheme, colorMode, setColorMode, toggleColorMode, saveRun, musicOn, toggleMusic, musicVol, changeMusicVol, voiceOn, toggleVoice, readAloudOn, toggleReadAloud, notifyOn, handleToggleNotify, shareMilestoneForLifeline, reportQuestion, ackPaidAlert, challengeCode, setChallengeCode, liveDuelCode, setLiveDuelCode, shareRun, reward, setReward, token, user, run, runOver, q, result, picked, left, busy, toast, btnRef, panel, setPanel, openLeaders, openAskFriend, openDaily, signOut, start, answer, lifeline, next, checkpointChoice, saveMe, setRun, setRunOver, setResult, setUser, onRun: applyRun, flash, theme, toggleTheme, soundOn, toggleSound, uiV2: effectiveUIV2, canUseUIV2, toggleUIV2 };
   if (restoring && !user) {
     return (
       <div className="min-h-screen bg-[#09061A] text-[#F7F5FF] grid place-items-center px-6 text-center">
@@ -470,6 +475,7 @@ export default function TriviaApp() {
       <HelpInbox token={token} flash={flash} />
       <LiveDuelIncoming
         token={token}
+        countryCode={user?.countryCode}
         busyPlaying={Boolean(q || dailyOpen || panel === 'duel' || panel === 'challenge')}
         onAccept={code => { setLiveDuelCode(code); setPanel('duel'); }}
         flash={flash}
@@ -477,18 +483,30 @@ export default function TriviaApp() {
       <ReturnNudge
         token={token}
         user={user}
-        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy}
+        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep && Boolean(user?.onboarded)}
         onEnableAlerts={handleEnableNotify}
         onOpenFriends={() => setPanel('friends')}
         onOpenLeaders={() => setPanel('leaders')}
         onOpenRedeem={() => setPanel('redeem')}
         onOpenHistory={() => setPanel('history')}
       />
-      <WeeklyWinnersModal
-        token={token}
-        user={user}
-        enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy}
-      />
+      {isNigeria(user?.countryCode) && (
+        <WeeklyWinnersModal
+          token={token}
+          user={user}
+          enabled={!run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep && Boolean(user?.onboarded)}
+        />
+      )}
+      {user && token && (!user.onboarded || prefsStep) && (
+        <GlobalOnboardingModal
+          token={token}
+          user={user}
+          initialStep={prefsStep ?? (user.isNewAccount ? 'country' : 'categories')}
+          onSaved={u => { setUser(u); setPrefsStep(null); }}
+          onClose={prefsStep ? () => setPrefsStep(null) : undefined}
+          flash={flash}
+        />
+      )}
     </UIV2Provider>
   );
 }
@@ -623,7 +641,7 @@ interface ViewProps {
   token: string | null; user: TUser | null; run: RunState | null; runOver: RunState | null; q: Question | undefined;
   result: AnswerRes | null; picked: number | null; left: number; busy: boolean; toast: string;
   btnRef: React.RefObject<HTMLDivElement>; panel: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo'; setPanel: (p: null | 'leaders' | 'redeem' | 'invite' | 'reward' | 'history' | 'state' | 'challenge' | 'duel' | 'admin' | 'settings' | 'feedback' | 'hearts' | 'guide' | 'mastery' | 'friends' | 'askFriend' | 'promo') => void;
-  openLeaders: () => void; openAskFriend: () => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; liveDuelCode: string; setLiveDuelCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
+  openLeaders: () => void; openAskFriend: () => void; openPrefs: (step: 'country' | 'categories') => void; onRun: (s: RunState) => void; shareRun: () => void; reward: { naira: number; network: string } | null; setReward: (r: { naira: number; network: string } | null) => void; challengeCode: string; setChallengeCode: (c: string) => void; liveDuelCode: string; setLiveDuelCode: (c: string) => void; openRate: (stars: number) => void; initRating: number; signOut: () => void; start: () => void; answer: (c: number) => void;
   checkpointChoice: (c: 'bank' | 'push') => void; saveMe: () => void;
   lifeline: (t: 'fifty' | 'skip' | 'freeze') => void; reportQuestion: (qid: number) => void; ackPaidAlert: (id: number, openShare?: { naira: number; network: string }) => void; shareMilestoneForLifeline: (level: number) => void; notifyOn: boolean; handleToggleNotify: () => Promise<boolean>; next: () => void; setRun: (r: RunState | null) => void; setRunOver: (r: RunState | null) => void; setResult: (r: AnswerRes | null) => void;
   setUser: (u: TUser) => void; flash: (m: string) => void; theme: 'classic' | 'neo' | 'v2'; setTheme: (t: 'classic' | 'neo' | 'v2') => void; toggleTheme: () => void; colorMode: 'dark' | 'light'; setColorMode: (m: 'dark' | 'light') => void; toggleColorMode: () => void; saveRun: () => void; soundOn: boolean; toggleSound: () => void; musicOn: boolean; toggleMusic: () => void; musicVol: number; changeMusicVol: (v: number) => void; voiceOn: boolean; toggleVoice: () => void; readAloudOn: boolean; toggleReadAloud: () => void; openDaily: () => void; uiV2: boolean; canUseUIV2: boolean; toggleUIV2: () => void;
@@ -924,6 +942,7 @@ function Overlays({ P }: { P: ViewProps }) {
         <LeaderboardSheet
           isV2={P.theme === 'v2'}
           currentUserName={user?.name}
+          currentUserCountry={user?.countryCode}
           onPlay={() => { setPanel(null); P.start(); }}
           onClose={() => setPanel(null)}
           token={token}
@@ -957,7 +976,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'mastery' && user && token && <CategoryMastery token={token} onClose={() => setPanel(null)} />}
       {panel === 'feedback' && user && token && <FeedbackSheet token={token} user={user} initialRating={P.initRating} onUser={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'admin' && <AdminPanel user={user} token={token} isV2={P.theme === 'v2'} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'settings' && <SettingsSheet theme={P.theme} colorMode={P.colorMode} onSetColorMode={P.setColorMode} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} voiceOn={P.voiceOn} onToggleVoice={P.toggleVoice} readAloudOn={P.readAloudOn} onToggleReadAloud={P.toggleReadAloud} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsSheet user={user} onEditPrefs={P.openPrefs} theme={P.theme} colorMode={P.colorMode} onSetColorMode={P.setColorMode} isAdmin={user?.isAdmin} onSetTheme={P.setTheme} onToggleTheme={P.toggleTheme} soundOn={P.soundOn} onToggleSound={P.toggleSound} musicOn={P.musicOn} onToggleMusic={P.toggleMusic} musicVol={P.musicVol} onMusicVol={P.changeMusicVol} voiceOn={P.voiceOn} onToggleVoice={P.toggleVoice} readAloudOn={P.readAloudOn} onToggleReadAloud={P.toggleReadAloud} notifyOn={P.notifyOn} onToggleNotify={P.handleToggleNotify} uiV2={P.uiV2} canUseUIV2={P.canUseUIV2} onToggleUIV2={P.toggleUIV2} onClose={() => setPanel(null)} />}
       {v2 ? (
         <AnimatePresence mode="wait">
           {toast && (

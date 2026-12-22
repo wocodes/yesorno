@@ -20,6 +20,7 @@ import { AppTour } from './AppTour';
 import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
 import { GoldCoin } from './CoinIcon';
 import { QuestionMedia } from './QuestionMedia';
+import { getCountry, isNigeria } from './countries';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -489,7 +490,7 @@ export default function V2View(P: ViewProps) {
       const curHearts = user.hearts ?? 5;
       const maxH = user.maxHearts ?? 5;
       if (prevCoins >= 0 && user.coins > prevCoins) {
-        setAwayMsg(`🎉 +${(user.coins - prevCoins).toLocaleString()} coins landed while you were away!`);
+        setAwayMsg(`🎉 +${(user.coins - prevCoins).toLocaleString()} ${isNigeria(user.countryCode) ? 'coins' : 'points'} landed while you were away!`);
       } else if (prevHearts >= 0 && prevHearts < maxH && curHearts >= maxH) {
         setAwayMsg('❤️ Your hearts are full again — ready to climb!');
       }
@@ -546,9 +547,10 @@ export default function V2View(P: ViewProps) {
     confettiFor.current = result;
     setLockingIdx(null);
     if (result.correct) {
+      const ngUser = isNigeria(result.state.user.countryCode);
       const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
       const newReady = calcReadyNaira(result.state.user.coins);
-      const hitNaira = newReady > prevNairaRef.current;
+      const hitNaira = ngUser && newReady > prevNairaRef.current;
       setNewBestHit(hitBest);
       setAirtimeUnlocked(hitNaira);
       setCoinBurst({ id: Date.now(), earned: result.earned });
@@ -598,6 +600,9 @@ export default function V2View(P: ViewProps) {
     return () => clearInterval(t);
   }, [saveLeft]);
 
+  const ng = isNigeria(user?.countryCode);
+  const country = getCountry(user?.countryCode);
+  const unitFull = ng ? 'coins' : 'points';
   const coins = user?.coins ?? 0;
   const readyNaira = calcReadyNaira(coins);
   const nextNaira = readyNaira > 0 ? readyNaira + 100 : 200;
@@ -765,7 +770,10 @@ export default function V2View(P: ViewProps) {
             )}
 
             <RecentPayoutsFeed />
-            <p className="mt-4 text-xs text-[#A69FC9] font-medium">19 categories · 2,200+ verified questions</p>
+            <p className="mt-4 text-xs text-[#A69FC9] font-medium">
+              19 categories · 6,000+ verified questions ·{' '}
+              <a href="/trivia-terms.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Terms</a>
+            </p>
           </section>
         )}
 
@@ -793,7 +801,7 @@ export default function V2View(P: ViewProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-xs font-extrabold text-[#FFC832]">🔔 Turn on Rank & Streak Alerts?</div>
-                    <p className="mt-0.5 text-[11px] text-white/75">Get notified when someone overtakes your spot or weekly prizes drop.</p>
+                    <p className="mt-0.5 text-[11px] text-white/75">{ng ? 'Get notified when someone overtakes your spot or weekly prizes drop.' : 'Get notified when someone overtakes your spot or sends a duel.'}</p>
                   </div>
                   <button onClick={() => { localStorage.setItem('3via_notify_prompt_dismissed', '1'); setDismissedNotify(true); }} className="text-white/40 text-xs px-1">✕</button>
                 </div>
@@ -805,8 +813,8 @@ export default function V2View(P: ViewProps) {
             )}
 
             <LivePulseBar />
-            {token && <WeeklyPrizeBanner token={token} user={user} />}
-            {user.paidAlerts && user.paidAlerts.length > 0 && (
+            {token && ng && <WeeklyPrizeBanner token={token} user={user} />}
+            {ng && user.paidAlerts && user.paidAlerts.length > 0 && (
               <div className="mb-3 grid gap-2">
                 {user.paidAlerts.map(a => (
                   <div key={a.id} className="v2-pop rounded-2xl border border-[#2EE6A6]/40 bg-[#2EE6A6]/15 p-4">
@@ -835,33 +843,54 @@ export default function V2View(P: ViewProps) {
               <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</span>
               <div className="flex items-center gap-1.5">
                 {user.rank && <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[11px] font-bold">{user.rank.badge} {user.rank.title}</span>}
-                <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
+                {ng ? (
+                  <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
+                ) : (
+                  <button onClick={() => P.openPrefs('country')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">{country.flag} {country.name}</button>
+                )}
               </div>
             </div>
             <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
-              You’re {coinsToNext.toLocaleString()} coins from ₦{nextNaira.toLocaleString()}.
+              {ng ? `You’re ${coinsToNext.toLocaleString()} coins from ₦${nextNaira.toLocaleString()}.` : `Ready to climb, ${user.name.split(' ')[0]}?`}
             </h1>
 
-            {/* Luminous Recharge Card Voucher */}
-            <button data-tour="voucher" onClick={() => { tap(12); setPanel('redeem'); }} className={`mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer ${readyNaira > 0 ? 'v2-voucher-ready' : ''} active:scale-[.99] transition relative overflow-hidden`}>
-              <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
-              <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
-                <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
-                <span>{readyNaira > 0 ? 'Redeem →' : `${pctToNext}%`}</span>
-              </div>
-              <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
-                ₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}
-              </div>
-              {readyNaira === 0 && (
-                <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden mb-3">
-                  <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
+            {/* Luminous Recharge Card Voucher (NG) or Aurora Points Card (Global) */}
+            {ng ? (
+              <button data-tour="voucher" onClick={() => { tap(12); setPanel('redeem'); }} className={`mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer ${readyNaira > 0 ? 'v2-voucher-ready' : ''} active:scale-[.99] transition relative overflow-hidden`}>
+                <Smartphone className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
+                <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
+                  <span className="inline-flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" />{readyNaira > 0 ? 'Airtime ready' : 'Next airtime reward'}</span>
+                  <span>{readyNaira > 0 ? 'Redeem →' : `${pctToNext}%`}</span>
                 </div>
-              )}
-              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between items-center text-xs font-bold">
-                <span className="inline-flex items-center gap-1"><GoldCoin className="w-3.5 h-3.5" /><AnimatedNumber value={coins} /> coins</span>
-                <span>1,000 = ₦100 · Min ₦200</span>
-              </div>
-            </button>
+                <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
+                  ₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}
+                </div>
+                {readyNaira === 0 && (
+                  <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden mb-3">
+                    <div className="h-full bg-[#140E2E] rounded-full" style={{ width: `${pctToNext}%` }} />
+                  </div>
+                )}
+                <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between items-center text-xs font-bold">
+                  <span className="inline-flex items-center gap-1"><GoldCoin className="w-3.5 h-3.5" /><AnimatedNumber value={coins} /> coins</span>
+                  <span>1,000 = ₦100 · Min ₦200</span>
+                </div>
+              </button>
+            ) : (
+              <button data-tour="voucher" onClick={() => { tap(12); openLeaders(); }} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer active:scale-[.99] transition relative overflow-hidden">
+                <Trophy className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
+                <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
+                  <span className="inline-flex items-center gap-1.5">⭐ Your Score</span>
+                  <span>Leaderboard →</span>
+                </div>
+                <div className="v2-font-disp text-[42px] font-extrabold leading-none tracking-tight my-2">
+                  <AnimatedNumber value={coins} /> <span className="text-xl font-extrabold opacity-80">pts</span>
+                </div>
+                <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 flex justify-between items-center text-xs font-bold">
+                  <span>{country.flag} {country.name}</span>
+                  <span>Best L{user.bestLevel} · {user.totalCorrect.toLocaleString()} right</span>
+                </div>
+              </button>
+            )}
 
             {/* Stage Progress Card (5-question chunks) */}
             <div className="mt-3.5 p-4 rounded-[20px] v2-glass relative overflow-hidden">
@@ -891,7 +920,7 @@ export default function V2View(P: ViewProps) {
                 <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                 <span className="relative z-10 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                  <span><span className="block font-bold text-sm">Live 1v1 Duel</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">Friend or random · <GoldCoin className="w-3.5 h-3.5" />500 prize</span></span>
+                  <span><span className="block font-bold text-sm">Live 1v1 Duel</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">{ng ? <>Friend or random · <GoldCoin className="w-3.5 h-3.5" />500 prize</> : <>Friend or random · ⭐ 500 pts</>}</span></span>
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
               </button>
@@ -915,7 +944,7 @@ export default function V2View(P: ViewProps) {
             <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
               <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA-GO so far?</div>
               <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
-                Share 3VIA-GO with friends & family — you both earn <b className="text-[#FFC832] inline-flex items-center gap-0.5"><GoldCoin className="w-3.5 h-3.5" />100 coins</b> when they play.
+                Share 3VIA-GO with friends & family — you both earn <b className="text-[#FFC832] inline-flex items-center gap-0.5">{ng ? <><GoldCoin className="w-3.5 h-3.5" />100 coins</> : '⭐ 100 points'}</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
@@ -931,7 +960,9 @@ export default function V2View(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = ng
+                      ? "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:"
+                      : "🧠 I've been playing 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Join with my link and we both get 100 points:";
                     void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
                   }}
                   className="min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs active:scale-95 transition"
@@ -999,7 +1030,7 @@ export default function V2View(P: ViewProps) {
                 )}
               </div>
               <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
-                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} <GoldCoin className="w-3.5 h-3.5" />
+                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} {ng ? <GoldCoin className="w-3.5 h-3.5" /> : 'pts'}
               </span>
             </div>
             <StagePills step={stepInStage(run.level)} cleared={!!result?.correct && stepInStage(run.level) === 5} />
@@ -1081,19 +1112,19 @@ export default function V2View(P: ViewProps) {
                 <div className="grid grid-cols-4 gap-1.5">
                     <button disabled={busy || q.options.some(o => o.removed)} onClick={() => triggerLifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>50:50</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />30</span>}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5">{ng ? <GoldCoin className="w-3 h-3" /> : '⭐'}30</span>}</div>
                     </button>
                     <button disabled={busy || !!run.frozen} onClick={() => triggerLifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>+15 sec</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />25</span>}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5">{ng ? <GoldCoin className="w-3 h-3" /> : '⭐'}25</span>}</div>
                     </button>
                     <button disabled={busy || !openAskFriend || !!run.help || !!run.paused} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Ask friend</div>
-                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />10</span> : 'FREE'}</div>
+                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? <span className="inline-flex items-center gap-0.5">{ng ? <GoldCoin className="w-3 h-3" /> : '⭐'}10</span> : 'FREE'}</div>
                     </button>
                     <button disabled={busy} onClick={() => triggerLifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
                       <div>Skip</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5"><GoldCoin className="w-3 h-3" />60</span>}</div>
+                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : <span className="inline-flex items-center gap-0.5">{ng ? <GoldCoin className="w-3 h-3" /> : '⭐'}60</span>}</div>
                     </button>
                   </div>
                 </div>
@@ -1134,32 +1165,46 @@ export default function V2View(P: ViewProps) {
                   flash={P.flash}
                 />
 
-                {/* Luminous Airtime Progress Voucher */}
-                <div className={`mt-4 p-4 rounded-[22px] v2-voucher v2-voucher-shimmer ${coinBurst ? 'v2-wallet-bump' : ''} relative overflow-hidden`}>
-                  {coinBurst && (
-                    <div key={coinBurst.id} className="pointer-events-none fixed inset-x-0 top-[42%] z-40 flex justify-center">
-                      {[-58, -32, -10, 14, 36, 62].map((dx, idx) => (
-                        <span
-                          key={idx}
-                          className="v2-coin-orb absolute"
-                          style={{ ['--dx' as any]: `${dx}px`, animationDelay: `${idx * 55}ms` }}
-                        >
-                          <GoldCoin className="w-6 h-6" />
-                        </span>
-                      ))}
+                {/* Luminous Airtime Progress Voucher (NG) or Score Card (Global) */}
+                {ng ? (
+                  <div className={`mt-4 p-4 rounded-[22px] v2-voucher v2-voucher-shimmer ${coinBurst ? 'v2-wallet-bump' : ''} relative overflow-hidden`}>
+                    {coinBurst && (
+                      <div key={coinBurst.id} className="pointer-events-none fixed inset-x-0 top-[42%] z-40 flex justify-center">
+                        {[-58, -32, -10, 14, 36, 62].map((dx, idx) => (
+                          <span
+                            key={idx}
+                            className="v2-coin-orb absolute"
+                            style={{ ['--dx' as any]: `${dx}px`, animationDelay: `${idx * 55}ms` }}
+                          >
+                            <GoldCoin className="w-6 h-6" />
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <Smartphone className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
+                    <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
+                    <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}</div>
+                    <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
+                      <div className="h-full bg-[#140E2E] rounded-full transition-all duration-500" style={{ width: `${pctToNext}%` }} />
                     </div>
-                  )}
-                  <Smartphone className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
-                  <div className="text-xs font-extrabold opacity-80">{readyNaira > 0 ? 'Airtime ready' : 'Airtime progress'}</div>
-                  <div className="v2-font-disp text-[38px] font-extrabold leading-none my-1">₦{(readyNaira > 0 ? readyNaira : 200).toLocaleString()}</div>
-                  <div className="h-2 rounded-full bg-[#140E2E]/15 overflow-hidden my-2">
-                    <div className="h-full bg-[#140E2E] rounded-full transition-all duration-500" style={{ width: `${pctToNext}%` }} />
+                    <div className="flex justify-between items-center text-xs font-bold">
+                      <span>{coinsToNext.toLocaleString()} coins to ₦{nextNaira.toLocaleString()}.</span>
+                      <span className="inline-flex items-center gap-1"><AnimatedNumber value={coins} /> <GoldCoin className="w-3.5 h-3.5" /></span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center text-xs font-bold">
-                    <span>{coinsToNext.toLocaleString()} coins to ₦{nextNaira.toLocaleString()}.</span>
-                    <span className="inline-flex items-center gap-1"><AnimatedNumber value={coins} /> <GoldCoin className="w-3.5 h-3.5" /></span>
+                ) : (
+                  <div className={`mt-4 p-4 rounded-[22px] v2-voucher v2-voucher-shimmer ${coinBurst ? 'v2-wallet-bump' : ''} relative overflow-hidden`}>
+                    <Trophy className="pointer-events-none absolute -right-4 -bottom-4 w-24 h-24 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
+                    <div className="text-xs font-extrabold opacity-80">Total points</div>
+                    <div className="v2-font-disp text-[36px] font-extrabold leading-none my-1">
+                      <AnimatedNumber value={coins} /> <span className="text-lg opacity-80">pts</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs font-bold mt-2">
+                      <span>+{result.earned} pts earned</span>
+                      <span>Best L{result.state.user.bestLevel}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0) && (
                   <div className={`mt-3 p-3.5 rounded-[18px] v2-glass ${(result.speedBonus ?? 0) > 0 ? 'v2-bolt-flash border-[#FFC832]/35' : ''} relative overflow-hidden flex items-center justify-between text-xs font-bold`}>
@@ -1256,7 +1301,7 @@ export default function V2View(P: ViewProps) {
                       </div>
                     </div>
                     <button disabled={busy} onClick={saveRun} className="mt-3 w-full min-h-[54px] rounded-[18px] v2-btn-gold font-extrabold text-sm active:scale-95 transition">
-                      💓 Save my run for 50 coins
+                      💓 Save my run for 50 {unitFull}
                     </button>
                     <button onClick={() => setSaveDeclined(true)} className="mt-2.5 w-full py-2 text-xs font-bold text-[#A69FC9]">
                       End run
@@ -1311,16 +1356,26 @@ export default function V2View(P: ViewProps) {
               <Users className="w-[18px] h-[18px] text-[#B8A6FF]" />
               <span className="text-[11px] font-bold leading-none">Friends</span>
             </button>
-            <button
-              onClick={() => { tap(10); setPanel('redeem'); }}
-              className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
-            >
-              {readyNaira > 0 && (
-                <span className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-[#FFC832] shadow-[0_0_8px_#FFC832]" />
-              )}
-              <Smartphone className="w-[18px] h-[18px] text-[#FFC832]" />
-              <span className="text-[11px] font-bold leading-none">Rewards</span>
-            </button>
+            {ng ? (
+              <button
+                onClick={() => { tap(10); setPanel('redeem'); }}
+                className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+              >
+                {readyNaira > 0 && (
+                  <span className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-[#FFC832] shadow-[0_0_8px_#FFC832]" />
+                )}
+                <Smartphone className="w-[18px] h-[18px] text-[#FFC832]" />
+                <span className="text-[11px] font-bold leading-none">Rewards</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => { tap(10); setPanel('mastery'); }}
+                className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
+              >
+                <Target className="w-[18px] h-[18px] text-[#FFC832]" />
+                <span className="text-[11px] font-bold leading-none">Mastery</span>
+              </button>
+            )}
           </div>
         </nav>
       )}

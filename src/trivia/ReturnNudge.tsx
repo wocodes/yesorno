@@ -3,6 +3,7 @@ import { api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import type { NotificationsData } from './Notifications';
 import { MIN_REDEEM_COINS, MIN_REDEEM_NAIRA } from './AirtimeProgress';
+import { isNigeria } from './countries';
 
 type NudgeAction = 'friends' | 'leaders' | 'redeem' | 'history';
 type NudgeTone = 'amber' | 'orange' | 'emerald' | 'sky';
@@ -76,7 +77,7 @@ function plural(n: number, singular: string, pluralForm = singular + 's') {
   return `${n.toLocaleString()} ${n === 1 ? singular : pluralForm}`;
 }
 
-function buildNudge(data: NotificationsData, coins: number): NudgeContent {
+function buildNudge(data: NotificationsData, coins: number, ng: boolean): NudgeContent {
   const items: NudgeItem[] = [];
   const alertIds: number[] = [];
   const requests = data.requests || [];
@@ -130,7 +131,7 @@ function buildNudge(data: NotificationsData, coins: number): NudgeContent {
     });
   }
 
-  const paid = data.paid || [];
+  const paid = ng ? (data.paid || []) : [];
   if (paid.length > 0) {
     const latest = paid[0];
     const amount = Number(latest.naira || 0);
@@ -151,7 +152,7 @@ function buildNudge(data: NotificationsData, coins: number): NudgeContent {
 
   const safeCoins = Math.max(0, Math.floor(Number(coins) || 0));
   const remaining = MIN_REDEEM_COINS - safeCoins;
-  if (safeCoins > 0 && remaining > 0 && remaining <= AIRTIME_COIN_GAP) {
+  if (ng && safeCoins > 0 && remaining > 0 && remaining <= AIRTIME_COIN_GAP) {
     const today = new Date();
     const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     items.push({
@@ -217,7 +218,7 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
       .then(data => {
         if (!alive) return;
         const ack = readAcknowledged(user.id);
-        const built = buildNudge(data, coinsRef.current);
+        const built = buildNudge(data, coinsRef.current, isNigeria(user.countryCode));
         const items = built.items.filter(item => !item.ackKeys.every(key => ack[key]));
         setNudge(items.length ? { items, alertIds: built.alertIds, userId: user.id } : null);
       })
