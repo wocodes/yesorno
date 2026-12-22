@@ -26,6 +26,7 @@ export interface PublicPlayerProfile {
   memberSince: number;
   runsPlayed: number;
   dailyCompleted: number;
+  duels?: { played: number; won: number; lost: number; draws: number };
   friendStatus?: string;
   isSelf?: boolean;
 }
@@ -199,6 +200,12 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
             <div className="flex items-center justify-between gap-3"><span>Member since</span><span className="font-bold text-white/80">{fmtDate(profile.memberSince)}</span></div>
             <div className="mt-1.5 flex items-center justify-between gap-3"><span>Runs played</span><span className="font-bold text-white/80">{profile.runsPlayed.toLocaleString()}</span></div>
             <div className="mt-1.5 flex items-center justify-between gap-3"><span>Daily challenges</span><span className="font-bold text-white/80">{profile.dailyCompleted.toLocaleString()}</span></div>
+            <div className="mt-1.5 flex items-center justify-between gap-3">
+              <span>⚔️ Live Duels</span>
+              <span className="font-bold text-white/80">
+                {(profile.duels?.played ?? 0).toLocaleString()} played · <span className="text-emerald-300">{profile.duels?.won ?? 0}W</span> · <span className="text-rose-300">{profile.duels?.lost ?? 0}L</span>
+              </span>
+            </div>
           </div>
           {profile.isSelf && <p className="mt-3 text-center text-[11px] text-white/35">This is your public player card.</p>}
         </>

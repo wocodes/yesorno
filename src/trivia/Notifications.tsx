@@ -199,6 +199,21 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
     if (share) setOpen(false);
   };
 
+  const clearAll = async () => {
+    if (!token || busy) return;
+    setBusy('clear-all');
+    try {
+      await api('notifications_clear', { token, body: {} });
+      setData(cur => cur ? { ...cur, alerts: [], paid: [] } : cur);
+      flash('Notifications cleared');
+    } catch (e: any) {
+      flash(e?.message || 'Could not clear notifications');
+    }
+    setBusy('');
+  };
+
+  const canClear = Boolean((data?.alerts.length ?? 0) > 0 || (data?.paid.length ?? 0) > 0);
+
   if (!token) return null;
 
   return (
@@ -227,7 +242,19 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               <div className="text-sm font-black">🔔 Notifications</div>
               <div className="text-[10px] text-white/40">Friend requests, prizes & payouts</div>
             </div>
-            {loading && <span className="animate-pulse text-[10px] text-amber-300">Updating…</span>}
+            <div className="flex items-center gap-2">
+              {loading && <span className="animate-pulse text-[10px] text-amber-300">Updating…</span>}
+              {canClear && (
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={clearAll}
+                  className="rounded-lg bg-white/10 hover:bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white/75 hover:text-white active:scale-95 transition disabled:opacity-40"
+                >
+                  {busy === 'clear-all' ? 'Clearing…' : 'Clear all'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="px-2 pt-1">

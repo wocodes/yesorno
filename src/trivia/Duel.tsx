@@ -107,6 +107,7 @@ export function LiveDuelArena({
   onUser,
   onClose,
   onRematch,
+  onRandomRetry,
   flash,
 }: {
   token: string;
@@ -114,6 +115,7 @@ export function LiveDuelArena({
   onUser: (u: TUser) => void;
   onClose: () => void;
   onRematch?: (target: DuelTarget, category: string, level: number) => void;
+  onRandomRetry?: (failedOppId: string) => void;
   flash: (m: string) => void;
 }) {
   const [state, setState] = useState<LiveDuelState | null>(null);
@@ -125,6 +127,7 @@ export function LiveDuelArena({
   const oppAnsweredRoundRef = useRef<number>(-1);
   const revealedRoundRef = useRef<number>(-1);
   const completedRef = useRef(false);
+  const retriedRef = useRef(false);
   const prevStatusRef = useRef<string>('');
 
   // Poll synchronized duel state every 1.1s while pending or active
@@ -164,6 +167,13 @@ export function LiveDuelArena({
           } else {
             play('wrong');
           }
+        }
+
+        // Auto-retry random match if opponent didn't accept within 60s or declined
+        if (s.isRandom && s.isCreator && (s.status === 'expired' || s.status === 'declined') && onRandomRetry && !retriedRef.current) {
+          retriedRef.current = true;
+          onRandomRetry(s.opponent.id);
+          return;
         }
 
         // Final victory celebration
@@ -610,6 +620,9 @@ export function DuelSetupSheet({
   const [matching, setMatching] = useState(false);
   const [reelIdx, setReelIdx] = useState(0);
   const [lockedMatch, setLockedMatch] = useState<{ name: string; state?: string; avatar: string } | null>(null);
+  const [randomAttempt, setRandomAttempt] = useState(1);
+  const [triedOppIds, setTriedOppIds] = useState<string[]>([]);
+  const [noMatchExhausted, setNoMatchExhausted] = useState(false);
   const [activeCode, setActiveCode] = useState(initialCode || '');
   const [err, setErr] = useState('');
 
@@ -664,8 +677,17 @@ export function DuelSetupSheet({
     setBusy(false);
   };
 
-  const startRandomMatch = async () => {
+  const startRandomMatch = async (attempt = 1, excluded: string[] = []) => {
     if (busy || matching) return;
+    if (attempt > 5) {
+      setMatching(false);
+      setNoMatchExhausted(true);
+      setRandomAttempt(5);
+      return;
+    }
+    setNoMatchExhausted(false);
+    setRandomAttempt(attempt);
+    setTriedOppIds(excluded);
     setMatching(true);
     setLockedMatch(null);
     setErr('');
@@ -674,7 +696,7 @@ export function DuelSetupSheet({
     // Start API matchmaking in parallel with decelerating roulette animation
     const apiPromise = api<LiveDuelState>('live_duel_invite', {
       token,
-      body: { mode: 'random', category, level },
+      body: { mode: 'random', category, level, excludeIds: excluded },
     });
 
     const delays = [70, 75, 80, 90, 100, 115, 130, 150, 175, 205, 240, 290, 350];
@@ -690,7 +712,7 @@ export function DuelSetupSheet({
       const r = await apiPromise;
       setLockedMatch({
         name: r.opponent.name,
-        state: r.opponent.state || 'Nigeria',
+        state: r.opponent.state || 'Online',
         avatar: r.opponent.avatar,
       });
       play('coin');
@@ -717,6 +739,19 @@ export function DuelSetupSheet({
           setLevel(lvl);
           setActiveCode('');
           void sendInvite(opp, cat, lvl);
+        }}
+        onRandomRetry={failedId => {
+          setActiveCode('');
+          const nextExcluded = failedId && !failedId.startsWith('match_')
+            ? Array.from(new Set([...triedOppIds, failedId]))
+            : triedOppIds;
+          const nextAttempt = randomAttempt + 1;
+          if (nextAttempt > 5) {
+            setNoMatchExhausted(true);
+            setRandomAttempt(5);
+          } else {
+            void startRandomMatch(nextAttempt, nextExcluded);
+          }
         }}
         flash={flash}
       />
@@ -778,7 +813,11 @@ export function DuelSetupSheet({
         {matching ? (
           <div className="py-6 px-4 rounded-[24px] bg-white/[0.06] border border-[#FFC832]/35 text-center grid gap-4 relative overflow-hidden">
             <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#FFC832]">
-              {lockedMatch ? '⚡ Opponent Matched!' : '🎲 Scanning online players…'}
+              {lockedMatch
+                ? '⚡ Opponent Matched!'
+                : randomAttempt > 1
+                  ? `🔄 No response — matching again (${randomAttempt}/5)…`
+                  : '🎲 Scanning online players…'}
             </div>
             <div className="relative mx-auto w-28 h-28 grid place-items-center">
               <span className="duel-radar absolute inset-0 rounded-full border-2 border-[#FFC832]" />
@@ -805,6 +844,30 @@ export function DuelSetupSheet({
                 </div>
               );
             })()}
+          </div>
+        ) : noMatchExhausted && mode === 'random' ? (
+          <div className="p-5 rounded-[22px] bg-white/[0.06] border border-white/12 text-center grid gap-3">
+            <div className="text-3xl">😅</div>
+            <div className="v2-font-disp text-lg font-extrabold">No opponents jumped in right now</div>
+            <p className="text-xs text-[#CBC5E8] leading-relaxed">
+              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>🪙500 coins</b>.
+            </p>
+            <div className="grid gap-2 mt-1">
+              <button
+                type="button"
+                onClick={() => void startRandomMatch(1, [])}
+                className="min-h-[48px] rounded-[16px] bg-gradient-to-r from-[#2EE6A6] via-[#FFC832] to-[#FF9F38] text-[#140E2E] text-sm font-extrabold active:scale-95 transition"
+              >
+                🎲 Try Random Match Again
+              </button>
+              <button
+                type="button"
+                onClick={() => { setNoMatchExhausted(false); setMode('friend'); setPicking(true); }}
+                className="min-h-[44px] rounded-[16px] bg-white/10 hover:bg-white/15 text-xs font-extrabold text-white active:scale-95 transition"
+              >
+                👥 Challenge a Friend Instead
+              </button>
+            </div>
           </div>
         ) : mode === 'random' ? (
           <div className="grid gap-3.5">
@@ -842,7 +905,7 @@ export function DuelSetupSheet({
             <button
               type="button"
               disabled={busy || matching}
-              onClick={startRandomMatch}
+              onClick={() => void startRandomMatch(1, [])}
               className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#2EE6A6] via-[#FFC832] to-[#FF9F38] text-[#140E2E] text-sm font-extrabold shadow-lg shadow-amber-500/25 disabled:opacity-50 active:scale-95 transition inline-flex items-center justify-center gap-2"
             >
               <Swords className="w-4 h-4" />

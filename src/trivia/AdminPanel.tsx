@@ -17,7 +17,7 @@ interface AnalyticsData {
   users: { id: string; name: string; email: string; state: string; best_level: number; total_correct: number; streak: number; coins: number; last_seen: number; created_at: number; online?: boolean }[];
 }
 interface UserDetail {
-  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; referredBy?: { id: string; name: string; email: string; avatar?: string; online?: boolean } | null; refPaid?: boolean; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
+  profile: { id: string; name: string; email: string; avatar: string; state?: string; rank?: { title: string; badge: string }; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode?: string; referrals: number; referredBy?: { id: string; name: string; email: string; avatar?: string; online?: boolean } | null; refPaid?: boolean; hearts?: number; maxHearts?: number; createdAt: number; lastSeen: number; nudgeCooldownSec?: number; timeTodaySec: number; timeTotalSec: number; runsPlayed: number; dailyCompleted: number; duels?: { played: number; won: number; lost: number; draws: number }; paidNaira: number; pendingNaira: number; pushSubs: number; online?: boolean };
   referralsList: { id: string; name: string; email: string; avatar?: string; state?: string; createdAt: number; bestLevel: number; totalCorrect: number; refPaid: boolean; online?: boolean }[];
   activity: { id: number; delta: number; reason: string; created_at: number }[];
 }
@@ -195,6 +195,12 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
               <div className="text-[11px] text-white/50 flex justify-between px-1">
                 <span>Joined: {new Date(selectedUser.profile.createdAt * 1000).toLocaleDateString()}</span>
                 <span>Refs: {selectedUser.profile.referrals} · Push: {selectedUser.profile.pushSubs > 0 ? 'On' : 'Off'}</span>
+              </div>
+              <div className="rounded-xl bg-white/5 px-3 py-2 flex items-center justify-between text-[11px]">
+                <span className="text-white/60 font-bold">⚔️ Live Duels</span>
+                <span className="font-extrabold">
+                  {selectedUser.profile.duels?.played ?? 0} played · <span className="text-emerald-300">{selectedUser.profile.duels?.won ?? 0}W</span> · <span className="text-rose-300">{selectedUser.profile.duels?.lost ?? 0}L</span>
+                </span>
               </div>
               {selectedUser.profile.referredBy ? (
                 <button

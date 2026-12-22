@@ -405,6 +405,22 @@ function nudge_cooldown_remaining($pdo, $senderId, $targetId) {
     $rem = ($last + NUDGE_PAIR_COOLDOWN_SEC) - time();
     return $rem > 0 ? $rem : 0;
 }
+function user_duel_stats($pdo, $uid) {
+    $st = $pdo->prepare("SELECT
+        COUNT(*) AS played,
+        SUM(CASE WHEN winner_id=? THEN 1 ELSE 0 END) AS won,
+        SUM(CASE WHEN winner_id<>'' AND winner_id<>? THEN 1 ELSE 0 END) AS lost,
+        SUM(CASE WHEN winner_id='' THEN 1 ELSE 0 END) AS draws
+        FROM live_duels WHERE status='completed' AND (creator_id=? OR target_id=?)");
+    $st->execute([$uid, $uid, $uid, $uid]);
+    $r = $st->fetch() ?: [];
+    return [
+        'played' => (int)($r['played'] ?? 0),
+        'won' => (int)($r['won'] ?? 0),
+        'lost' => (int)($r['lost'] ?? 0),
+        'draws' => (int)($r['draws'] ?? 0),
+    ];
+}
 function user_profile_payload($pdo, $target, $viewerId = '') {
     $uid = (string)$target['id'];
     $bestLevel = (int)$target['best_level'];
@@ -470,6 +486,7 @@ function user_profile_payload($pdo, $target, $viewerId = '') {
         'memberSince' => (int)($target['created_at'] ?? 0),
         'runsPlayed' => $runsPlayed,
         'dailyCompleted' => $dailyCompleted,
+        'duels' => user_duel_stats($pdo, $uid),
         'friendStatus' => $friendStatus,
         'isSelf' => $viewerId !== '' && $viewerId === $uid,
     ];
@@ -1157,6 +1174,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
                 'timeTotalSec' => (int)($tu['total_seconds'] ?? 0),
                 'runsPlayed' => $runCount,
                 'dailyCompleted' => $dailyCount,
+                'duels' => user_duel_stats($pdo, $targetId),
                 'paidNaira' => $paidNaira,
                 'pendingNaira' => $pendNaira,
                 'pushSubs' => $pushCount
@@ -1772,6 +1790,12 @@ if ($action === 'notifications') {
     ]);
 }
 
+if ($action === 'notifications_clear') {
+    $pdo->prepare('DELETE FROM rank_alerts WHERE user_id=?')->execute([$uid]);
+    $pdo->prepare("UPDATE airtime_requests SET notified=1 WHERE user_id=? AND status='paid' AND notified=0")->execute([$uid]);
+    out(['ok' => true]);
+}
+
 if ($action === 'notifications_read') {
     $ids = body()['ids'] ?? [];
     if (!is_array($ids)) fail('Bad notification ids');
@@ -2071,19 +2095,13 @@ function live_duel_sync($pdo, $code) {
 
     if ($d['status'] === 'pending') {
         $age = $now - (int)$d['created_at'];
-        if ((int)($d['is_random'] ?? 0) === 1 && $age >= LIVE_DUEL_RANDOM_BOT_SEC) {
-            // After 60s without human accept on a Random Match, seamlessly activate simulated opponent
-            $upd = $pdo->prepare("UPDATE live_duels SET status='active', bot_mode=1, accepted_at=?, round_index=0, round_started_at=?, reveal_until=0 WHERE code=? AND status='pending'");
-            $upd->execute([$now, $now + 3, $code]);
-            $st->execute([$code]);
-            $d = $st->fetch();
-        } elseif ($age > LIVE_DUEL_INVITE_TTL) {
+        $ttl = (int)($d['is_random'] ?? 0) === 1 ? LIVE_DUEL_RANDOM_BOT_SEC : LIVE_DUEL_INVITE_TTL;
+        if ($age >= $ttl) {
             $pdo->prepare("UPDATE live_duels SET status='expired' WHERE code=? AND status='pending'")->execute([$code]);
             $d['status'] = 'expired';
             return $d;
-        } else {
-            return $d;
         }
+        return $d;
     }
 
     if ($d['status'] !== 'active') return $d;
@@ -2299,18 +2317,28 @@ if ($action === 'live_duel_invite') {
     $roundStartedAt = 0;
 
     if ($isRandom) {
-        $persona = random_duel_persona();
-        $admins = admin_user_ids($pdo);
-        $adminId = (string)($admins[0] ?? '');
-        if ($adminId !== '' && $adminId !== (string)$uid) {
-            $targetId = $adminId;
+        $exclude = array_values(array_unique(array_filter(array_map('strval', (array)($b['excludeIds'] ?? [])))));
+        $friendsMap = friend_status_map($pdo, $uid);
+        $blockedIds = array_keys(array_filter($friendsMap, fn($st) => $st === 'blocked'));
+        $skip = array_values(array_unique(array_merge([(string)$uid], $exclude, $blockedIds)));
+        $ph = implode(',', array_fill(0, count($skip), '?'));
+        $onlineCutoff = $now - ONLINE_WINDOW_SEC;
+        $onSt = $pdo->prepare("SELECT id, name FROM trivia_users WHERE last_seen>=? AND id NOT IN ($ph) ORDER BY RANDOM() LIMIT 1");
+        $onSt->execute(array_merge([$onlineCutoff], $skip));
+        $onlineMatch = $onSt->fetch();
+
+        if ($onlineMatch) {
+            // Real online user matched (could be Admin if online, or any other online player!)
+            $targetId = (string)$onlineMatch['id'];
         } else {
-            // Admin testing Random Match themselves -> instant simulated opponent
-            $targetId = 'bot_' . bin2hex(random_bytes(3));
-            $botMode = 1;
-            $status = 'active';
-            $acceptedAt = $now;
-            $roundStartedAt = $now + 3;
+            // Nobody online -> route to Admin with a fresh randomized Black persona
+            $persona = random_duel_persona();
+            $admins = admin_user_ids($pdo);
+            $adminId = (string)($admins[0] ?? '');
+            if ($adminId === '' || $adminId === (string)$uid) {
+                fail('No other players are online right now — try again in a moment or challenge a friend!', 409);
+            }
+            $targetId = $adminId;
         }
     } else {
         if ($targetId === '' || $targetId === (string)$uid) fail('Pick another player');
@@ -2347,9 +2375,12 @@ if ($action === 'live_duel_invite') {
 
     if ($botMode === 0) {
         $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
-        if ($isRandom) {
+        if ($isRandom && !empty($persona['name'])) {
             $pTitle = '⚔️ ' . $first . ' wants a Quick Match! (🪙' . LIVE_DUEL_PRIZE_COINS . ')';
             $pBody = 'Accept within 60s to play live as ' . $persona['name'] . ' (' . $persona['state'] . ') · ' . $category . '.';
+        } elseif ($isRandom) {
+            $pTitle = '⚔️ ' . $first . ' matched with you for a Quick Match! (🪙' . LIVE_DUEL_PRIZE_COINS . ')';
+            $pBody = 'Accept within 60s to battle live · ' . $category . ' · Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' coins!';
         } else {
             $pTitle = '⚔️ ' . $first . ' challenged you to a live 3VIA-GO duel!';
             $pBody = '5 live rounds of ' . $category . ' · Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' instant coins!';
