@@ -12,6 +12,8 @@ export interface IncomingDuelInvite {
   category: string;
   level: number;
   prizeCoins: number;
+  isRandom?: boolean;
+  playingAs?: { name: string; avatar: string; state: string } | null;
   expiresIn: number;
   challenger: {
     id: string;
@@ -118,7 +120,7 @@ export function LiveDuelIncoming({
               ⚔️ {invite.challenger.name} wants to duel!
             </div>
             <div className="text-[10px] font-bold text-[#FFC832] truncate">
-              {invite.category} · Winner gets 🪙{invite.prizeCoins}
+              {invite.category} · 🪙{invite.prizeCoins}{invite.playingAs ? ` · As ${invite.playingAs.name}` : ''}
             </div>
           </div>
           <button
@@ -172,6 +174,11 @@ export function LiveDuelIncoming({
             <p className="mt-1 text-xs font-semibold text-[#CBC5E8]">
               {CATEGORY_EMOJI[invite.category] || '🧠'} {invite.category} · Level {invite.level} · 5 Live Rounds
             </p>
+            {invite.playingAs && (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#7C5CFF]/20 border border-[#7C5CFF]/40 px-3 py-1 text-[11px] font-bold text-[#DDD7FA]">
+                <span>🎭 Quick Match as <b>{invite.playingAs.name}</b> ({invite.playingAs.state})</span>
+              </div>
+            )}
           </div>
 
           <div className="rounded-[18px] bg-gradient-to-r from-[#FFD447] to-[#FFA62E] p-3 text-[#140E2E]">

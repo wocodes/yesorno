@@ -166,7 +166,7 @@ export default function NeoView(P: ViewProps) {
             <RecentPayoutsFeed />
             <div className="mt-6 nv-glass rounded-3xl p-6">
               <div className="flex justify-center" ref={btnRef} />
-              <p className="mt-3 text-xs text-white/40">Sign in with Google to play · Nigeria only</p>
+              <p className="mt-3 text-xs text-white/40">Sign in with Google to play</p>
             </div>
           </section>
         )}

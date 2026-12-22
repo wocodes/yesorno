@@ -228,6 +228,13 @@ foreach (['target_id TEXT DEFAULT ""', 'category TEXT DEFAULT ""', 'level INTEGE
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tc_target ON trivia_challenges(target_id, settled_at)');
 $racols = array_column($pdo->query('PRAGMA table_info(rank_alerts)')->fetchAll(), 'name');
 if (!in_array('kind', $racols)) $pdo->exec("ALTER TABLE rank_alerts ADD COLUMN kind TEXT DEFAULT 'rank'");
+$ldcols = array_column($pdo->query('PRAGMA table_info(live_duels)')->fetchAll(), 'name');
+foreach (['is_random INTEGER DEFAULT 0', 'bot_mode INTEGER DEFAULT 0', "persona_name TEXT DEFAULT ''", "persona_avatar TEXT DEFAULT ''", "persona_state TEXT DEFAULT ''"] as $def) {
+    if (!in_array(explode(' ', $def)[0], $ldcols)) {
+        try { $pdo->exec("ALTER TABLE live_duels ADD COLUMN $def"); }
+        catch (Throwable $e) { /* concurrent migration */ }
+    }
+}
 
 
 function seed_questions($pdo, $file) {
@@ -2038,10 +2045,22 @@ function challenge_view($pdo, $code, $uid, $dataDir = null) {
     return $out;
 }
 
-const LIVE_DUEL_PRIZE_COINS = 200;
+const LIVE_DUEL_PRIZE_COINS = 500;
 const LIVE_DUEL_ROUND_SEC = 20;
 const LIVE_DUEL_REVEAL_SEC = 3;
 const LIVE_DUEL_INVITE_TTL = 120;
+const LIVE_DUEL_RANDOM_BOT_SEC = 60;
+
+function random_duel_persona() {
+    $maleNames = ['Chinedu O.','Tobi A.','Ibrahim S.','Emeka N.','Femi B.','Kelechi U.','Sadiq M.','Babatunde K.','Obinna E.','Yusuf D.','Damilola O.','Uche C.','Gbenga A.','Musa B.','Chidi K.','Segun T.','Nnamdi I.','Abdul R.'];
+    $femaleNames = ['Amaka C.','Zainab M.','Funke A.','Ngozi E.','Aisha B.','Titi O.','Chidinma K.','Hauwa S.','Bukola F.','Ifeoma N.','Sade L.','Kemi D.','Adaeze O.','Fatima U.','Lola B.','Nneka I.','Mariam A.','Ejiro E.'];
+    $states = ['Lagos','FCT Abuja','Rivers','Oyo','Kano','Enugu','Delta','Ogun','Kaduna','Anambra','Edo','Akwa Ibom','Ondo','Osun','Plateau','Cross River','Imo','Kwara','Abia','Benue'];
+    $isFemale = random_int(0, 1) === 1;
+    $avatar = $isFemale ? ('/trivia-media/avatars/f' . random_int(1, 7) . '.webp') : ('/trivia-media/avatars/m' . random_int(1, 6) . '.webp');
+    $name = $isFemale ? $femaleNames[array_rand($femaleNames)] : $maleNames[array_rand($maleNames)];
+    $state = $states[array_rand($states)];
+    return ['name' => $name, 'avatar' => $avatar, 'state' => $state];
+}
 
 function live_duel_sync($pdo, $code) {
     $st = $pdo->prepare('SELECT * FROM live_duels WHERE code=?');
@@ -2050,15 +2069,27 @@ function live_duel_sync($pdo, $code) {
     if (!$d) return null;
     $now = time();
 
-    if ($d['status'] === 'pending' && ($now - (int)$d['created_at']) > LIVE_DUEL_INVITE_TTL) {
-        $pdo->prepare("UPDATE live_duels SET status='expired' WHERE code=? AND status='pending'")->execute([$code]);
-        $d['status'] = 'expired';
-        return $d;
+    if ($d['status'] === 'pending') {
+        $age = $now - (int)$d['created_at'];
+        if ((int)($d['is_random'] ?? 0) === 1 && $age >= LIVE_DUEL_RANDOM_BOT_SEC) {
+            // After 60s without human accept on a Random Match, seamlessly activate simulated opponent
+            $upd = $pdo->prepare("UPDATE live_duels SET status='active', bot_mode=1, accepted_at=?, round_index=0, round_started_at=?, reveal_until=0 WHERE code=? AND status='pending'");
+            $upd->execute([$now, $now + 3, $code]);
+            $st->execute([$code]);
+            $d = $st->fetch();
+        } elseif ($age > LIVE_DUEL_INVITE_TTL) {
+            $pdo->prepare("UPDATE live_duels SET status='expired' WHERE code=? AND status='pending'")->execute([$code]);
+            $d['status'] = 'expired';
+            return $d;
+        } else {
+            return $d;
+        }
     }
 
     if ($d['status'] !== 'active') return $d;
 
     $qids = json_decode((string)$d['qids'], true) ?: [];
+    $orders = json_decode((string)$d['option_orders'], true) ?: [];
     $total = count($qids);
     $rIdx = (int)$d['round_index'];
     $rStart = (int)$d['round_started_at'];
@@ -2068,6 +2099,36 @@ function live_duel_sync($pdo, $code) {
 
     // Still in pre-battle 3-2-1 countdown?
     if ($rStart > $now) return $d;
+
+    // Simulated opponent answers naturally after 3-9s when bot_mode=1
+    if ((int)($d['bot_mode'] ?? 0) === 1 && $revealUntil === 0 && !isset($tAns[(string)$rIdx]) && isset($qids[$rIdx])) {
+        $botDelay = 3 + (abs(crc32($code . '_d_' . $rIdx)) % 7);
+        if ($now >= $rStart + $botDelay) {
+            $qs = $pdo->prepare('SELECT answer FROM trivia_questions WHERE id=?');
+            $qs->execute([$qids[$rIdx]]);
+            $qRow = $qs->fetch();
+            $ord = $orders[$rIdx] ?? [0, 1, 2, 3];
+            $mappedCorrect = 0;
+            if ($qRow) {
+                foreach ($ord as $pos => $origIdx) {
+                    if ((int)$origIdx === (int)$qRow['answer']) { $mappedCorrect = $pos; break; }
+                }
+            }
+            $botCorrect = (abs(crc32($code . '_a_' . $rIdx)) % 100) < 70;
+            if ($botCorrect) {
+                $botChoice = $mappedCorrect;
+            } else {
+                $wrongs = array_values(array_diff([0, 1, 2, 3], [$mappedCorrect]));
+                $botChoice = $wrongs[abs(crc32($code . '_w_' . $rIdx)) % count($wrongs)];
+            }
+            $tAns[(string)$rIdx] = ['choice' => $botChoice, 'correct' => $botCorrect, 'at' => $now];
+            $tScore = (int)$d['target_score'] + ($botCorrect ? 1 : 0);
+            $pdo->prepare('UPDATE live_duels SET target_answers=?, target_score=? WHERE code=? AND round_index=?')
+                ->execute([json_encode($tAns), $tScore, $code, $rIdx]);
+            $d['target_answers'] = json_encode($tAns);
+            $d['target_score'] = $tScore;
+        }
+    }
 
     $bothAnswered = isset($cAns[(string)$rIdx]) && isset($tAns[(string)$rIdx]);
     $timedOut = ($now >= $rStart + LIVE_DUEL_ROUND_SEC);
@@ -2094,7 +2155,8 @@ function live_duel_sync($pdo, $code) {
             $winnerId = $cScore > $tScore ? (string)$d['creator_id'] : ($tScore > $cScore ? (string)$d['target_id'] : '');
             $upd = $pdo->prepare("UPDATE live_duels SET status='completed', winner_id=?, completed_at=?, settled=1 WHERE code=? AND settled=0");
             $upd->execute([$winnerId, $now, $code]);
-            if ($upd->rowCount() > 0 && $winnerId !== '') {
+            $isBotWin = (int)($d['bot_mode'] ?? 0) === 1 && $winnerId === (string)$d['target_id'];
+            if ($upd->rowCount() > 0 && $winnerId !== '' && !$isBotWin) {
                 credit($pdo, $winnerId, (int)$d['prize_coins'], 'duel_win');
             }
             $st->execute([$code]);
@@ -2165,12 +2227,21 @@ function live_duel_payload($pdo, $d, $uid) {
 
     $showOppDetail = $inReveal || $d['status'] === 'completed';
     $winnerId = (string)($d['winner_id'] ?? '');
+    $isRandom = (int)($d['is_random'] ?? 0) === 1;
+    $maskOpp = $isRandom && $isCreator && !empty($d['persona_name']);
+    $ttl = $isRandom ? LIVE_DUEL_RANDOM_BOT_SEC : LIVE_DUEL_INVITE_TTL;
     $out = [
         'code' => (string)$d['code'],
         'status' => (string)$d['status'],
         'category' => (string)$d['category'],
         'level' => (int)$d['level'],
         'prizeCoins' => (int)$d['prize_coins'],
+        'isRandom' => $isRandom,
+        'playingAs' => ($isRandom && !$isCreator && !empty($d['persona_name'])) ? [
+            'name' => (string)$d['persona_name'],
+            'avatar' => (string)($d['persona_avatar'] ?? ''),
+            'state' => (string)($d['persona_state'] ?? ''),
+        ] : null,
         'totalRounds' => count($qids),
         'roundIndex' => $rIdx,
         'roundSeconds' => LIVE_DUEL_ROUND_SEC,
@@ -2179,7 +2250,7 @@ function live_duel_payload($pdo, $d, $uid) {
         'inReveal' => $inReveal,
         'revealLeft' => $revealLeft,
         'isCreator' => $isCreator,
-        'expiresIn' => $d['status'] === 'pending' ? max(0, ((int)$d['created_at'] + LIVE_DUEL_INVITE_TTL) - $now) : 0,
+        'expiresIn' => $d['status'] === 'pending' ? max(0, ((int)$d['created_at'] + $ttl) - $now) : 0,
         'me' => [
             'id' => $myId,
             'name' => short_player_name($meRow['name'] ?: 'You'),
@@ -2190,10 +2261,11 @@ function live_duel_payload($pdo, $d, $uid) {
             'correct' => $myRound !== null ? (bool)$myRound['correct'] : null,
         ],
         'opponent' => [
-            'id' => $oppId,
-            'name' => short_player_name($oppRow['name'] ?: 'Opponent'),
-            'avatar' => (string)($oppRow['avatar'] ?? ''),
-            'online' => user_is_online((int)($oppRow['last_seen'] ?? 0)),
+            'id' => $maskOpp ? ('match_' . (string)$d['code']) : $oppId,
+            'name' => $maskOpp ? (string)$d['persona_name'] : short_player_name($oppRow['name'] ?: 'Opponent'),
+            'avatar' => $maskOpp ? (string)($d['persona_avatar'] ?? '') : (string)($oppRow['avatar'] ?? ''),
+            'state' => $maskOpp ? (string)($d['persona_state'] ?? '') : '',
+            'online' => $maskOpp ? true : user_is_online((int)($oppRow['last_seen'] ?? 0)),
             'score' => $isCreator ? (int)$d['target_score'] : (int)$d['creator_score'],
             'answered' => $oppRound !== null,
             'choice' => $showOppDetail && $oppRound !== null ? (int)$oppRound['choice'] : null,
@@ -2212,23 +2284,55 @@ function live_duel_payload($pdo, $d, $uid) {
 
 if ($action === 'live_duel_invite') {
     $b = body();
+    $isRandom = !empty($b['random']) || (($b['mode'] ?? '') === 'random');
     $targetId = trim((string)($b['targetId'] ?? ''));
-    $category = trim((string)($b['category'] ?? ''));
-    $level = (int)($b['level'] ?? 5);
-    if ($targetId === '' || $targetId === (string)$uid) fail('Pick another player');
-    if (!in_array($category, CATEGORIES, true)) fail('Pick a valid category');
-    if ($level < 1 || $level > 15) fail('Pick a level from 1 to 15');
-    $ts = $pdo->prepare('SELECT id, name, last_seen FROM trivia_users WHERE id=?'); $ts->execute([$targetId]); $target = $ts->fetch();
-    if (!$target) fail('Player not found', 404);
-    $friends = friend_status_map($pdo, $uid);
-    if (($friends[$targetId] ?? '') === 'blocked') fail('You cannot challenge this player');
+    $category = trim((string)($b['category'] ?? 'Random'));
+    if ($category === '') $category = 'Random';
+    $level = (int)($b['level'] ?? 2); // Default simple/easy
+    if ($level < 1 || $level > 15) $level = 2;
 
+    $persona = ['name' => '', 'avatar' => '', 'state' => ''];
+    $botMode = 0;
+    $status = 'pending';
     $now = time();
+    $acceptedAt = 0;
+    $roundStartedAt = 0;
+
+    if ($isRandom) {
+        $persona = random_duel_persona();
+        $admins = admin_user_ids($pdo);
+        $adminId = (string)($admins[0] ?? '');
+        if ($adminId !== '' && $adminId !== (string)$uid) {
+            $targetId = $adminId;
+        } else {
+            // Admin testing Random Match themselves -> instant simulated opponent
+            $targetId = 'bot_' . bin2hex(random_bytes(3));
+            $botMode = 1;
+            $status = 'active';
+            $acceptedAt = $now;
+            $roundStartedAt = $now + 3;
+        }
+    } else {
+        if ($targetId === '' || $targetId === (string)$uid) fail('Pick another player');
+        $ts = $pdo->prepare('SELECT id, name, last_seen FROM trivia_users WHERE id=?'); $ts->execute([$targetId]); $target = $ts->fetch();
+        if (!$target) fail('Player not found', 404);
+        $friends = friend_status_map($pdo, $uid);
+        if (($friends[$targetId] ?? '') === 'blocked') fail('You cannot challenge this player');
+    }
+
     // Cancel any old pending invites created by this user
     $pdo->prepare("UPDATE live_duels SET status='cancelled' WHERE creator_id=? AND status='pending'")->execute([$uid]);
 
     $difficulty = duel_level_difficulty($level);
-    $qids = duel_question_ids($pdo, $category, $difficulty);
+    if ($category === 'Random' || $category === 'Random Mix') {
+        $category = 'Random Mix';
+        $qSt = $pdo->prepare('SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS);
+        $qSt->execute();
+        $qids = array_map('intval', array_column($qSt->fetchAll(), 'id'));
+    } else {
+        if (!in_array($category, CATEGORIES, true)) fail('Pick a valid category');
+        $qids = duel_question_ids($pdo, $category, $difficulty);
+    }
     if (count($qids) < CHALLENGE_QUESTIONS) fail('Not enough questions in that category yet', 503);
 
     $orders = [];
@@ -2238,12 +2342,21 @@ if ($action === 'live_duel_invite') {
         $orders[] = $o;
     }
     $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
-    $pdo->prepare('INSERT INTO live_duels (code,creator_id,target_id,category,level,difficulty,qids,option_orders,status,prize_coins,created_at) VALUES (?,?,?,?,?,?,?,?,\'pending\',?,?)')
-        ->execute([$code, $uid, $targetId, $category, $level, $difficulty, json_encode($qids), json_encode($orders), LIVE_DUEL_PRIZE_COINS, $now]);
+    $pdo->prepare('INSERT INTO live_duels (code,creator_id,target_id,category,level,difficulty,qids,option_orders,status,prize_coins,created_at,accepted_at,round_started_at,is_random,bot_mode,persona_name,persona_avatar,persona_state) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$code, $uid, $targetId, $category, $level, $difficulty, json_encode($qids), json_encode($orders), $status, LIVE_DUEL_PRIZE_COINS, $now, $acceptedAt, $roundStartedAt, $isRandom ? 1 : 0, $botMode, $persona['name'], $persona['avatar'], $persona['state']]);
 
-    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
-    $body = '5 live rounds of ' . $category . ' · Level ' . $level . '. Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' instant coins!';
-    try { deliver_push_alert($pdo, $targetId, '⚔️ ' . $first . ' challenged you to a live 3VIA-GO duel!', $body, $dataDir, false); } catch (Throwable $e) { /* best effort */ }
+    if ($botMode === 0) {
+        $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
+        if ($isRandom) {
+            $pTitle = '⚔️ ' . $first . ' wants a Quick Match! (🪙' . LIVE_DUEL_PRIZE_COINS . ')';
+            $pBody = 'Accept within 60s to play live as ' . $persona['name'] . ' (' . $persona['state'] . ') · ' . $category . '.';
+        } else {
+            $pTitle = '⚔️ ' . $first . ' challenged you to a live 3VIA-GO duel!';
+            $pBody = '5 live rounds of ' . $category . ' · Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' instant coins!';
+        }
+        // Always record in-app notification + fire Web Push regardless of online status
+        try { send_push_alert($pdo, $targetId, $pTitle, $pBody, $dataDir, false, 'duel_invite'); } catch (Throwable $e) { /* best effort */ }
+    }
 
     $d = live_duel_sync($pdo, $code);
     out(live_duel_payload($pdo, $d, $uid));
@@ -2251,20 +2364,32 @@ if ($action === 'live_duel_invite') {
 
 if ($action === 'live_duel_incoming') {
     $now = time();
-    $pdo->prepare("UPDATE live_duels SET status='expired' WHERE status='pending' AND created_at<?")->execute([$now - LIVE_DUEL_INVITE_TTL]);
+    $pdo->prepare("UPDATE live_duels SET status='expired' WHERE status='pending' AND is_random=0 AND created_at<?")->execute([$now - LIVE_DUEL_INVITE_TTL]);
     $st = $pdo->prepare("SELECT d.*, u.name AS creator_name, u.avatar AS creator_avatar, u.last_seen AS creator_last_seen
         FROM live_duels d LEFT JOIN trivia_users u ON u.id=d.creator_id
         WHERE d.target_id=? AND d.status='pending' ORDER BY d.created_at DESC LIMIT 1");
     $st->execute([$uid]);
     $inv = $st->fetch();
+    if ($inv && (int)($inv['is_random'] ?? 0) === 1 && ($now - (int)$inv['created_at']) >= LIVE_DUEL_RANDOM_BOT_SEC) {
+        live_duel_sync($pdo, (string)$inv['code']);
+        $inv = null;
+    }
     $incoming = null;
     if ($inv) {
+        $isRnd = (int)($inv['is_random'] ?? 0) === 1;
+        $ttl = $isRnd ? LIVE_DUEL_RANDOM_BOT_SEC : LIVE_DUEL_INVITE_TTL;
         $incoming = [
             'code' => (string)$inv['code'],
             'category' => (string)$inv['category'],
             'level' => (int)$inv['level'],
             'prizeCoins' => (int)$inv['prize_coins'],
-            'expiresIn' => max(0, ((int)$inv['created_at'] + LIVE_DUEL_INVITE_TTL) - $now),
+            'isRandom' => $isRnd,
+            'playingAs' => ($isRnd && !empty($inv['persona_name'])) ? [
+                'name' => (string)$inv['persona_name'],
+                'avatar' => (string)($inv['persona_avatar'] ?? ''),
+                'state' => (string)($inv['persona_state'] ?? ''),
+            ] : null,
+            'expiresIn' => max(0, ((int)$inv['created_at'] + $ttl) - $now),
             'challenger' => [
                 'id' => (string)$inv['creator_id'],
                 'name' => short_player_name($inv['creator_name'] ?: 'A player'),

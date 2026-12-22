@@ -32,8 +32,8 @@ const STEPS: TourStep[] = [
   },
   {
     id: 'modes',
-    title: 'Daily Challenge & 🪙200 Duels ⚔️',
-    body: 'Play the 5-question Daily Challenge or challenge any friend/player to a live 5-round duel for 🪙200 instant coins.',
+    title: 'Daily Challenge & 🪙500 Duels ⚔️',
+    body: 'Play the 5-question Daily Challenge or battle a friend or random opponent in a live 5-round duel for 🪙500 instant coins.',
   },
   {
     id: 'dock',

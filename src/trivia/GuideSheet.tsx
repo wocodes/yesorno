@@ -57,7 +57,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Challenge a Friend (Live 🪙200 Duel):</b> Pick any friend or player, choose a Category and Level (1–15), and send a live duel request. Once they accept, you both battle head-to-head on the exact same 5 questions & options — winner gets an <b>instant 🪙200 coins</b>!</li>
+            <li><b>⚔️ Live 1v1 Duel (🪙500 Coins):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant 🪙500 coins</b>!</li>
           </ul>
         </Section>
 

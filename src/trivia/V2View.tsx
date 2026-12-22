@@ -685,7 +685,7 @@ export default function V2View(P: ViewProps) {
               >
                 {colorMode === 'dark' ? <Sun className="w-4 h-4 text-[#FFC832]" /> : <Moon className="w-4 h-4 text-[#7C5CFF]" />}
               </button>
-              <span className="px-3 py-1.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA]">🇳🇬 Nigeria only</span>
+              <span className="px-3 py-1.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA]">⚡ Live Trivia</span>
             </div>
           ) : user && (
             <div className="flex items-center gap-1.5">
@@ -891,7 +891,7 @@ export default function V2View(P: ViewProps) {
                 <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                 <span className="relative z-10 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                  <span><span className="block font-bold text-sm">Challenge a friend</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">5 live rounds · <GoldCoin className="w-3.5 h-3.5" />200 prize</span></span>
+                  <span><span className="block font-bold text-sm">Live 1v1 Duel</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">Friend or random · <GoldCoin className="w-3.5 h-3.5" />500 prize</span></span>
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
               </button>

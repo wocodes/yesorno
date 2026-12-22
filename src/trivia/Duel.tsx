@@ -22,6 +22,7 @@ export interface LiveDuelPlayer {
   id: string;
   name: string;
   avatar: string;
+  state?: string;
   online?: boolean;
   score: number;
   answered: boolean;
@@ -35,6 +36,8 @@ export interface LiveDuelState {
   category: string;
   level: number;
   prizeCoins: number;
+  isRandom?: boolean;
+  playingAs?: { name: string; avatar: string; state: string } | null;
   totalRounds: number;
   roundIndex: number;
   roundSeconds: number;
@@ -69,15 +72,33 @@ const LEVEL_HINTS: Record<number, string> = {
   13: 'Genius', 14: 'Genius', 15: 'Genius',
 };
 
+const ROULETTE_POOL = [
+  { name: 'Chinedu O.', state: 'Lagos', avatar: '/trivia-media/avatars/m1.webp' },
+  { name: 'Amaka C.', state: 'Enugu', avatar: '/trivia-media/avatars/f1.webp' },
+  { name: 'Tobi A.', state: 'Oyo', avatar: '/trivia-media/avatars/m2.webp' },
+  { name: 'Zainab M.', state: 'Kano', avatar: '/trivia-media/avatars/f6.webp' },
+  { name: 'Emeka N.', state: 'Anambra', avatar: '/trivia-media/avatars/m3.webp' },
+  { name: 'Funke A.', state: 'Ogun', avatar: '/trivia-media/avatars/f5.webp' },
+  { name: 'Ibrahim S.', state: 'FCT Abuja', avatar: '/trivia-media/avatars/m6.webp' },
+  { name: 'Ngozi E.', state: 'Rivers', avatar: '/trivia-media/avatars/f4.webp' },
+  { name: 'Femi B.', state: 'Ondo', avatar: '/trivia-media/avatars/m4.webp' },
+  { name: 'Chidinma K.', state: 'Imo', avatar: '/trivia-media/avatars/f3.webp' },
+  { name: 'Sadiq M.', state: 'Kaduna', avatar: '/trivia-media/avatars/m5.webp' },
+  { name: 'Bukola F.', state: 'Osun', avatar: '/trivia-media/avatars/f7.webp' },
+  { name: 'Adaeze O.', state: 'Delta', avatar: '/trivia-media/avatars/f2.webp' },
+];
+
 const DUEL_CSS = `
 @keyframes duel-radar { 0% { transform: scale(.85); opacity: .75; } 100% { transform: scale(1.65); opacity: 0; } }
 @keyframes duel-clash { 0% { transform: scale(.6) rotate(-18deg); opacity: 0; } 60% { transform: scale(1.16) rotate(6deg); opacity: 1; } 100% { transform: scale(1) rotate(0deg); opacity: 1; } }
 @keyframes duel-count { 0% { transform: scale(1.6); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 100% { transform: scale(.92); opacity: .95; } }
 @keyframes duel-ping-badge { 0% { transform: scale(.8); } 50% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes duel-reel-slide { 0% { transform: translateY(16px) scale(.92); opacity: .35; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
 .duel-radar { animation: duel-radar 1.7s cubic-bezier(.22,1,.36,1) infinite; }
 .duel-clash { animation: duel-clash .45s cubic-bezier(.22,1,.36,1) both; }
 .duel-count { animation: duel-count .75s ease-out both; }
 .duel-ping { animation: duel-ping-badge .35s ease-out; }
+.duel-reel { animation: duel-reel-slide .14s ease-out; }
 `;
 
 export function LiveDuelArena({
@@ -260,7 +281,8 @@ export function LiveDuelArena({
               <div className="flex flex-col items-center gap-1.5 w-24">
                 <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online={state.opponent.online} className="w-14 h-14 ring-2 ring-[#FFC832]/60" />
                 <span className="text-xs font-extrabold truncate max-w-full">{state.opponent.name}</span>
-                <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-bold animate-pulse">Waiting…</span>
+                {state.opponent.state && <span className="text-[10px] text-[#A69FC9] -mt-1">{state.opponent.state}</span>}
+                <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-bold animate-pulse">Connecting…</span>
               </div>
             </div>
 
@@ -577,13 +599,17 @@ export function DuelSetupSheet({
   const [target, setTarget] = useState<DuelTarget | null>(initialTarget ?? null);
   const [picking, setPicking] = useState(!initialTarget && !initialCode);
   const [tab, setTab] = useState<'friends' | 'players'>('players');
+  const [mode, setMode] = useState<'random' | 'friend'>(initialTarget ? 'friend' : 'random');
   const [query, setQuery] = useState('');
   const [friends, setFriends] = useState<DuelTarget[]>([]);
   const [players, setPlayers] = useState<DuelTarget[]>([]);
   const [loadingList, setLoadingList] = useState(!initialTarget && !initialCode);
-  const [category, setCategory] = useState<string>(CATEGORIES[0]);
-  const [level, setLevel] = useState(() => Math.max(1, Math.min(15, initialTarget?.bestLevel || 5)));
+  const [category, setCategory] = useState<string>('Random');
+  const [level, setLevel] = useState(() => (initialTarget?.bestLevel ? Math.max(1, Math.min(15, initialTarget.bestLevel)) : 2));
   const [busy, setBusy] = useState(false);
+  const [matching, setMatching] = useState(false);
+  const [reelIdx, setReelIdx] = useState(0);
+  const [lockedMatch, setLockedMatch] = useState<{ name: string; state?: string; avatar: string } | null>(null);
   const [activeCode, setActiveCode] = useState(initialCode || '');
   const [err, setErr] = useState('');
 
@@ -629,13 +655,53 @@ export function DuelSetupSheet({
     try {
       const r = await api<LiveDuelState>('live_duel_invite', {
         token,
-        body: { targetId: t.id, category: overrideCat || category, level: overrideLvl || level },
+        body: { mode: 'friend', targetId: t.id, category: overrideCat || category, level: overrideLvl || level },
       });
       setActiveCode(r.code);
     } catch (e: any) {
       setErr(e.message || 'Could not send duel invite');
     }
     setBusy(false);
+  };
+
+  const startRandomMatch = async () => {
+    if (busy || matching) return;
+    setMatching(true);
+    setLockedMatch(null);
+    setErr('');
+    play('start');
+
+    // Start API matchmaking in parallel with decelerating roulette animation
+    const apiPromise = api<LiveDuelState>('live_duel_invite', {
+      token,
+      body: { mode: 'random', category, level },
+    });
+
+    const delays = [70, 75, 80, 90, 100, 115, 130, 150, 175, 205, 240, 290, 350];
+    let idx = Math.floor(Math.random() * ROULETTE_POOL.length);
+    for (const ms of delays) {
+      idx = (idx + 1) % ROULETTE_POOL.length;
+      setReelIdx(idx);
+      play('tick');
+      await new Promise(res => setTimeout(res, ms));
+    }
+
+    try {
+      const r = await apiPromise;
+      setLockedMatch({
+        name: r.opponent.name,
+        state: r.opponent.state || 'Nigeria',
+        avatar: r.opponent.avatar,
+      });
+      play('coin');
+      navigator.vibrate?.([25, 30, 45]);
+      await new Promise(res => setTimeout(res, 750));
+      setMatching(false);
+      setActiveCode(r.code);
+    } catch (e: any) {
+      setMatching(false);
+      setErr(e.message || 'Could not find an opponent right now');
+    }
   };
 
   if (activeCode) {
@@ -664,7 +730,7 @@ export function DuelSetupSheet({
   };
 
   return (
-    <Sheet title={target && !picking ? `⚔️ Duel ${target.name}` : '⚔️ Live 1v1 Duel'} onClose={onClose}>
+    <Sheet title={mode === 'friend' && target && !picking ? `⚔️ Duel ${target.name}` : '⚔️ Live 1v1 Duel'} onClose={onClose}>
       <style>{DUEL_CSS}</style>
       <div className="grid gap-4">
         {/* Luminous Aurora Prize Hero */}
@@ -673,15 +739,117 @@ export function DuelSetupSheet({
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider opacity-85">
             <Sparkles className="w-3.5 h-3.5" /> Real-Time Head-to-Head
           </div>
-            <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
-              Winner gets <GoldCoin className="w-6 h-6" />200 instant coins!
-            </div>
+          <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
+            Winner gets <GoldCoin className="w-6 h-6" />500 instant coins!
+          </div>
           <p className="mt-1 text-xs font-bold opacity-85">
-            Same 5 questions, live together. Starts once your opponent accepts!
+            Same 5 questions, live together. Battle a random opponent or challenge a friend!
           </p>
         </div>
 
-        {picking || !target ? (
+        {/* Mode Switcher: Random Opponent vs Challenge a Friend */}
+        {!matching && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => { setMode('random'); setErr(''); }}
+              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
+                mode === 'random'
+                  ? 'bg-gradient-to-r from-[#7C5CFF] to-[#9B6BFF] text-white shadow-lg shadow-violet-500/25'
+                  : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
+              }`}
+            >
+              🎲 Random Opponent
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('friend'); setErr(''); }}
+              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
+                mode === 'friend'
+                  ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/25'
+                  : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
+              }`}
+            >
+              👥 Challenge a Friend
+            </button>
+          </div>
+        )}
+
+        {matching ? (
+          <div className="py-6 px-4 rounded-[24px] bg-white/[0.06] border border-[#FFC832]/35 text-center grid gap-4 relative overflow-hidden">
+            <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#FFC832]">
+              {lockedMatch ? '⚡ Opponent Matched!' : '🎲 Scanning online players…'}
+            </div>
+            <div className="relative mx-auto w-28 h-28 grid place-items-center">
+              <span className="duel-radar absolute inset-0 rounded-full border-2 border-[#FFC832]" />
+              <span className="duel-radar absolute inset-0 rounded-full border-2 border-[#7C5CFF]" style={{ animationDelay: '0.6s' }} />
+              {(() => {
+                const shown = lockedMatch || ROULETTE_POOL[reelIdx];
+                return (
+                  <div key={shown.name + reelIdx} className="duel-reel relative z-10">
+                    <img
+                      src={shown.avatar}
+                      alt={shown.name}
+                      className={`w-24 h-24 rounded-full object-cover shadow-xl ${lockedMatch ? 'ring-4 ring-[#2EE6A6] scale-105 transition' : 'ring-4 ring-[#FFC832]/80'}`}
+                    />
+                  </div>
+                );
+              })()}
+            </div>
+            {(() => {
+              const shown = lockedMatch || ROULETTE_POOL[reelIdx];
+              return (
+                <div key={shown.name + '-txt'} className="duel-reel">
+                  <div className="v2-font-disp text-xl font-extrabold text-white">{shown.name}</div>
+                  <div className="text-xs font-bold text-[#2EE6A6] mt-0.5">📍 {shown.state} · ● Online</div>
+                </div>
+              );
+            })()}
+          </div>
+        ) : mode === 'random' ? (
+          <div className="grid gap-3.5">
+            <div className="grid gap-2">
+              <label htmlFor="duel-category-rnd" className="text-xs font-bold text-[#A69FC9]">Category</label>
+              <select
+                id="duel-category-rnd"
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
+              >
+                <option value="Random">🎲 Random Mix (All Categories)</option>
+                {CATEGORIES.map(c => (
+                  <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid gap-2">
+              <label htmlFor="duel-level-rnd" className="text-xs font-bold text-[#A69FC9]">Difficulty (Simple by default)</label>
+              <select
+                id="duel-level-rnd"
+                value={level}
+                onChange={e => setLevel(Number(e.target.value))}
+                className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
+              >
+                {Array.from({ length: 15 }, (_, i) => i + 1).map(n => (
+                  <option key={n} value={n}>Level {n} · {LEVEL_HINTS[n] || 'Trivia'}</option>
+                ))}
+              </select>
+            </div>
+
+            {err && <p className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{err}</p>}
+
+            <button
+              type="button"
+              disabled={busy || matching}
+              onClick={startRandomMatch}
+              className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#2EE6A6] via-[#FFC832] to-[#FF9F38] text-[#140E2E] text-sm font-extrabold shadow-lg shadow-amber-500/25 disabled:opacity-50 active:scale-95 transition inline-flex items-center justify-center gap-2"
+            >
+              <Swords className="w-4 h-4" />
+              <span className="inline-flex items-center gap-1">Find Random Opponent · <GoldCoin className="w-4 h-4" />500</span>
+            </button>
+          </div>
+        ) : picking || !target ? (
           <div className="grid gap-3">
             <div className="flex gap-2">
               <button
@@ -770,6 +938,7 @@ export function DuelSetupSheet({
                 onChange={e => setCategory(e.target.value)}
                 className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
               >
+                <option value="Random">🎲 Random Mix (All Categories)</option>
                 {CATEGORIES.map(c => (
                   <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
                 ))}
@@ -798,7 +967,7 @@ export function DuelSetupSheet({
               className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] text-sm font-extrabold shadow-lg shadow-amber-500/25 disabled:opacity-50 active:scale-95 transition inline-flex items-center justify-center gap-2"
             >
               <Swords className="w-4 h-4" />
-              {busy ? 'Sending invite…' : <span className="inline-flex items-center gap-1">Challenge {target.name} · <GoldCoin className="w-4 h-4" />200</span>}
+              {busy ? 'Sending invite…' : <span className="inline-flex items-center gap-1">Challenge {target.name} · <GoldCoin className="w-4 h-4" />500</span>}
             </button>
           </>
         )}
