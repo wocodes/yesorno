@@ -44,16 +44,16 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li>You have <b>5 Hearts</b>. Missing a question ends your run and costs <b>1 Heart</b>.</li>
             <li>Hearts refill automatically at <b>+1 Heart every 30 minutes</b>.</li>
             <li>When your hearts refill to full while you’re away, we’ll send a gentle push so you can come back and play.</li>
-            <li>Need hearts right now? Refill all 5 for <b>40 coins</b>, or <b>share 3VIA-GO with a friend for +2 Free Hearts</b>!</li>
+            <li>Need hearts right now? Refill all 5 for <b>40 points</b>, receive a <b>❤️ Free Heart gift</b> from a friend, or <b>share 3VIA-GO for +2 Free Hearts</b>!</li>
           </ul>
         </Section>
 
         <Section title="3. Lifelines & Speed/Combo Bonuses ⚡">
           <ul className="list-disc pl-4 space-y-1">
-            <li><b>✂️ 50:50 (30 🪙):</b> Removes 2 wrong options.</li>
-            <li><b>❄️ +15s Freeze (25 🪙):</b> Adds 15 extra seconds to the clock.</li>
-            <li><b>⏭️ Skip (60 🪙):</b> Swaps to a fresh question.</li>
-            <li><b>👥 Ask a Friend (FREE once per run, then 10 🪙):</b> Online friends add <b>+5s</b>; offline friends add <b>+10s</b>. If your friend isn’t on 3VIA-GO, pause the question for up to <b>30 seconds</b> and share it externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
+            <li><b>✂️ 50:50 (30 pts):</b> Removes 2 wrong options.</li>
+            <li><b>❄️ +15s Freeze (25 pts):</b> Adds 15 extra seconds to the clock.</li>
+            <li><b>⏭️ Skip (60 pts):</b> Swaps to a fresh question.</li>
+            <li><b>👥 Ask a Friend (FREE once per run, then 10 pts):</b> Both your timer and your friend’s timer <b>pause automatically for up to 15 seconds</b> until they reply, you cancel, or the 15s timer ends. If your friend isn’t on 3VIA-GO, share the question externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
             <li><b>🎁 Free Lifelines:</b> Clearing Level 5 or 10 gives you <b>+1 Free Lifeline</b> — and <b>sharing your milestone</b> with friends unlocks <b>+1 extra Free Lifeline</b>!</li>
             <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+3 bonus points</b>.</li>
             <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+5 bonus points</b> per question.</li>
@@ -63,7 +63,8 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Live 1v1 Duel (⭐200 Points):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant ⭐200 points</b>!</li>
+            <li><b>⚔️ Live 1v1 Duel (⭐200 Points):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant ⭐200 points</b>! After any duel, send a quick emoji reaction &amp; short note right from the scorecard.</li>
+            <li><b>💬 Quick Chat &amp; 🎁 Gifting:</b> Tap any friend to send a short 120-character <b>Quick Chat</b>, or gift them a <b>❤️ Free Heart</b> (1/day), a <b>Free Lifeline</b>, a <b>Fun Prop</b>, or <b>Bonus Points</b>!</li>
           </ul>
         </Section>
 

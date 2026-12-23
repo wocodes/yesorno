@@ -2957,14 +2957,14 @@ if ($action === 'live_duel_invite') {
     if ($botMode === 0) {
         $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
         if ($isRandom && !empty($persona['name'])) {
-            $pTitle = '⚔️ ' . $first . ' wants a Quick Match! (🪙' . LIVE_DUEL_PRIZE_COINS . ')';
+            $pTitle = '⚔️ ' . $first . ' wants a Quick Match! (⭐' . LIVE_DUEL_PRIZE_COINS . ' pts)';
             $pBody = 'Accept within 60s to play live as ' . $persona['name'] . ' (' . $persona['state'] . ') · ' . $category . '.';
         } elseif ($isRandom) {
-            $pTitle = '⚔️ ' . $first . ' matched with you for a Quick Match! (🪙' . LIVE_DUEL_PRIZE_COINS . ')';
-            $pBody = 'Accept within 60s to battle live · ' . $category . ' · Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' coins!';
+            $pTitle = '⚔️ ' . $first . ' matched with you for a Quick Match! (⭐' . LIVE_DUEL_PRIZE_COINS . ' pts)';
+            $pBody = 'Accept within 60s to battle live · ' . $category . ' · Winner gets ⭐' . LIVE_DUEL_PRIZE_COINS . ' points!';
         } else {
             $pTitle = '⚔️ ' . $first . ' challenged you to a live 3VIA-GO duel!';
-            $pBody = '5 live rounds of ' . $category . ' · Winner gets 🪙' . LIVE_DUEL_PRIZE_COINS . ' instant coins!';
+            $pBody = '5 live rounds of ' . $category . ' · Winner gets ⭐' . LIVE_DUEL_PRIZE_COINS . ' instant points!';
         }
         // Always record in-app notification + fire Web Push regardless of online status
         try { send_push_alert($pdo, $targetId, $pTitle, $pBody, $dataDir, false, 'duel_invite'); } catch (Throwable $e) { /* best effort */ }
@@ -3953,7 +3953,7 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             if ($recent->fetch()) continue;
             $diff = $newScore - $sc;
             $title = "🔥 You dropped to #$newRank on 3VIA-GO!";
-            $body = "While you were away, $actorFirst passed you on this week's leaderboard. You're only $diff coins behind — jump back in and reclaim your spot.";
+            $body = "While you were away, $actorFirst passed you on this week's leaderboard. You're only $diff points behind — jump back in and reclaim your spot.";
             // Always leave an in-app alert. Push/email delivery is only for players who opted in.
             try { record_rank_alert($pdo, $row['id'], $title, $body, 'rank'); } catch (Throwable $e) { /* never break the answer flow */ }
             if ((int)($row['notify_opt_in'] ?? 0) === 1) {
@@ -3982,9 +3982,9 @@ function check_rank_drops($pdo, $actor, $prevScore, $newScore, $dataDir) {
             $recentThreat->execute([$above['id'], $threatCd]);
             if (!$recentThreat->fetch()) {
                 $variants = [
-                    ["👀 Watch your back on 3VIA-GO!", "$actorFirst is just $gap coins away from stealing your #$aboveRank spot! Jump in now and defend your throne."],
-                    ["🔥 Your #$aboveRank spot is in danger!", "$actorFirst is heating up — only $gap coins behind you right now! Play a quick round before they pass you."],
-                    ["⚡ Rival closing in fast!", "$actorFirst is only $gap coins behind your #$aboveRank spot on this week's leaderboard. Don't let them take it!"],
+                    ["👀 Watch your back on 3VIA-GO!", "$actorFirst is just $gap points away from stealing your #$aboveRank spot! Jump in now and defend your throne."],
+                    ["🔥 Your #$aboveRank spot is in danger!", "$actorFirst is heating up — only $gap points behind you right now! Play a quick round before they pass you."],
+                    ["⚡ Rival closing in fast!", "$actorFirst is only $gap points behind your #$aboveRank spot on this week's leaderboard. Don't let them take it!"],
                 ];
                 [$tTitle, $tBody] = $variants[($now + $aboveRank) % count($variants)];
                 try { record_rank_alert($pdo, $above['id'], $tTitle, $tBody, 'rank_threat'); } catch (Throwable $e) { /* ignore */ }

@@ -3,7 +3,6 @@ import { Sheet, api, LETTERS } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { shareText } from './Social';
 import { play } from './sound';
-import { AirtimeProgress } from './AirtimeProgress';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
 import { QuestionMedia } from './QuestionMedia';
@@ -288,7 +287,6 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
           <div className="grid gap-3 text-center">
             <div className="text-3xl font-black text-amber-400">{state.score ?? 0} / {state.total}</div>
             <p className="text-sm text-white/70">Share this challenge link so friends can try to beat your score on the same 5 questions.</p>
-            <AirtimeProgress coins={user.coins} compact className="mt-2" />
             <button onClick={share} className="min-h-[50px] rounded-2xl bg-emerald-500 text-slate-900 font-black">📤 Share Challenge Link</button>
             <div className="mt-2 text-left">
               <h4 className="text-xs font-bold uppercase text-white/50 mb-2">Scoreboard</h4>
@@ -338,8 +336,7 @@ export function FriendChallenge({ token, user, initialCode, onUser, onClose, fla
           </div>
           {res && (
             <div className="mt-3 text-center">
-              <p className={`font-bold ${res.correct ? 'text-emerald-300' : 'text-red-300'}`}>{res.correct ? 'Correct! +5 🪙' : res.timedOut ? "Time's up!" : 'Wrong'}</p>
-              <AirtimeProgress coins={res.user.coins} compact className="mt-2" />
+              <p className={`font-bold ${res.correct ? 'text-emerald-300' : 'text-red-300'}`}>{res.correct ? 'Correct! +5 pts' : res.timedOut ? "Time's up!" : 'Wrong'}</p>
               {res.explanation && <p className="text-xs text-white/70 mt-1">{res.explanation}</p>}
               <button onClick={next} className="mt-3 w-full min-h-[46px] rounded-xl bg-amber-400 text-slate-900 font-black text-sm">
                 {res.state.status === 'completed' ? 'See Scoreboard' : 'Next question'}

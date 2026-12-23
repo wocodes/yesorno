@@ -305,7 +305,7 @@ export function AskFriendSheet({ token, user, run, onRun, onClose, onOpenFriends
   return (
     <Sheet title="👥 Ask a Friend" onClose={onClose}>
       <div className={`mb-3 rounded-2xl border p-3 text-xs ${cost > 0 ? 'border-amber-400/25 bg-amber-400/10 text-white/75' : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'}`}>
-        {cost > 0 ? <>This help costs <b className="text-amber-300">🪙{cost}</b>. The first help in each run is free.</> : <>Your first help in this run is <b>FREE</b>. Later help costs 🪙10.</>}
+        {cost > 0 ? <>This help costs <b className="text-amber-300">⭐{cost} pts</b>. The first help in each run is free.</> : <>Your first help in this run is <b>FREE</b>. Later help costs ⭐10 pts.</>}
       </div>
       <p className="mb-2 text-[11px] text-white/50">Both timers <b className="text-emerald-300">pause automatically</b> for up to 15s while your friend replies.</p>
 

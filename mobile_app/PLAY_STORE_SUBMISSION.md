@@ -1,48 +1,49 @@
-# 3VIA — Google Play Store Submission Pack
+# 3VIA-GO — Google Play Store Submission Pack
 
-> Copy-paste reference for every section of **Google Play Console** for **3VIA** (`top.chillon.threevia`).
+> Copy-paste reference for every section of **Google Play Console** for **3VIA-GO** (`top.chillon.threevia`).
 
 ---
 
 ## 1. Basic App Details
-- **App Name (max 30 chars):** `3VIA: Naija Trivia & Quiz` *(25 chars)*
+- **App Name (max 30 chars):** `3VIA-GO: Global Trivia & Quiz` *(29 chars)*
 - **Default Language:** English (United States) or English (United Kingdom)
 - **App or Game:** `Game`
 - **Category:** `Trivia`
 - **Free or Paid:** `Free`
 - **Package Name (Application ID):** `top.chillon.threevia`
 - **Developer Contact Email:** `william.odiomonafe@gmail.com`
-- **Website:** `https://yesorno.chillon.top/trivia/`
+- **Website:** `https://3viago.com/`
 
 ---
 
 ## 2. Store Listing Copy (Ready to Copy-Paste)
 
-### Short Description *(78 / 80 chars)*
+### Short Description *(79 / 80 chars)*
 ```text
-Think fast, test your Naija & world knowledge, duel friends, and earn rewards!
+Think fast, test your global & local knowledge, duel friends & climb the ranks!
 ```
 
 ### Full Description *(Play-Policy Safe — emphasises free skill-based learning & trivia)*
 ```text
-Think fast. Learn something new. Challenge Nigeria!
+Think fast. Learn something new. Challenge the World!
 
-3VIA is a fast-paced, skill-based trivia game built for Nigeria and Africa — blending Nigerian culture, history, Afrobeats, Nollywood, and everyday life with globally famous science, football, technology, geography, and general knowledge.
+3VIA-GO is a fast-paced, skill-based global trivia game — blending local culture, history, and everyday knowledge from your country with world science, football, technology, geography, business, music, movies, and general knowledge.
 
-WHAT MAKES 3VIA FUN:
-• 5,000+ Verified Questions across 20 categories — from Naija Culture, History, Proverbs & Idioms, and Food & Drinks to Football, Science, Tech, Business, Health, and Movies.
+WHAT MAKES 3VIA-GO FUN:
+• 6,000+ Verified Questions across 20+ categories — including tailored local questions for your country plus surprise Visual Rounds with flags, landmarks, wildlife, and puzzles.
 • Learn on Every Question — every answered question (right or wrong) reveals a crisp, verified fact so you always leave smarter.
-• Live 1v1 Friend Duels — challenge online friends or players to a synchronized 5-round head-to-head battle on the exact same questions for instant bonus coins!
-• Daily Challenge — 5 shared questions every day to test your streak and compare scores with friends.
-• Lifelines & Combos — use 50:50, +15s Freeze, Ask a Friend, and Skip; build 3x+ hot streaks and Fast Fingers bonuses.
-• Weekly Leaderboards & State Wars — climb the weekly rankings and represent your Nigerian State!
-• Category Mastery Badges — earn Bronze, Silver, Gold, Platinum, and Master badges across all 20 categories.
+• Live 1v1 Duels — challenge online friends or match with a random opponent in a synchronized 5-round head-to-head battle on the exact same questions for instant bonus points!
+• Daily Challenge — 5 shared questions every day to build your streak and share your emoji score grid.
+• Smart Lifelines & Combos — use 50:50, +15s Freeze, Skip, or Ask a Friend (with automatic 15s timer pause for both players); build 3x+ combos and Fast Fingers bonuses.
+• National & Global Leaderboards — represent your country flag, track your Global and National rankings, and compete on weekly leaderboards!
+• Quick Chat, Reactions & Gifting — react after duels, send short chats to friends, and gift free hearts, lifelines, props, or bonus points.
+• Category Mastery Badges — earn Bronze, Silver, Gold, Platinum, and Master badges across every category.
 • Dark & Light Mode — sleek Aurora design built for smooth play on any Android phone.
 
 FREE TO PLAY:
-3VIA is 100% free to play with no entry fees, no wagering, and no in-app purchases required. Players earn in-game coins through skill and knowledge, and eligible players in Nigeria can redeem qualifying coin milestones for mobile airtime rewards under our fair-play terms.
+3VIA-GO is 100% free to play with no entry fees, no wagering, and no in-app purchases required. Players earn points through skill and knowledge to climb National & Global leaderboards (with optional weekly Top 3 leaderboard airtime prizes in Nigeria under our fair-play terms).
 
-Download 3VIA today, invite your friends, and see how high you can climb!
+Download 3VIA-GO today, invite your friends, and see how high you can climb!
 ```
 
 ---
@@ -54,13 +55,14 @@ Download 3VIA today, invite your friends, and see how high you can climb!
 | **Release App Bundle (`.aab`)** | Signed with your Upload Keystore (`.jks`) | Run `cd mobile_app && flutter build appbundle --release` (Play Store requires **AAB**, not APK) |
 | **App Icon** | `512 × 512 px` PNG (32-bit, max 1 MB) | No transparent background; Google rounds corners automatically |
 | **Feature Graphic** | `1024 × 500 px` PNG or JPEG (max 15 MB) | Shown at top of Play Store listing — keep logo/text centered |
-| **Phone Screenshots** | 2 to 8 images (`1080 × 1920 px`, 9:16) | Recommended shots: Home + Airtime Card, Active Question, Correct + Fact, Live 1v1 Duel, Weekly Leaderboard, Light Mode |
+| **Phone Screenshots** | 2 to 8 images (`1080 × 1920 px`, 9:16) | Recommended shots: Home + Points/Rank Card, Active Question, Correct + Fact, Live 1v1 Duel, Global/Country Leaderboard, Light Mode |
 
 ---
 
 ## 4. Mandatory URLs (Live on Hostinger)
-1. **Privacy Policy URL:** `https://yesorno.chillon.top/trivia-privacy.html`
-2. **Account & Data Deletion URL:** `https://yesorno.chillon.top/trivia-delete-account.html`
+1. **Privacy Policy URL:** `https://3viago.com/trivia-privacy.html`
+2. **Account & Data Deletion URL:** `https://3viago.com/trivia-delete-account.html`
+3. **Terms of Service URL:** `https://3viago.com/trivia-terms.html`
 
 ---
 

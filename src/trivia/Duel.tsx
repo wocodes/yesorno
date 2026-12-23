@@ -380,7 +380,7 @@ export function LiveDuelArena({
           <div className="mx-auto w-14 h-14 rounded-2xl bg-white/10 grid place-items-center text-2xl">⚔️</div>
           <div>
             <div className="v2-font-disp text-xl font-extrabold">{msg}</div>
-            <p className="mt-1 text-xs text-[#A69FC9]">Try challenging another online player for instant 🪙200 coins!</p>
+            <p className="mt-1 text-xs text-[#A69FC9]">Try challenging another online player for instant ⭐200 points!</p>
           </div>
           <button
             onClick={onClose}
@@ -615,7 +615,7 @@ export function LiveDuelArena({
           <div key={`round-${state.roundIndex}`} className="v2-pop grid gap-3">
             <div className="flex items-center justify-between text-[11px] font-bold text-[#A69FC9]">
               <span>{CATEGORY_EMOJI[q.category] || '🧠'} {q.category} · Level {state.level}</span>
-              <span className="text-[#FFC832]">🏆 🪙{state.prizeCoins}</span>
+              <span className="text-[#FFC832]">🏆 ⭐{state.prizeCoins} pts</span>
             </div>
 
             <QuestionMedia src={q.imageUrl} revealed={state.inReveal} compact />

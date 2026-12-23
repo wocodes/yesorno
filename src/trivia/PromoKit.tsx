@@ -99,9 +99,9 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
 
     g.fillStyle = '#140E2E';
     g.font = `900 220px ${DISP}`;
-    g.fillText('+100', 540, 750);
-    g.font = `900 72px ${DISP}`;
-    g.fillText('FREE COINS EACH!', 540, 855);
+    g.fillText('+50', 540, 750);
+    g.font = `900 68px ${DISP}`;
+    g.fillText('BONUS POINTS EACH!', 540, 855);
 
     g.setLineDash([18, 14]);
     g.strokeStyle = 'rgba(20,14,46,0.28)'; g.lineWidth = 4;
@@ -148,7 +148,7 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
   // Footer personal referral CTA
   g.fillStyle = '#2EE6A6';
   g.font = `800 36px Inter, system-ui, sans-serif`;
-  g.fillText(`Join with my code: ${user.refCode} (+100 coins!)`, 540, 1575);
+  g.fillText(`Join with my code: ${user.refCode} (+50 bonus pts!)`, 540, 1575);
 
   const ctaG = g.createLinearGradient(150, 1628, 930, 1742);
   ctaG.addColorStop(0, '#FFC832'); ctaG.addColorStop(1, '#FFA62E');
@@ -173,12 +173,12 @@ const VIDEOS = [
   },
   {
     id: 'duel',
-    title: 'Live 1v1 Duels · +200 Coins',
+    title: 'Live 1v1 Duels · +200 Points',
     desc: '22s head-to-head Aurora duel promo with voiceover — dare your friends!',
     src: '/trivia-promo/promo-duel.mp4?v=2',
     thumb: '/trivia-promo/promo-duel-thumb.jpg?v=2',
     filename: '3VIA-Live-Duel-Promo.mp4',
-    caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA-GO! Winner takes 200 instant coins. Join with my link for 100 bonus coins:',
+    caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA-GO! Winner takes 200 instant points. Join with my link for 50 bonus points:',
   },
   {
     id: 'how',
@@ -200,9 +200,9 @@ const POSTERS: { id: PosterKind; title: string; subtitle: string; caption: strin
   },
   {
     id: 'invite',
-    title: 'Invite & Earn (+100 Coins)',
+    title: 'Invite & Earn (+50 Points)',
     subtitle: 'High-converting gold voucher for WhatsApp Status',
-    caption: '🎁 Want 100 free coins on 3VIA-GO? Sign up with my link and answer 3 questions right — we both win!',
+    caption: '🎁 Want 50 bonus points on 3VIA-GO? Sign up with my link and answer 3 questions right — we both win!',
   },
   {
     id: 'weekly',

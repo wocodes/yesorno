@@ -402,7 +402,7 @@ class _ThreeViaShellState extends State<ThreeViaShell>
                         _buildWordmark(52),
                         const SizedBox(height: 10),
                         const Text(
-                          'Think fast. Win airtime.',
+                          'Think fast. Climb the ranks.',
                           style: TextStyle(
                             color: Color(0xFFA69FC9),
                             fontSize: 14,

@@ -23,7 +23,7 @@ const STEPS: TourStep[] = [
   {
     id: 'play',
     title: 'Climb Levels & Earn ▶',
-    body: 'Tap here to play! Build 3x+ combos for bonus coins, unlock free lifelines, and chase new personal bests.',
+    body: 'Tap here to play! Build 3x+ combos for bonus points, unlock free lifelines, and chase new personal bests.',
   },
   {
     id: 'hearts',
@@ -32,13 +32,13 @@ const STEPS: TourStep[] = [
   },
   {
     id: 'modes',
-    title: 'Daily Challenge & 🪙500 Duels ⚔️',
-    body: 'Play the 5-question Daily Challenge or battle a friend or random opponent in a live 5-round duel for 🪙500 instant coins.',
+    title: 'Daily Challenge & ⭐200 Duels ⚔️',
+    body: 'Play the 5-question Daily Challenge or battle a friend or random opponent in a live 5-round duel for ⭐200 instant points.',
   },
   {
     id: 'dock',
     title: 'One-Tap Quick Bar 🏆',
-    body: 'Jump straight to Weekly Leaderboard prizes (₦2,000 / ₦1,000 / ₦500), Invite (+100 coins each), Friends, and Rewards.',
+    body: 'Jump straight to Global & Country Leaderboards, Invite (+50 pts each), Friends (Chat & Gifts), and Category Mastery.',
   },
   {
     id: 'menu',
