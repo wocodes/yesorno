@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Sheet, api, LETTERS } from './TriviaApp';
 import type { TUser, RunState } from './TriviaApp';
@@ -241,7 +241,7 @@ export function AskFriendSheet({ token, user, run, onRun, onClose, onOpenFriends
     try {
       const r = await api<RunState>('friend_help_request', { token, body: { helperId: friend.id } });
       onRun(r);
-      flash(friend.online ? `⚡ ${firstName(friend.name)} is online — +5s added.` : `📨 ${firstName(friend.name)} is offline — +10s added.`);
+      flash(`⏸ Timers paused — waiting up to 15s for ${firstName(friend.name)}!`);
       onClose();
     } catch (e: any) { flash(e.message); }
     setBusy(false);
@@ -263,7 +263,7 @@ export function AskFriendSheet({ token, user, run, onRun, onClose, onOpenFriends
       <div className={`mb-3 rounded-2xl border p-3 text-xs ${cost > 0 ? 'border-amber-400/25 bg-amber-400/10 text-white/75' : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'}`}>
         {cost > 0 ? <>This help costs <b className="text-amber-300">🪙{cost}</b>. The first help in each run is free.</> : <>Your first help in this run is <b>FREE</b>. Later help costs 🪙10.</>}
       </div>
-      <p className="mb-2 text-[11px] text-white/50">Online friends add <b className="text-emerald-300">+5s</b>. Offline friends add <b className="text-amber-300">+10s</b> and get a notification.</p>
+      <p className="mb-2 text-[11px] text-white/50">Both timers <b className="text-emerald-300">pause automatically</b> for up to 15s while your friend replies.</p>
 
       {loading && <p className="py-4 text-center text-sm text-white/50">Loading friends…</p>}
       {!loading && friends.length === 0 && (
@@ -369,84 +369,157 @@ export function FriendHelpStatus({ token, run, onRun, flash }: {
   flash: (m: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const help = run?.help;
+  const [helpLeft, setHelpLeft] = useState<number>(help?.secondsLeft ?? run?.pauseRemaining ?? 15);
+
+  useEffect(() => {
+    if (help?.status === 'pending') {
+      setHelpLeft(help.secondsLeft ?? run?.pauseRemaining ?? 15);
+    }
+  }, [help?.status, help?.secondsLeft, run?.pauseRemaining]);
+
+  useEffect(() => {
+    if (help?.status !== 'pending') return;
+    const t = window.setInterval(() => setHelpLeft(s => Math.max(0, s - 1)), 1000);
+    return () => window.clearInterval(t);
+  }, [help?.status]);
+
   if (!run || !run.question) return null;
-  const help = run.help;
   const paused = !!run.paused;
   const helperName = help?.helper ? firstName(help.helper.name) : 'Your friend';
 
-  if (paused) {
-    const resume = async () => {
+  // 1. Active pending Ask-a-Friend request (timer paused for 15s with Cancel button)
+  if (help && help.status === 'pending') {
+    const cancel = async () => {
       if (busy || !token) return;
       setBusy(true);
-      try { onRun(await api<RunState>('friend_help_resume', { token, body: {} })); }
-      catch (e: any) { flash(e.message); }
+      try {
+        onRun(await api<RunState>('friend_help_cancel', { token, body: {} }));
+        flash('Help request cancelled — timer resumed.');
+      } catch (e: any) { flash(e.message); }
       setBusy(false);
     };
     return (
-      <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5">
-        <span className="text-xl">⏸</span>
+      <div className="mb-2.5 flex items-center gap-2.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2.5">
+        {help.helper ? <PlayerAvatar src={help.helper.avatar} name={help.helper.name} online={help.helper.online} className="h-8 w-8 shrink-0" /> : <span className="text-xl">📨</span>}
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-black text-amber-200">Question paused for sharing</div>
-          <div className="text-[10px] text-white/55">{run.pauseRemaining ?? 0}s left before auto-resume</div>
+          <div className="truncate text-xs font-black text-emerald-200">⏸ Waiting for {helperName}… ({helpLeft}s)</div>
+          <div className="text-[10px] text-white/60">Timer paused until they reply or 15s ends</div>
         </div>
-        <button disabled={busy} onClick={resume} className="min-h-[36px] rounded-xl bg-amber-400 px-3 text-[11px] font-black text-slate-900 disabled:opacity-50">Resume</button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void cancel()}
+          className="shrink-0 min-h-[34px] rounded-xl bg-white/15 hover:bg-white/25 px-3 text-[11px] font-black text-white disabled:opacity-50"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  // 2. Paused for external share OR paused while helping another friend
+  if (paused) {
+    if (help?.mode === 'share') {
+      const resume = async () => {
+        if (busy || !token) return;
+        setBusy(true);
+        try { onRun(await api<RunState>('friend_help_resume', { token, body: {} })); }
+        catch (e: any) { flash(e.message); }
+        setBusy(false);
+      };
+      return (
+        <div className="mb-2.5 flex items-center gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5">
+          <span className="text-xl">⏸</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-black text-amber-200">Question paused for sharing</div>
+            <div className="text-[10px] text-white/55">{run.pauseRemaining ?? 0}s left before auto-resume</div>
+          </div>
+          <button disabled={busy} onClick={resume} className="min-h-[36px] rounded-xl bg-amber-400 px-3 text-[11px] font-black text-slate-900 disabled:opacity-50">Resume</button>
+        </div>
+      );
+    }
+    return (
+      <div className="mb-2.5 flex items-center gap-2.5 rounded-2xl border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-3 py-2.5">
+        <span className="text-lg">⏸</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-black text-[#DDD7FA]">Timer paused while helping your friend</div>
+          <div className="text-[10px] text-white/60">Resumes automatically when you reply or {run.pauseRemaining ?? 0}s ends</div>
+        </div>
       </div>
     );
   }
 
   if (!help) return null;
-  if (help.status === 'pending') {
-    return (
-      <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2.5">
-        {help.helper ? <PlayerAvatar src={help.helper.avatar} name={help.helper.name} online={help.helper.online} className="h-8 w-8" /> : <span className="text-xl">📨</span>}
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-black text-emerald-200">Waiting for {helperName}…</div>
-          <div className="text-[10px] text-white/50">{help.mode === 'offline' ? 'Offline friend · +10s added' : 'Online friend · +5s added'} · one help per question</div>
-        </div>
-        <span className="animate-pulse text-lg">💭</span>
-      </div>
-    );
-  }
+
+  // 3. Answered — STAYS VISIBLE until the end of this question!
   if (help.status === 'answered') {
     const answer = help.answerIndex != null ? run.question.options[help.answerIndex] : undefined;
     return (
-      <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2.5">
-        {help.helper ? <PlayerAvatar src={help.helper.avatar} name={help.helper.name} online={help.helper.online} className="h-8 w-8" /> : <span className="text-xl">💡</span>}
+      <div className="mb-2.5 flex items-center gap-2.5 rounded-2xl border border-[#2EE6A6]/50 bg-[#2EE6A6]/15 px-3.5 py-3 shadow-lg shadow-emerald-500/10">
+        {help.helper ? <PlayerAvatar src={help.helper.avatar} name={help.helper.name} online={help.helper.online} className="h-9 w-9 shrink-0 ring-2 ring-[#2EE6A6]/50" /> : <span className="text-xl">💡</span>}
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-black text-emerald-200">{helperName} suggests {help.answerIndex != null ? LETTERS[help.answerIndex] : 'an answer'}</div>
-          <div className="truncate text-[10px] text-white/65">{answer?.text || 'Tap an answer to submit.'} · suggestion only</div>
+          <div className="text-xs font-black text-[#2EE6A6]">💡 {helperName} suggests {help.answerIndex != null ? LETTERS[help.answerIndex] : 'an answer'}</div>
+          <div className="text-xs font-bold text-white/90 leading-snug mt-0.5">{answer?.text || 'Tap an answer to submit.'}</div>
         </div>
       </div>
     );
   }
   if (help.status === 'declined') {
-    return <div className="mt-3 rounded-2xl bg-white/5 px-3 py-2.5 text-xs text-white/55">{helperName} can't help right now.</div>;
+    return <div className="mb-2.5 rounded-2xl bg-white/5 px-3 py-2.5 text-xs text-white/60">{helperName} can't help right now.</div>;
+  }
+  if (help.status === 'cancelled') {
+    return <div className="mb-2.5 rounded-2xl bg-white/5 px-3 py-2.5 text-xs text-white/60">Help request cancelled — timer resumed.</div>;
   }
   if (help.status === 'expired') {
-    return <div className="mt-3 rounded-2xl bg-white/5 px-3 py-2.5 text-xs text-white/55">No help arrived in time. Keep going!</div>;
+    return <div className="mb-2.5 rounded-2xl bg-white/5 px-3 py-2.5 text-xs text-white/60">15s help timer expired — back to your question!</div>;
   }
   return null;
 }
 
-export function HelpInbox({ token, flash }: { token: string | null; flash: (m: string) => void }) {
+export function HelpInbox({ token, onRun, isAnswering, flash }: {
+  token: string | null;
+  onRun?: (s: RunState) => void;
+  isAnswering?: boolean;
+  flash: (m: string) => void;
+}) {
   const [requests, setRequests] = useState<HelpRequest[]>([]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const hadRequestsRef = useRef(false);
+  const onRunRef = useRef(onRun);
+  onRunRef.current = onRun;
 
   useEffect(() => {
-    if (!token) { setRequests([]); return; }
+    if (!token) { setRequests([]); hadRequestsRef.current = false; return; }
     let alive = true;
     const load = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
-        const r = await api<{ requests: HelpRequest[] }>('friend_help_inbox', { token });
-        if (alive) setRequests(r.requests || []);
+        const r = await api<{ requests: HelpRequest[]; run?: RunState | null }>('friend_help_inbox', { token });
+        if (!alive) return;
+        const list = r.requests || [];
+        setRequests(list);
+        // Sync helper's active run whenever a request arrives (auto-pause) or clears/expires (auto-resume)
+        if (r.run && (list.length > 0 || hadRequestsRef.current)) {
+          onRunRef.current?.(r.run);
+        }
+        hadRequestsRef.current = list.length > 0;
       } catch { /* best effort polling */ }
     };
     void load();
-    const t = window.setInterval(load, 5000);
+    const t = window.setInterval(load, 2000);
     return () => { alive = false; window.clearInterval(t); };
   }, [token]);
+
+  // Smooth 1-second countdown on incoming help requests
+  useEffect(() => {
+    if (requests.length === 0) return;
+    const t = window.setInterval(() => {
+      setRequests(rs => rs.map(r => ({ ...r, secondsLeft: Math.max(0, r.secondsLeft - 1) })).filter(r => r.secondsLeft > 0));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [requests.length > 0]);
 
   const current = requests.find(r => r.id === openId) || null;
   const remove = (id: number) => setRequests(rs => rs.filter(r => r.id !== id));
@@ -455,8 +528,9 @@ export function HelpInbox({ token, flash }: { token: string | null; flash: (m: s
     if (busy) return;
     setBusy(true);
     try {
-      await api('friend_help_answer', { token, body: { id, choice } });
-      flash('Answer sent! Your friend can still choose their own answer.');
+      const r = await api<{ ok: boolean; run?: RunState | null }>('friend_help_answer', { token, body: { id, choice } });
+      if (r.run) onRunRef.current?.(r.run);
+      flash('Answer sent! Both timers resumed.');
       remove(id);
       setOpenId(null);
     } catch (e: any) { flash(e.message); remove(id); setOpenId(null); }
@@ -465,7 +539,12 @@ export function HelpInbox({ token, flash }: { token: string | null; flash: (m: s
   const decline = async (id: number) => {
     if (busy) return;
     setBusy(true);
-    try { await api('friend_help_decline', { token, body: { id } }); remove(id); setOpenId(null); }
+    try {
+      const r = await api<{ ok: boolean; run?: RunState | null }>('friend_help_decline', { token, body: { id } });
+      if (r.run) onRunRef.current?.(r.run);
+      remove(id);
+      setOpenId(null);
+    }
     catch (e: any) { flash(e.message); remove(id); setOpenId(null); }
     setBusy(false);
   };
@@ -475,11 +554,13 @@ export function HelpInbox({ token, flash }: { token: string | null; flash: (m: s
   return (
     <>
       <div className="fixed left-1/2 top-3 z-[45] w-[min(92vw,28rem)] -translate-x-1/2">
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/40 bg-slate-900/95 p-2.5 shadow-2xl shadow-black/40 backdrop-blur">
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/45 bg-slate-900/95 p-2.5 shadow-2xl shadow-black/50 backdrop-blur">
           <PlayerAvatar src={first.requester.avatar} name={first.requester.name} online={first.requester.online} className="h-9 w-9" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-black">👥 {firstName(first.requester.name)} needs help</div>
-            <div className="text-[10px] text-white/55">{first.secondsLeft}s left{requests.length > 1 ? ` · +${requests.length - 1} more` : ''}</div>
+            <div className="text-[10px] text-white/60">
+              {first.secondsLeft}s left{isAnswering ? ' · ⏸ Your timer paused' : ''}{requests.length > 1 ? ` · +${requests.length - 1} more` : ''}
+            </div>
           </div>
           <button onClick={() => setOpenId(first.id)} className="min-h-[36px] rounded-xl bg-emerald-400 px-3 text-[11px] font-black text-slate-900">Help</button>
           <button onClick={() => decline(first.id)} disabled={busy} aria-label="Decline help request" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-xs text-white/55">✕</button>
@@ -488,6 +569,11 @@ export function HelpInbox({ token, flash }: { token: string | null; flash: (m: s
 
       {current && (
         <Sheet title={`Help ${firstName(current.requester.name)}`} onClose={() => setOpenId(null)}>
+          {isAnswering && (
+            <div className="mb-2.5 rounded-xl border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-3 py-2 text-[11px] font-bold text-[#DDD7FA]">
+              ⏸ Your own question timer is paused until you reply or {current.secondsLeft}s ends.
+            </div>
+          )}
           <div className="flex items-center gap-2 rounded-2xl bg-white/5 p-3">
             <PlayerAvatar src={current.requester.avatar} name={current.requester.name} online={current.requester.online} className="h-10 w-10" />
             <div className="min-w-0 flex-1">

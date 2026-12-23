@@ -58,6 +58,7 @@ export interface FriendHelpState {
   status: string;
   answerIndex?: number | null;
   secondsAdded: number;
+  secondsLeft?: number;
   helper?: { id: string; name: string; avatar: string; online: boolean; rank?: { title: string; badge: string }; state?: string } | null;
 }
 export interface RunSummary {
@@ -323,24 +324,26 @@ export default function TriviaApp() {
   }, [run?.question, result, run?.paused, run?.checkpoint]);
   useEffect(() => { if (left === 0 && run?.question && !result && !run.paused && !run.checkpoint && !answeringRef.current) answer(-1); /* eslint-disable-next-line */ }, [left]);
 
-  // A share pause has a hard server-side cap. Mirror it locally so the UI resumes even if the player leaves the share sheet open.
+  // A pause has a hard server-side cap (15s for Ask a Friend, 30s for Share). Mirror it locally so the UI resumes cleanly.
   useEffect(() => {
     if (!token || !run?.paused) return;
-    const ms = Math.max(0, (run.pauseRemaining ?? 0) * 1000) + 300;
+    const ms = Math.max(0, (run.pauseRemaining ?? 0) * 1000) + 350;
+    const isShare = run.help?.mode === 'share';
     const t = window.setTimeout(() => {
-      void api<RunState>('friend_help_resume', { token, body: {} }).then(s => applyRun(s)).catch(() => undefined);
+      const action = isShare ? 'friend_help_resume' : 'view';
+      void api<RunState>(action, { token, ...(isShare ? { body: {} } : {}) }).then(s => applyRun(s)).catch(() => undefined);
     }, ms);
     return () => window.clearTimeout(t);
-  }, [token, run?.paused, run?.pauseRemaining]);
+  }, [token, run?.paused, run?.pauseRemaining, run?.help?.mode]);
 
-  // While a friend is deciding, refresh the run so their suggestion appears without a page reload.
+  // While a friend is deciding, refresh the run every 1.5s so their suggestion appears and timers resume immediately.
   useEffect(() => {
     if (!token || !run?.help || run.help.status !== 'pending') return;
     const t = window.setInterval(() => {
       void api<RunState>('view', { token }).then(s => {
         setRun(s); setUser(s.user); setLeft(s.question?.secondsLeft ?? s.seconds);
       }).catch(() => undefined);
-    }, 2000);
+    }, 1500);
     return () => window.clearInterval(t);
   }, [token, run?.help?.status, run?.question?.id]);
 
@@ -474,7 +477,7 @@ export default function TriviaApp() {
     <UIV2Provider enabled={effectiveUIV2}>
       {theme === 'v2' ? <V2View {...P} /> : theme === 'classic' ? <ClassicView {...P} /> : <NeoView {...P} />}
       {dailyOpen && user && token && <DailyChallenge user={user} token={token} flash={flash} onUser={u => setUser(u)} onClose={() => setDailyOpen(false)} />}
-      <HelpInbox token={token} flash={flash} />
+      <HelpInbox token={token} onRun={applyRun} isAnswering={Boolean(run?.question && !result)} flash={flash} />
       <LiveDuelIncoming
         token={token}
         countryCode={user?.countryCode}
