@@ -55,7 +55,7 @@ export function ZeroReferralModal({
   if (!open) return null;
 
   const link = inviteLink(user);
-  const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, duel friends, and win real airtime! Join with my link and we both get 100 free coins:";
+  const msg = "🧠 I've been playing 3VIA-GO — fast-paced global trivia where you learn, duel friends, and climb the leaderboards! Join with my link and we both get 50 bonus points:";
 
   const share = async () => {
     const r = await shareText(msg, link);
@@ -144,7 +144,7 @@ export function EnjoyingModal({
   if (!open) return null;
 
   const link = inviteLink(user);
-  const msg = "🧠 I'm loving 3VIA-GO — Nigeria's trivia game where you learn cool facts, duel friends, and win real airtime! Join with my link and we both get 100 coins:";
+  const msg = "🧠 I'm loving 3VIA-GO — fast-paced global trivia where you learn cool facts, duel friends, and climb the leaderboards! Join with my link and we both get 50 bonus points:";
   const onAndroid = isAndroidApp();
 
   const share = async () => {

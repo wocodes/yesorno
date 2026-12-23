@@ -486,7 +486,7 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
   g.textAlign = 'center';
   g.fillStyle = '#A69FC9';
   g.font = `700 28px Inter, system-ui, sans-serif`;
-  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 196);
+  g.fillText('GLOBAL TRIVIA CHALLENGE', 540, 196);
 
   // Frosted glass center showcase card
   rr(g, 90, 248, 900, 560, 48);
@@ -541,7 +541,7 @@ export async function shareScore(user: TUser, level: number, flash: (m: string) 
 
   g.fillStyle = '#DDD7FA';
   g.font = `700 38px Inter, system-ui, sans-serif`;
-  g.fillText('Can you beat my score? Think fast. Win airtime.', 540, 886);
+  g.fillText('Can you beat my score? Think fast. Climb the ranks.', 540, 886);
 
   const ctaGrad = g.createLinearGradient(250, 926, 830, 1004);
   ctaGrad.addColorStop(0, '#FFC832');
@@ -610,7 +610,7 @@ export async function drawQuestionCard(data: AnswerShareData): Promise<Blob | nu
   g.textAlign = 'left';
   g.fillStyle = '#A69FC9';
   g.font = `600 24px Inter, system-ui, sans-serif`;
-  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 72, 162);
+  g.fillText('GLOBAL TRIVIA CHALLENGE', 72, 162);
 
   const badge = data.correct ? '✓ GOT IT RIGHT' : data.timedOut ? '⏰ TIME UP' : '✕ SO CLOSE';
   const badgeCol = data.correct ? '#2EE6A6' : data.timedOut ? '#FFC832' : '#FF6B6B';
@@ -694,7 +694,7 @@ export async function drawQuestionCard(data: AnswerShareData): Promise<Blob | nu
   // Footer CTA
   g.textAlign = 'center'; g.fillStyle = '#DDD7FA';
   g.font = `700 32px Inter, system-ui, sans-serif`;
-  g.fillText('Think fast. Learn daily. Win airtime.', 540, 1562);
+  g.fillText('Think fast. Learn daily. Climb the ranks.', 540, 1562);
   const ctaGrad = g.createLinearGradient(260, 1592, 820, 1662);
   ctaGrad.addColorStop(0, '#FFC832'); ctaGrad.addColorStop(1, '#FFA62E');
   rr(g, 260, 1592, 560, 70, 35); g.fillStyle = ctaGrad; g.fill();
@@ -798,7 +798,7 @@ export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<B
   g.textAlign = 'center';
   g.fillStyle = '#A69FC9';
   g.font = `700 34px Inter, system-ui, sans-serif`;
-  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 272);
+  g.fillText('GLOBAL TRIVIA CHALLENGE', 540, 272);
 
   // Verified payout pill
   rr(g, 270, 326, 540, 66, 33);
@@ -866,7 +866,7 @@ export async function drawRewardCard(user: TUser, reward: RewardInfo): Promise<B
   g.textAlign = 'center';
   g.fillStyle = '#F7F5FF';
   g.font = `800 60px ${DISP_FONT}`;
-  g.fillText('Think fast. Win airtime.', 540, 1488);
+  g.fillText('Think fast. Climb the ranks.', 540, 1488);
   g.fillStyle = '#CBC5E8';
   g.font = `600 40px Inter, system-ui, sans-serif`;
   g.fillText('Join with my link — we both get 🪙100 coins', 540, 1564);
@@ -884,7 +884,7 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState('');
   const link = inviteLink(user);
-  const text = `🎉 I just earned ₦${reward.naira} free ${reward.network} airtime playing 3VIA-GO! 🧠 Play trivia, win airtime. Join with my link and we both get 100 coins:`;
+  const text = `🎉 I just won ₦${reward.naira} free ${reward.network} airtime on the 3VIA-GO weekly leaderboard! 🧠 Join with my link and we both get 50 bonus points:`;
 
   useEffect(() => {
     let u = '';
@@ -1017,11 +1017,11 @@ export function FeedbackSheet({ token, user, initialRating = 0, onUser, onClose,
         <div className="text-center py-2">
           <div className="text-3xl">{'⭐'.repeat(rating)}</div>
           <p className="mt-2 text-sm font-bold">We’re glad you’re loving 3VIA-GO!</p>
-          <p className="mt-1 text-xs text-white/70">Help your friends & family learn and win airtime too — you both earn 🪙100 coins!</p>
+          <p className="mt-1 text-xs text-white/70">Help your friends & family learn and climb the leaderboards — you both earn ⭐50 points!</p>
           <button
             onClick={() => {
               const link = inviteLink(user);
-              const msg = "🧠 I'm loving 3VIA-GO — Nigeria's trivia game where you learn and win real airtime! Join with my link and we both get 100 coins:";
+              const msg = "🧠 I'm loving 3VIA-GO — fast-paced global trivia where you learn and climb the leaderboards! Join with my link and we both get 50 bonus points:";
               void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
               onClose();
             }}
@@ -1095,7 +1095,7 @@ export function HeartsSheet({ token, user, onUser, onClose, flash }: { token: st
   const refillShare = async () => {
     setBusy(true);
     const link = inviteLink(user);
-    const msg = "🧠 I'm playing 3VIA-GO — Nigeria's trivia game where you win real airtime! Join with my link and we both get 100 coins:";
+    const msg = "🧠 I'm playing 3VIA-GO — fast-paced global trivia! Join with my link and we both get 50 bonus points:";
     await shareText(msg, link);
     try {
       const r = await api<{ user: TUser; added?: number }>('refill_hearts', { token, body: { method: 'share' } });

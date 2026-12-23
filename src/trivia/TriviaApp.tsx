@@ -808,8 +808,8 @@ function ClassicView(P: ViewProps) {
       <main className="max-w-xl mx-auto px-4 pb-10">
         {!user && (
           <section className="text-center pt-12">
-            <h1 className="text-4xl font-black">Climb. Answer. <span className="text-amber-400">Win airtime.</span></h1>
-            <p className="mt-3 text-white/70">15 levels from easy to genius. Naija culture, football, music, movies, science and more. Earn coins on every correct answer.</p>
+            <h1 className="text-4xl font-black">Climb. Answer. <span className="text-amber-400">Rule the ranks.</span></h1>
+            <p className="mt-3 text-white/70">15 levels from easy to genius. Culture, football, music, movies, science and more. Earn points on every correct answer.</p>
             <div className="mt-8 flex justify-center" ref={btnRef} />
             <p className="mt-4 text-xs text-white/40">Sign in with Google to play.</p>
           </section>

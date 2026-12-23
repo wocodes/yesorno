@@ -1,7 +1,7 @@
 {
-  "name": "3VIA-GO — Nigeria's Trivia Challenge",
+  "name": "3VIA-GO — Global Trivia Challenge",
   "short_name": "3VIA-GO",
-  "description": "Climb 15 levels of trivia, earn coins, and win airtime on 3VIA-GO.",
+  "description": "Climb 15 levels of trivia, battle in live 1v1 duels, earn points, and climb National & Global leaderboards on 3VIA-GO.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

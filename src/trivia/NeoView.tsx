@@ -148,9 +148,9 @@ export default function NeoView(P: ViewProps) {
         {/* Signed out */}
         {!user && (
           <section className="pt-8 text-center nv-pop">
-            <div className="inline-block px-3 py-1 rounded-full nv-glass text-xs text-amber-300 font-bold">🇳🇬 Nigeria's trivia challenge</div>
+            <div className="inline-block px-3 py-1 rounded-full nv-glass text-xs text-amber-300 font-bold">🌍 Global trivia challenge</div>
             <h1 className="mt-5 text-5xl sm:text-6xl font-black leading-[1.05]">
-              Think fast.<br /><span className="bg-gradient-to-r from-amber-300 to-pink-400 bg-clip-text text-transparent">Win airtime.</span>
+              Think fast.<br /><span className="bg-gradient-to-r from-amber-300 to-pink-400 bg-clip-text text-transparent">Climb the ranks.</span>
             </h1>
             <p className="mt-4 text-white/70">15 levels from easy to genius across {CATEGORIES.length} categories. Earn coins on every right answer and cash them out as airtime.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -296,7 +296,7 @@ export default function NeoView(P: ViewProps) {
                 <button
                   onClick={() => {
                     const link = inviteLink(user);
-                    const msg = "🧠 I've been playing 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Join with my link and we both get 100 coins:";
+                    const msg = "🧠 I've been playing 3VIA-GO — fast-paced global trivia where you learn, duel friends, and climb the leaderboards! Join with my link and we both get 50 bonus points:";
                     void shareText(msg, link).then(r => { if (r === 'copied') P.flash('Invite link copied!'); });
                   }}
                   className="min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition"

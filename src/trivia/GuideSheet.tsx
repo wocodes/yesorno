@@ -31,7 +31,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
 
         <Section title="1. The 15-Level Ladder">
           <ul className="list-disc pl-4 space-y-1">
-            <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Naija Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs & more) — including surprise <b>Visual Rounds</b> with flags, landmarks, wildlife, Nigerian dishes, and logic puzzles (tap any image to zoom!).</li>
+            <li>Answer questions across <b>{CATEGORIES.length} categories</b> (Culture, Football, Music, Food, Business, Maths, Health, Politics, Science, Proverbs &amp; more) — including surprise <b>Visual Rounds</b> with flags, landmarks, wildlife, dishes, and logic puzzles (tap any image to zoom!).</li>
             <li>Difficulty rises from <b>Easy (Level 1)</b> to <b>Expert (Level 15)</b>. You have <b>30 seconds</b> per question.</li>
             <li><b>Checkpoints (Levels 5 & 10):</b> Once you clear Level 5 or 10, your next run starts from Level 6 or 11.</li>
             <li><b>5-Question Stages:</b> Questions are grouped into crisp <b>5-question stages</b> (Stage 1, Stage 2, Stage 3…). Clearing every 5th question triggers a celebratory Stage Cleared milestone and unlocks a checkpoint!</li>
@@ -71,7 +71,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li>Earn a badge in each of the <b>{CATEGORIES.length} categories</b>: <b>🥉 Bronze</b> (5 answers, 60%), <b>🥈 Silver</b> (15, 70%), <b>🥇 Gold</b> (30, 80%), <b>💎 Platinum</b> (60, 85%), <b>👑 Master</b> (100, 90%).</li>
             <li>Only <b>main ladder</b> and <b>Daily Challenge</b> answers count. Friend Challenge and Guest Trial don’t count. Timeouts count as attempts; skipped questions don’t.</li>
-            <li>Badges are earned, not bought — no coins are awarded. Gold+ categories unlock titles like <b>Science Scholar</b> and <b>Naija Culture Historian</b>.</li>
+            <li>Badges are earned, not bought — no points are awarded. Gold+ categories unlock titles like <b>Science Scholar</b> and <b>History Master</b>.</li>
           </ul>
         </Section>
 

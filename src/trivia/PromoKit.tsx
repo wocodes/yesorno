@@ -61,7 +61,7 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
   g.textAlign = 'center';
   g.fillStyle = '#A69FC9';
   g.font = `700 32px Inter, system-ui, sans-serif`;
-  g.fillText("NIGERIA'S TRIVIA CHALLENGE", 540, 278);
+  g.fillText('GLOBAL TRIVIA CHALLENGE', 540, 278);
 
   if (kind === 'hype') {
     g.fillStyle = '#F7F5FF';
@@ -70,10 +70,10 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
     const gg = g.createLinearGradient(200, 520, 880, 650);
     gg.addColorStop(0, '#FFE26A'); gg.addColorStop(1, '#FF7A59');
     g.fillStyle = gg;
-    g.fillText('WIN AIRTIME.', 540, 622);
+    g.fillText('CLIMB THE RANKS.', 540, 622);
 
     const pills = [
-      ['🧠 5,000+ Naija & World Questions', '#FFC832'],
+      ['🧠 6,000+ Local & World Questions', '#FFC832'],
       ['⚔️ Live 1v1 Duels · +200 Coins', '#2EE6A6'],
       ['📱 Real MTN, Airtel, Glo & 9mobile', '#B8A6FF'],
       ['🎉 100% Free to Play Daily', '#FF9F38'],
@@ -169,7 +169,7 @@ const VIDEOS = [
     src: '/trivia-promo/promo-airtime.mp4?v=2',
     thumb: '/trivia-promo/promo-airtime-thumb.jpg?v=2',
     filename: '3VIA-Win-Airtime-Promo.mp4',
-    caption: "🧠 Think fast, win real airtime! I've been playing 3VIA-GO — Nigeria's hottest trivia game with 5,000+ questions. Join with my link and we both get 100 free coins:",
+    caption: "🧠 Think fast, climb the ranks! I've been playing 3VIA-GO — fast-paced global trivia with 6,000+ questions. Join with my link and we both get 50 bonus points:",
   },
   {
     id: 'duel',
@@ -187,7 +187,7 @@ const VIDEOS = [
     src: '/trivia-promo/promo-how.mp4?v=2',
     thumb: '/trivia-promo/promo-how-thumb.jpg?v=2',
     filename: '3VIA-How-It-Works-Promo.mp4',
-    caption: '⚡ Here is 3VIA-GO in 15 seconds — answer quick questions, win real airtime & chase ₦2,000 weekly prizes! Join with my link for 100 free coins:',
+    caption: '⚡ Here is 3VIA-GO in 15 seconds — answer quick questions, battle in live 1v1 duels & climb the Global leaderboard! Join with my link for 50 bonus points:',
   },
 ];
 
@@ -196,7 +196,7 @@ const POSTERS: { id: PosterKind; title: string; subtitle: string; caption: strin
     id: 'hype',
     title: 'Main 3VIA-GO Hype Poster',
     subtitle: 'Stamped with your personal invite code',
-    caption: "🧠 Play 3VIA-GO — 5,000+ Naija & World questions, live 1v1 duels, and real airtime rewards! Join with my link for 100 free coins:",
+    caption: "🧠 Play 3VIA-GO — 6,000+ Local & World questions, live 1v1 duels, and global leaderboards! Join with my link for 50 bonus points:",
   },
   {
     id: 'invite',
