@@ -195,6 +195,15 @@ CREATE TABLE IF NOT EXISTS trivia_announcement_dismissals (
     dismissed_at INTEGER NOT NULL,
     PRIMARY KEY(user_id, announcement_id)
 );
+CREATE TABLE IF NOT EXISTS trivia_meta (
+    k TEXT PRIMARY KEY,
+    v TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trivia_country_packs (
+    country_code TEXT PRIMARY KEY,
+    generated_at INTEGER NOT NULL,
+    count INTEGER DEFAULT 0
+);
 ");
 // Lightweight column migrations
 $annCols = array_column($pdo->query('PRAGMA table_info(trivia_announcements)')->fetchAll(), 'name');
@@ -220,8 +229,49 @@ foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT 
         catch (Throwable $e) { /* another concurrent request already added it */ }
     }
 }
-// Tag Nigeria-specific culture questions as NG so non-Nigerian players receive global + their own country pack
-try { $pdo->exec("UPDATE trivia_questions SET country_code='NG' WHERE category='Naija Culture' AND (country_code IS NULL OR country_code='')"); } catch (Throwable $e) {}
+// Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
+try {
+    $metaNg = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_tag_v2'")->fetchColumn();
+    if ($metaNg !== '1') {
+        $pdo->exec("UPDATE trivia_questions SET country_code='NG' WHERE category='Naija Culture' AND (country_code IS NULL OR country_code='')");
+        $ngPattern = '/\b(nigeri(?:a|an|ans)|naija|lagos|abuja|kano|ibadan|enugu|kaduna|port harcourt|calabar|benin city|abeokuta|owerri|onitsha|aba women|warri|jos plateau|maiduguri|sokoto|zaria|ilorin|akure|asaba|uyo|yenagoa|lokoja|minna|bauchi|gombe|yola|jalingo|makurdi|lafia|abakaliki|awka|osogbo|ado-ekiti|umuahia|damaturu|dutse|birnin kebbi|gusau|katsina|ogun state|oyo state|ondo state|osun state|ekiti state|kwara state|kogi state|delta state|rivers state|edo state|imo state|anambra|ebonyi|abia state|cross river|akwa ibom|bayelsa|taraba|adamawa|borno|yobe|jigawa|zamfara|kebbi|nasarawa|benue state|plateau state|niger state|naira|kobo|inec|efcc|cbn|nysc|jamb|waec|neco|nnpc|ncdc|nafdac|frsc|ncc|nlc|asuu|ndlea|icpc|bvn|nollywood|super eagles|super falcons|npfl|yoruba|igbo|hausa|fulani|pidgin|biafra|lugard|azikiwe|awolowo|ahmadu bello|tafawa balewa|obasanjo|buhari|tinubu|goodluck jonathan|yar\'adua|abacha|babangida|murtala mohammed|yakubu gowon|aguiyi-ironsi|ojukwu|shagari|wole soyinka|chinua achebe|chimamanda|fela kuti|burna boy|wizkid|davido|tiwa savage|asake|don jazzy|2baba|tuface|p-square|olamide|kizz daniel|ayra starr|dangote|elumelu|otedola|adenuga|flutterwave|paystack|zobo|egusi|suya|amala|ewedu|ogbono|banga soup|ofada|moi moi|akara|puff-puff|kilishi|tuwo|afang|edikang|edikaikong|nsala|oha soup|okpa|nkwobi|isi ewu|pepper soup|garri|eba|pounded yam|danfo|okada|keke napep|agbero|owambe|aso ebi|gele|agbada|isiagu|zuma rock|olumo rock|yankari|obudu|erin ijesha|kanem-bornu|oyo empire|benin kingdom|nok culture|igbo-ukwu|ife bronze|benin bronze|third mainland|lekki|victoria island|ikeja|surulere|yaba|balogun market)\b/i';
+        $allUntagged = $pdo->query("SELECT id, question, options, explanation FROM trivia_questions WHERE country_code IS NULL OR country_code=''")->fetchAll();
+        $updNg = $pdo->prepare("UPDATE trivia_questions SET country_code='NG' WHERE id=?");
+        foreach ($allUntagged as $qr) {
+            $blob = (string)$qr['question'] . ' ' . (string)$qr['options'] . ' ' . (string)($qr['explanation'] ?? '');
+            if (preg_match($ngPattern, $blob)) {
+                $updNg->execute([(int)$qr['id']]);
+            }
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_tag_v2','1')")->execute();
+    }
+} catch (Throwable $e) {}
+
+// Seed curated starter country packs (GB, US, CA, GH, KE, ZA) once
+try {
+    $metaSeed = $pdo->query("SELECT v FROM trivia_meta WHERE k='country_seeds_v1'")->fetchColumn();
+    if ($metaSeed !== '1' && file_exists(__DIR__ . '/trivia-country-seeds.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $cRows = include __DIR__ . '/trivia-country-seeds.php';
+        if (is_array($cRows)) {
+            $insC = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code) VALUES (?,?,?,?,?,?,?,?,'','',?)");
+            foreach ($cRows as $cr) {
+                $cCode = strtoupper(trim((string)$cr[0]));
+                $cCat = (string)$cr[1];
+                $cDiff = max(1, min(5, (int)$cr[2]));
+                $cQ = trim((string)$cr[3]);
+                $cOpts = is_array($cr[4]) ? array_values($cr[4]) : [];
+                $cAns = (int)$cr[5];
+                $cExp = trim((string)($cr[6] ?? ''));
+                $cSrc = trim((string)($cr[7] ?? ''));
+                if ($cCode === '' || $cQ === '' || count($cOpts) !== 4) continue;
+                $hash = sha1($cCode . '|' . strtolower(preg_replace('/\s+/', ' ', $cQ)));
+                $insC->execute([$hash, $cCat, $cDiff, $cQ, json_encode($cOpts, JSON_UNESCAPED_UNICODE), $cAns, $cExp, $cSrc, $cCode]);
+            }
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('country_seeds_v1','1')")->execute();
+    }
+} catch (Throwable $e) {}
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0', 'cur_pause_cap INTEGER DEFAULT 30',
@@ -1717,6 +1767,64 @@ function run_view($pdo, $run, $user) {
     }
     return $out;
 }
+function country_name_for($cc) {
+    static $map = [
+        'NG'=>'Nigeria','GH'=>'Ghana','KE'=>'Kenya','ZA'=>'South Africa','GB'=>'United Kingdom','US'=>'United States',
+        'CA'=>'Canada','AU'=>'Australia','NZ'=>'New Zealand','IE'=>'Ireland','IN'=>'India','PK'=>'Pakistan',
+        'BD'=>'Bangladesh','PH'=>'Philippines','SG'=>'Singapore','MY'=>'Malaysia','ID'=>'Indonesia','JP'=>'Japan',
+        'KR'=>'South Korea','CN'=>'China','TH'=>'Thailand','VN'=>'Vietnam','AE'=>'United Arab Emirates','SA'=>'Saudi Arabia',
+        'QA'=>'Qatar','EG'=>'Egypt','MA'=>'Morocco','TN'=>'Tunisia','ET'=>'Ethiopia','TZ'=>'Tanzania','UG'=>'Uganda',
+        'RW'=>'Rwanda','CM'=>'Cameroon','SN'=>'Senegal','CI'=>'Côte d\'Ivoire','ZW'=>'Zimbabwe','BW'=>'Botswana',
+        'NA'=>'Namibia','ZM'=>'Zambia','MU'=>'Mauritius','FR'=>'France','DE'=>'Germany','ES'=>'Spain','IT'=>'Italy',
+        'NL'=>'Netherlands','BE'=>'Belgium','PT'=>'Portugal','SE'=>'Sweden','NO'=>'Norway','DK'=>'Denmark','FI'=>'Finland',
+        'CH'=>'Switzerland','AT'=>'Austria','PL'=>'Poland','GR'=>'Greece','TR'=>'Turkey','BR'=>'Brazil','MX'=>'Mexico',
+        'AR'=>'Argentina','CO'=>'Colombia','CL'=>'Chile','PE'=>'Peru','JM'=>'Jamaica','TT'=>'Trinidad and Tobago','BB'=>'Barbados',
+    ];
+    $k = strtoupper(trim((string)$cc));
+    return $map[$k] ?? $k;
+}
+
+function ensure_country_questions($pdo, $cfg, $countryCode) {
+    $cc = strtoupper(trim((string)$countryCode));
+    if ($cc === '' || $cc === 'NG' || strlen($cc) !== 2) return 0;
+    $cntSt = $pdo->prepare('SELECT COUNT(*) c FROM trivia_questions WHERE country_code=?');
+    $cntSt->execute([$cc]);
+    if ((int)$cntSt->fetch()['c'] >= 10) return 0;
+    if (empty($cfg['geminiApiKey'])) return 0;
+    $now = time();
+    $pSt = $pdo->prepare('SELECT generated_at FROM trivia_country_packs WHERE country_code=?');
+    $pSt->execute([$cc]);
+    $prevAt = (int)($pSt->fetchColumn() ?: 0);
+    if ($prevAt > 0 && ($now - $prevAt) < 86400) return 0;
+    // Record attempt immediately to avoid concurrent duplicate Gemini calls
+    $pdo->prepare('INSERT OR REPLACE INTO trivia_country_packs (country_code, generated_at, count) VALUES (?,?,0)')
+        ->execute([$cc, $now]);
+    $name = country_name_for($cc);
+    $cats = ['History','Geography','Food & Drinks','Music','Football','Other Sports','Politics & Civics','General Knowledge','Nature & Animals','Arts'];
+    $prompt = "Generate 18 fun, accurate, widely known multiple-choice trivia questions specifically about {$name} (its culture, history, geography, food, music, sports, landmarks, and civics). Mix difficulty 1 (easy) and 2 (medium), plus a few 3 (challenging). Use ONLY these categories: " . implode(', ', $cats) . ". Each question must have exactly 4 short options, 1 unambiguous correct answer index (0-3), a concise 1-sentence explanation, and a reputable source name. Return ONLY a JSON array of objects: {\"category\":string,\"difficulty\":number,\"question\":string,\"options\":[string,string,string,string],\"answer\":number,\"explanation\":string,\"source\":string}.";
+    $model = $cfg['model'] ?? 'gemini-2.0-flash';
+    $list = gemini_json($cfg, $model, $prompt, 0.5);
+    if (!is_array($list)) return 0;
+    $ins = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code) VALUES (?,?,?,?,?,?,?,?,'','',?)");
+    $added = 0;
+    foreach ($list as $item) {
+        $q = trim((string)($item['question'] ?? ''));
+        $opts = isset($item['options']) && is_array($item['options']) ? array_values(array_map('trim', $item['options'])) : [];
+        $ans = (int)($item['answer'] ?? -1);
+        $cat = (string)($item['category'] ?? 'General Knowledge');
+        if (!in_array($cat, CATEGORIES, true) || $cat === 'Naija Culture') $cat = 'General Knowledge';
+        $diff = max(1, min(4, (int)($item['difficulty'] ?? 1)));
+        $exp = trim((string)($item['explanation'] ?? ''));
+        $src = trim((string)($item['source'] ?? ''));
+        if ($q === '' || count($opts) !== 4 || $ans < 0 || $ans > 3) continue;
+        $hash = sha1($cc . '|' . strtolower(preg_replace('/\s+/', ' ', $q)));
+        $ins->execute([$hash, $cat, $diff, $q, json_encode($opts, JSON_UNESCAPED_UNICODE), $ans, $exp, $src, $cc]);
+        if ($ins->rowCount() > 0) $added++;
+    }
+    $pdo->prepare('UPDATE trivia_country_packs SET count=? WHERE country_code=?')->execute([$added, $cc]);
+    return $added;
+}
+
 function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats = []) {
     $in = implode(',', $diffs);
     $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
@@ -1725,6 +1833,18 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
         $cSql = " AND (country_code IS NULL OR country_code='' OR country_code='NG')";
         $cParams = [];
     } else {
+        // ~30% chance to serve a local question from the player's own country so they feel right at home!
+        if (mt_rand(1, 100) <= 30) {
+            $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
+            $locSt->execute([$cc]);
+            $locQ = $locSt->fetch();
+            if (!$locQ) {
+                $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $ex ORDER BY RANDOM() LIMIT 1");
+                $locSt->execute([$cc]);
+                $locQ = $locSt->fetch();
+            }
+            if ($locQ) return $locQ;
+        }
         $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)";
         $cParams = [$cc];
     }
@@ -1812,25 +1932,44 @@ function end_run($pdo, &$run, $uid, $status) {
 }
 function reload_user($pdo, $uid) { $s = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $s->execute([$uid]); return $s->fetch(); }
 
-function daily_set($pdo) {
+function daily_set($pdo, $userCountry = 'NG') {
+    $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
     $day = date('Y-m-d');
-    $st = $pdo->prepare('SELECT qids FROM daily_sets WHERE day=?'); $st->execute([$day]); $row = $st->fetch();
+    $dayKey = ($cc === 'NG') ? $day : "{$day}:{$cc}";
+    $st = $pdo->prepare('SELECT qids FROM daily_sets WHERE day=?'); $st->execute([$dayKey]); $row = $st->fetch();
     if ($row) return json_decode($row['qids'], true) ?: [];
-    $rows = $pdo->query('SELECT id,category,difficulty FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3')->fetchAll();
-    if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query('SELECT id,category,difficulty FROM trivia_questions')->fetchAll();
-    if (count($rows) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
-    $byCat = [];
-    foreach ($rows as $r) $byCat[$r['category']][] = $r;
-    $cats = array_keys($byCat); shuffle($cats);
-    // Keep one Nigerian-flavoured question in each daily set when possible.
-    $naija = array_values(array_intersect($cats, ['Naija Culture', 'Football', 'Music', 'Movies', 'Proverbs & Idioms']));
-    $first = $naija ? $naija[array_rand($naija)] : (array_shift($cats) ?: '');
-    $chosen = $first !== '' ? [$first] : [];
-    foreach ($cats as $cat) {
-        if (count($chosen) >= DAILY_QUESTIONS) break;
-        if (!in_array($cat, $chosen, true)) $chosen[] = $cat;
+    if ($cc === 'NG') {
+        $rows = $pdo->query("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND (country_code IS NULL OR country_code='' OR country_code='NG')")->fetchAll();
+        if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE (country_code IS NULL OR country_code='' OR country_code='NG')")->fetchAll();
+    } else {
+        $stR = $pdo->prepare("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)");
+        $stR->execute([$cc]);
+        $rows = $stR->fetchAll();
+        if (count($rows) < DAILY_QUESTIONS) {
+            $stR = $pdo->prepare("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)");
+            $stR->execute([$cc]);
+            $rows = $stR->fetchAll();
+        }
     }
+    if (count($rows) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
     $picked = [];
+    // Include 1 local country question first when available!
+    $localRows = array_values(array_filter($rows, fn($r) => strtoupper((string)($r['country_code'] ?? '')) === $cc));
+    if ($localRows) {
+        $lr = $localRows[array_rand($localRows)];
+        $picked[] = (int)$lr['id'];
+    }
+    $byCat = [];
+    foreach ($rows as $r) {
+        if (in_array((int)$r['id'], $picked, true)) continue;
+        $byCat[$r['category']][] = $r;
+    }
+    $cats = array_keys($byCat); shuffle($cats);
+    $chosen = [];
+    foreach ($cats as $cat) {
+        if (count($picked) + count($chosen) >= DAILY_QUESTIONS) break;
+        $chosen[] = $cat;
+    }
     foreach ($chosen as $cat) {
         $cands = $byCat[$cat] ?? [];
         if (!$cands) continue;
@@ -1847,8 +1986,8 @@ function daily_set($pdo) {
     $picked = array_slice($picked, 0, DAILY_QUESTIONS);
     if (count($picked) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
     $ins = $pdo->prepare('INSERT OR IGNORE INTO daily_sets (day,qids,created_at) VALUES (?,?,?)');
-    $ins->execute([$day, json_encode($picked), time()]);
-    $st->execute([$day]); $row = $st->fetch();
+    $ins->execute([$dayKey, json_encode($picked), time()]);
+    $st->execute([$dayKey]); $row = $st->fetch();
     return json_decode($row['qids'] ?? '[]', true) ?: $picked;
 }
 
@@ -2066,7 +2205,12 @@ if ($action === 'set_preferences') {
         $vals[] = $uid;
         $pdo->prepare('UPDATE trivia_users SET ' . implode(',', $fields) . ' WHERE id=?')->execute($vals);
     }
-    out(['user' => public_user($pdo, reload_user($pdo, $uid))]);
+    $freshUser = reload_user($pdo, $uid);
+    $newCc = user_country_code($freshUser);
+    if ($newCc !== 'NG') {
+        try { ensure_country_questions($pdo, $cfg, $newCc); } catch (Throwable $e) { /* best effort */ }
+    }
+    out(['user' => public_user($pdo, $freshUser)]);
 }
 
 if ($action === 'announcements') {
@@ -2157,9 +2301,14 @@ function duel_level_difficulty($level) {
     $level = max(1, min(15, (int)$level));
     return max(1, min(4, (int)ceil($level / 3) - 1));
 }
-function duel_question_ids($pdo, $category, $difficulty) {
+function duel_question_ids($pdo, $category, $difficulty, $userCountry = 'NG') {
     $ids = [];
     $seen = [];
+    $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
+    $cSql = $cc === 'NG'
+        ? " AND (country_code IS NULL OR country_code='' OR country_code='NG')"
+        : " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)";
+    $cParams = $cc === 'NG' ? [] : [$cc];
     $add = function ($rows) use (&$ids, &$seen) {
         foreach ($rows as $r) {
             $id = (int)$r['id'];
@@ -2172,17 +2321,18 @@ function duel_question_ids($pdo, $category, $difficulty) {
         fn($d) => $d >= 1 && $d <= 5
     )));
     $in = implode(',', $near);
-    $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE category=? AND difficulty IN ($in) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
-    $st->execute([$category]);
+    $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE category=? AND difficulty IN ($in) $cSql ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+    $st->execute(array_merge([$category], $cParams));
     $add($st->fetchAll());
     if (count($ids) < CHALLENGE_QUESTIONS) {
-        $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN ($in) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
-        $st->execute();
+        $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN ($in) $cSql ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+        $st->execute($cParams);
         $add($st->fetchAll());
     }
     if (count($ids) < CHALLENGE_QUESTIONS) {
-        $rows = $pdo->query('SELECT id FROM trivia_questions ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS)->fetchAll();
-        $add($rows);
+        $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE 1=1 $cSql ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+        $st->execute($cParams);
+        $add($st->fetchAll());
     }
     return array_slice($ids, 0, CHALLENGE_QUESTIONS);
 }
@@ -2658,14 +2808,20 @@ if ($action === 'live_duel_invite') {
     $pdo->prepare("UPDATE live_duels SET status='cancelled' WHERE creator_id=? AND status='pending'")->execute([$uid]);
 
     $difficulty = duel_level_difficulty($level);
+    $creatorCc = user_country_code($user);
     if ($category === 'Random' || $category === 'Random Mix') {
         $category = 'Random Mix';
-        $qSt = $pdo->prepare('SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) ORDER BY RANDOM() LIMIT ' . CHALLENGE_QUESTIONS);
-        $qSt->execute();
+        if ($creatorCc === 'NG') {
+            $qSt = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) AND (country_code IS NULL OR country_code='' OR country_code='NG') ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+            $qSt->execute();
+        } else {
+            $qSt = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+            $qSt->execute([$creatorCc]);
+        }
         $qids = array_map('intval', array_column($qSt->fetchAll(), 'id'));
     } else {
         if (!in_array($category, CATEGORIES, true)) fail('Pick a valid category');
-        $qids = duel_question_ids($pdo, $category, $difficulty);
+        $qids = duel_question_ids($pdo, $category, $difficulty, $creatorCc);
     }
     if (count($qids) < CHALLENGE_QUESTIONS) fail('Not enough questions in that category yet', 503);
 
@@ -2888,7 +3044,7 @@ if ($action === 'duel_create') {
     $cnt->execute([$uid, $now - 7 * 86400]);
     if ((int)$cnt->fetch()['c'] >= 5) fail('You have too many active duels. Finish one first.', 429);
     $difficulty = duel_level_difficulty($level);
-    $qids = duel_question_ids($pdo, $category, $difficulty);
+    $qids = duel_question_ids($pdo, $category, $difficulty, user_country_code($user));
     if (count($qids) < CHALLENGE_QUESTIONS) fail('Not enough questions in that category yet', 503);
     $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
     $pdo->prepare('INSERT INTO trivia_challenges (code,creator_id,qids,created_at,target_id,category,level,difficulty,prize_naira) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -3121,7 +3277,7 @@ if ($action === 'daily_start') {
     $b = body(); $expected = $b['index'] ?? null;
     $attempt = daily_attempt($pdo, $uid);
     if (!$attempt) {
-        $qids = daily_set($pdo);
+        $qids = daily_set($pdo, user_country_code($user));
         $ins = $pdo->prepare('INSERT OR IGNORE INTO daily_attempts (user_id,day,qids,answers,current_index,cur_started,status,correct_count,earned,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
         $ins->execute([$uid, $day, json_encode($qids), '[]', 0, time(), 'in_progress', 0, 0, time()]);
         $attempt = daily_attempt($pdo, $uid);
