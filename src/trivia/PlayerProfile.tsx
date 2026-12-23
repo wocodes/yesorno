@@ -3,6 +3,7 @@ import { Sheet, api } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
 import { getCountry, isNigeria, isoToFlag } from './countries';
+import { QuickChatSheet, SendGiftSheet } from './SocialActions';
 
 export interface PublicPlayerProfile {
   id: string;
@@ -102,6 +103,8 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
   const [error, setError] = useState('');
   const [nudging, setNudging] = useState(false);
   const [nudgeCd, setNudgeCd] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -178,6 +181,27 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
               )}
             </div>
 
+            {!profile.isSelf && token && (
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGiftOpen(true)}
+                  className="flex-1 min-h-[40px] rounded-2xl bg-[#FFC832]/18 border border-[#FFC832]/40 text-[#FFD966] hover:bg-[#FFC832]/25 text-xs font-extrabold active:scale-[.98] transition"
+                >
+                  🎁 Send Gift
+                </button>
+                {profile.friendStatus === 'accepted' && (
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(true)}
+                    className="flex-1 min-h-[40px] rounded-2xl bg-[#7C5CFF]/22 border border-[#B8A6FF]/35 text-white hover:bg-[#7C5CFF]/30 text-xs font-extrabold active:scale-[.98] transition"
+                  >
+                    💬 Quick Chat
+                  </button>
+                )}
+              </div>
+            )}
+
             {!profile.isSelf && !profile.online && token && (
               <button
                 type="button"
@@ -223,6 +247,22 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
             {profile.isSelf && <p className="mt-3 text-center text-[11px] text-white/35">This is your public player card.</p>}
           </>
         </>
+      )}
+      {chatOpen && profile && token && (
+        <QuickChatSheet
+          token={token}
+          friend={{ id: profile.id, name, avatar: profile.avatar, online: profile.online }}
+          onClose={() => setChatOpen(false)}
+          flash={flash ?? (() => undefined)}
+        />
+      )}
+      {giftOpen && profile && token && (
+        <SendGiftSheet
+          token={token}
+          target={{ id: profile.id, name, avatar: profile.avatar, online: profile.online }}
+          onClose={() => setGiftOpen(false)}
+          flash={flash ?? (() => undefined)}
+        />
       )}
     </Sheet>
   );

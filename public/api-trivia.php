@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v13.ok';
+$schemaStampFile = $dataDir . '/schema_v14.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -221,6 +221,37 @@ CREATE TABLE IF NOT EXISTS trivia_country_packs (
     generated_at INTEGER NOT NULL,
     count INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS duel_reactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL,
+    sender_id TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    message TEXT DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_dr_code ON duel_reactions(code, id);
+CREATE TABLE IF NOT EXISTS friend_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id TEXT NOT NULL,
+    recipient_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    read_at INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_fm_pair ON friend_messages(sender_id, recipient_id, id);
+CREATE INDEX IF NOT EXISTS idx_fm_recip ON friend_messages(recipient_id, read_at);
+CREATE TABLE IF NOT EXISTS player_gifts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sender_id TEXT NOT NULL,
+    recipient_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    amount INTEGER DEFAULT 0,
+    label TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pg_recip ON player_gifts(recipient_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_pg_sender ON player_gifts(sender_id, created_at);
 ");
 // Lightweight column migrations
 $annCols = array_column($pdo->query('PRAGMA table_info(trivia_announcements)')->fetchAll(), 'name');
@@ -2786,8 +2817,53 @@ function live_duel_payload($pdo, $d, $uid) {
     ];
     if ($d['status'] === 'completed') {
         $out['user'] = public_user($pdo, reload_user($pdo, $uid));
+        $rSt = $pdo->prepare('SELECT id, sender_id, emoji, message, created_at FROM duel_reactions WHERE code=? ORDER BY id ASC LIMIT 12');
+        $rSt->execute([(string)$d['code']]);
+        $out['reactions'] = array_map(fn($r) => [
+            'id' => (int)$r['id'],
+            'isMe' => (string)$r['sender_id'] === $myId,
+            'emoji' => (string)$r['emoji'],
+            'message' => (string)$r['message'],
+            'createdAt' => (int)$r['created_at'],
+        ], $rSt->fetchAll());
     }
     return $out;
+}
+
+if ($action === 'live_duel_react') {
+    $b = body();
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')));
+    $emoji = trim((string)($b['emoji'] ?? ''));
+    $msg = trim((string)($b['message'] ?? ''));
+    if (!$code) fail('Missing duel code');
+    if ($emoji === '' && $msg === '') fail('Pick an emoji or write a short note');
+    if (function_exists('mb_substr')) {
+        $emoji = mb_substr($emoji, 0, 8);
+        $msg = mb_substr($msg, 0, 80);
+    } else {
+        $emoji = substr($emoji, 0, 16);
+        $msg = substr($msg, 0, 80);
+    }
+    $d = live_duel_sync($pdo, $code);
+    if (!$d) fail('Duel not found', 404);
+    $isCreator = (string)$uid === (string)$d['creator_id'];
+    $isTarget = (string)$uid === (string)$d['target_id'];
+    if (!$isCreator && !$isTarget) fail('Not your duel', 403);
+    if ($d['status'] !== 'completed') fail('Reactions are available after the duel finishes', 409);
+    $cSt = $pdo->prepare('SELECT COUNT(*) FROM duel_reactions WHERE code=? AND sender_id=?');
+    $cSt->execute([$code, $uid]);
+    if ((int)$cSt->fetchColumn() >= 3) fail('You already sent your post-duel reactions!', 429);
+    $now = time();
+    $pdo->prepare('INSERT INTO duel_reactions (code, sender_id, emoji, message, created_at) VALUES (?,?,?,?,?)')
+        ->execute([$code, $uid, $emoji ?: '🔥', $msg, $now]);
+    $oppId = $isCreator ? (string)$d['target_id'] : (string)$d['creator_id'];
+    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'Your opponent';
+    $pTitle = trim(($emoji ?: '⚔️') . " $first reacted to your duel");
+    $pBody = $msg !== '' ? "\"$msg\"" : "$first sent $emoji after your 1v1 duel!";
+    $payload = live_duel_payload($pdo, $d, $uid);
+    out_and_defer($payload, function() use ($pdo, $oppId, $pTitle, $pBody, $dataDir) {
+        send_push_alert($pdo, $oppId, $pTitle, $pBody, $dataDir, false, 'duel_react');
+    });
 }
 
 if ($action === 'live_duel_invite') {
@@ -3372,6 +3448,131 @@ if ($action === 'daily_answer') {
     out($res);
 }
 
+if ($action === 'friend_messages') {
+    $withId = trim((string)($_GET['with'] ?? ''));
+    if ($withId === '' || $withId === $uid) fail('Pick a friend');
+    [$a, $bId] = friend_pair($uid, $withId);
+    $fst = $pdo->prepare("SELECT status FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1");
+    $fst->execute([$a, $bId]);
+    if (($fst->fetchColumn() ?: '') !== 'accepted') fail('Quick Chat is for accepted friends only', 403);
+    $now = time();
+    $pdo->prepare('UPDATE friend_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at=0')->execute([$now, $withId, $uid]);
+    $st = $pdo->prepare('SELECT id, sender_id, body, created_at FROM friend_messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id DESC LIMIT 40');
+    $st->execute([$uid, $withId, $withId, $uid]);
+    $rows = array_reverse($st->fetchAll());
+    out(['messages' => array_map(fn($r) => [
+        'id' => (int)$r['id'],
+        'isMe' => (string)$r['sender_id'] === $uid,
+        'body' => (string)$r['body'],
+        'createdAt' => (int)$r['created_at'],
+    ], $rows)]);
+}
+
+if ($action === 'friend_message_send') {
+    $b = body();
+    $to = trim((string)($b['to'] ?? ''));
+    $msg = trim((string)($b['body'] ?? ''));
+    if ($to === '' || $to === $uid) fail('Pick a friend');
+    if ($msg === '') fail('Write a short message first');
+    $len = function_exists('mb_strlen') ? mb_strlen($msg) : strlen($msg);
+    if ($len > 120) fail('Keep messages short (max 120 characters)');
+    [$a, $bId] = friend_pair($uid, $to);
+    $fst = $pdo->prepare("SELECT status FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1");
+    $fst->execute([$a, $bId]);
+    if (($fst->fetchColumn() ?: '') !== 'accepted') fail('Quick Chat is for accepted friends only', 403);
+    $now = time();
+    $pdo->prepare('INSERT INTO friend_messages (sender_id, recipient_id, body, read_at, created_at) VALUES (?,?,?,0,?)')
+        ->execute([$uid, $to, $msg, $now]);
+    $mid = (int)$pdo->lastInsertId();
+    // Auto-trim to last 50 messages per friend pair
+    $pdo->prepare('DELETE FROM friend_messages WHERE ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) AND id NOT IN (SELECT id FROM friend_messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id DESC LIMIT 50)')
+        ->execute([$uid, $to, $to, $uid, $uid, $to, $to, $uid]);
+    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'Your friend';
+    $resp = ['ok' => true, 'message' => ['id' => $mid, 'isMe' => true, 'body' => $msg, 'createdAt' => $now]];
+    out_and_defer($resp, function() use ($pdo, $to, $first, $msg, $dataDir, $now) {
+        $recent = $pdo->prepare("SELECT 1 FROM rank_alerts WHERE user_id=? AND kind='chat' AND title=? AND sent_at>=? LIMIT 1");
+        $title = "💬 $first";
+        $recent->execute([$to, $title, $now - 120]);
+        if (!$recent->fetch()) {
+            send_push_alert($pdo, $to, $title, $msg, $dataDir, false, 'chat');
+        }
+    });
+}
+
+if ($action === 'send_gift') {
+    $b = body();
+    $to = trim((string)($b['to'] ?? ''));
+    $kind = strtolower(trim((string)($b['kind'] ?? '')));
+    $note = trim((string)($b['note'] ?? ''));
+    if (function_exists('mb_substr')) $note = mb_substr($note, 0, 60);
+    else $note = substr($note, 0, 60);
+    if ($to === '' || $to === $uid) fail('Pick another player to gift');
+    $tSt = $pdo->prepare('SELECT * FROM trivia_users WHERE id=?'); $tSt->execute([$to]); $recip = $tSt->fetch();
+    if (!$recip) fail('Player not found', 404);
+    [$a, $bId] = friend_pair($uid, $to);
+    $fst = $pdo->prepare('SELECT status FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1'); $fst->execute([$a, $bId]);
+    if (($fst->fetchColumn() ?: '') === 'blocked') fail('You cannot send gifts to this player', 403);
+
+    $now = time();
+    $dayStart = strtotime('today');
+    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'A player';
+    $label = '';
+    $amount = 0;
+
+    if ($kind === 'heart') {
+        $pairCnt = $pdo->prepare("SELECT COUNT(*) FROM player_gifts WHERE sender_id=? AND recipient_id=? AND kind='heart' AND created_at>=?");
+        $pairCnt->execute([$uid, $to, $dayStart]);
+        if ((int)$pairCnt->fetchColumn() >= 1) fail('You already sent this player a free Heart today!', 429);
+        $sentCnt = $pdo->prepare("SELECT COUNT(*) FROM player_gifts WHERE sender_id=? AND kind='heart' AND created_at>=?");
+        $sentCnt->execute([$uid, $dayStart]);
+        if ((int)$sentCnt->fetchColumn() >= 5) fail('Daily free Heart limit reached (5/day). Come back tomorrow!', 429);
+        $recCnt = $pdo->prepare("SELECT COUNT(*) FROM player_gifts WHERE recipient_id=? AND kind='heart' AND created_at>=?");
+        $recCnt->execute([$to, $dayStart]);
+        if ((int)$recCnt->fetchColumn() >= 5) fail('This player has already received 5 gift Hearts today!', 429);
+        $hs = sync_hearts($pdo, $recip);
+        $newH = min(MAX_HEARTS + 3, (int)$hs['hearts'] + 1);
+        $pdo->prepare('UPDATE trivia_users SET hearts=? WHERE id=?')->execute([$newH, $to]);
+        $label = '❤️ Free Heart';
+        $amount = 1;
+    } elseif ($kind === 'lifeline') {
+        $cost = 50;
+        if (balance($pdo, $uid) < $cost) fail("You need $cost points to gift a Free Lifeline", 402);
+        credit($pdo, $uid, -$cost, 'gift_lifeline_sent');
+        $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$to]);
+        $label = '⚡ Free Lifeline';
+        $amount = 1;
+    } elseif ($kind === 'prop') {
+        $allowedProps = ['🏆 Respect', '🔥 On Fire', '☕ Coffee', '👑 Crown', '👏 Clap'];
+        $propLabel = trim((string)($b['label'] ?? '🏆 Respect'));
+        if (!in_array($propLabel, $allowedProps, true)) $propLabel = '🏆 Respect';
+        $cost = 25;
+        if (balance($pdo, $uid) < $cost) fail("You need $cost points to send $propLabel", 402);
+        credit($pdo, $uid, -$cost, 'gift_prop_sent');
+        $label = $propLabel;
+        $amount = $cost;
+    } elseif ($kind === 'points') {
+        $pts = (int)($b['amount'] ?? 0);
+        if (!in_array($pts, [50, 100, 250], true)) fail('Pick 50, 100, or 250 points');
+        if (balance($pdo, $uid) < $pts) fail("You don't have enough points to gift $pts pts", 402);
+        credit($pdo, $uid, -$pts, 'gift_points_sent');
+        // Reason 'gift_points_received' is intentionally excluded from weekly_board_rows so weekly prizes can't be gamed!
+        credit($pdo, $to, $pts, 'gift_points_received');
+        $label = "⭐ {$pts} Points";
+        $amount = $pts;
+    } else {
+        fail('Unknown gift type');
+    }
+
+    $pdo->prepare('INSERT INTO player_gifts (sender_id, recipient_id, kind, amount, label, note, created_at) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$uid, $to, $kind, $amount, $label, $note, $now]);
+    $pTitle = "🎁 $first sent you $label!";
+    $pBody = $note !== '' ? "\"$note\"" : "Open 3VIA-GO to see your gift from $first.";
+    $resp = ['ok' => true, 'label' => $label, 'user' => public_user($pdo, reload_user($pdo, $uid))];
+    out_and_defer($resp, function() use ($pdo, $to, $pTitle, $pBody, $dataDir) {
+        send_push_alert($pdo, $to, $pTitle, $pBody, $dataDir, false, 'gift');
+    });
+}
+
 if ($action === 'friends_list') {
     $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
         FROM trivia_friendships f
@@ -3379,7 +3580,11 @@ if ($action === 'friends_list') {
         WHERE (f.user_a=? OR f.user_b=?) AND f.status='accepted'
         ORDER BY u.last_seen DESC, u.name COLLATE NOCASE LIMIT 200");
     $st->execute([$uid, $uid, $uid]);
-    $friends = array_map('friend_user_payload', $st->fetchAll());
+    $unreadMap = [];
+    $uSt = $pdo->prepare('SELECT sender_id, COUNT(*) c FROM friend_messages WHERE recipient_id=? AND read_at=0 GROUP BY sender_id');
+    $uSt->execute([$uid]);
+    foreach ($uSt->fetchAll() as $ur) $unreadMap[(string)$ur['sender_id']] = (int)$ur['c'];
+    $friends = array_map(fn($r) => friend_user_payload($r) + ['unreadMessages' => $unreadMap[(string)$r['id']] ?? 0], $st->fetchAll());
 
     $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
         FROM trivia_friendships f

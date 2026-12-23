@@ -62,8 +62,18 @@ export interface LiveDuelState {
   winnerId: string;
   isWinner: boolean;
   isTie: boolean;
+  reactions?: { id: number; isMe: boolean; emoji: string; message: string; createdAt: number }[];
   user?: TUser;
 }
+
+const DUEL_QUICK_REACTIONS = [
+  { emoji: '🔥', label: 'GG!' },
+  { emoji: '👏', label: 'Well played!' },
+  { emoji: '😅', label: 'So close!' },
+  { emoji: '😤', label: 'Rematch?' },
+  { emoji: '👑', label: 'Respect!' },
+  { emoji: '😂', label: 'Lucky!' },
+];
 
 const LEVEL_HINTS: Record<number, string> = {
   1: 'Warm-up', 2: 'Warm-up', 3: 'Warm-up',
@@ -122,6 +132,9 @@ export function LiveDuelArena({
   const [state, setState] = useState<LiveDuelState | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reactEmoji, setReactEmoji] = useState('🔥');
+  const [reactMsg, setReactMsg] = useState('');
+  const [reactBusy, setReactBusy] = useState(false);
   const [localLeft, setLocalLeft] = useState(20);
   const [localStartsIn, setLocalStartsIn] = useState(0);
 
@@ -246,6 +259,23 @@ export function LiveDuelArena({
       flash(e.message || 'Could not cancel');
     }
     setBusy(false);
+  };
+
+  const sendReaction = async (emoji: string, message = '') => {
+    if (!state || reactBusy) return;
+    setReactBusy(true);
+    try {
+      const s = await api<LiveDuelState>('live_duel_react', {
+        token,
+        body: { code: state.code, emoji, message: message.trim() },
+      });
+      setState(s);
+      setReactMsg('');
+      flash(`Sent ${emoji}${message.trim() ? ` "${message.trim()}"` : ''} to ${state.opponent.name}!`);
+    } catch (e: any) {
+      flash(e?.message || 'Could not send reaction');
+    }
+    setReactBusy(false);
   };
 
   if (!state) {
@@ -383,9 +413,9 @@ export function LiveDuelArena({
             </div>
             <div className={`mt-1.5 text-sm font-extrabold ${state.isWinner ? 'opacity-90' : 'text-[#A69FC9]'}`}>
               {state.isWinner
-                ? `+🪙${state.prizeCoins} instant coins added to your wallet!`
+                ? `+⭐${state.prizeCoins} instant points added!`
                 : state.isTie
-                  ? 'Both players tied — no coins awarded. Run it back!'
+                  ? 'Both players tied — no points awarded. Run it back!'
                   : 'Close battle — challenge them to a rematch!'}
             </div>
           </div>
@@ -404,6 +434,60 @@ export function LiveDuelArena({
               <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online={state.opponent.online} className={`w-12 h-12 ${!state.isWinner && !state.isTie ? 'ring-2 ring-[#FFC832]' : ''}`} />
               <span className="text-xs font-bold truncate max-w-full">{state.opponent.name}</span>
               <span className="v2-font-disp text-2xl font-extrabold text-[#FFC832]">{state.opponent.score}</span>
+            </div>
+          </div>
+
+          {/* Post-Duel Reactions & Short Note */}
+          <div className="rounded-[20px] bg-white/[0.05] border border-white/10 p-3.5 text-left grid gap-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFC832]">React to {state.opponent.name}</span>
+              <span className="text-[10px] text-white/40">Tap or send note</span>
+            </div>
+
+            {state.reactions && state.reactions.length > 0 && (
+              <div className="grid gap-1.5 max-h-24 overflow-y-auto">
+                {state.reactions.map(r => (
+                  <div key={r.id} className={`flex ${r.isMe ? 'justify-end' : 'justify-start'}`}>
+                    <span className={`inline-flex items-center gap-1.5 rounded-2xl px-2.5 py-1 text-xs font-bold ${r.isMe ? 'bg-[#FFC832]/20 text-[#FFD966]' : 'bg-[#7C5CFF]/25 text-white'}`}>
+                      <span>{r.emoji}</span>
+                      {r.message && <span className="font-semibold">{r.message}</span>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-1.5">
+              {DUEL_QUICK_REACTIONS.map(r => (
+                <button
+                  key={r.emoji}
+                  type="button"
+                  disabled={reactBusy}
+                  onClick={() => { setReactEmoji(r.emoji); void sendReaction(r.emoji, r.label); }}
+                  className="rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 active:scale-95 transition disabled:opacity-40"
+                >
+                  {r.emoji} {r.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <input
+                value={reactMsg}
+                onChange={e => setReactMsg(e.target.value.slice(0, 80))}
+                onKeyDown={e => { if (e.key === 'Enter' && reactMsg.trim()) void sendReaction(reactEmoji, reactMsg); }}
+                maxLength={80}
+                placeholder={`Short note to ${state.opponent.name}…`}
+                className="min-h-[38px] min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-xs outline-none placeholder:text-white/40"
+              />
+              <button
+                type="button"
+                disabled={reactBusy || !reactMsg.trim()}
+                onClick={() => void sendReaction(reactEmoji, reactMsg)}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#FFC832] px-3 text-xs font-extrabold text-[#140E2E] disabled:opacity-40 active:scale-95 transition"
+              >
+                Send
+              </button>
             </div>
           </div>
 
@@ -450,7 +534,7 @@ export function LiveDuelArena({
             {localStartsIn}
           </div>
           <div className="text-xs font-bold text-[#A69FC9]">
-            {CATEGORY_EMOJI[state.category] || '🧠'} {state.category} · Level {state.level} · 🏆 🪙{state.prizeCoins} Prize
+            {CATEGORY_EMOJI[state.category] || '🧠'} {state.category} · Level {state.level} · 🏆 ⭐{state.prizeCoins} pts
           </div>
         </div>
       </Sheet>

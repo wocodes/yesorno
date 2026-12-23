@@ -4,12 +4,15 @@ import { Sheet, api, LETTERS } from './TriviaApp';
 import type { TUser, RunState } from './TriviaApp';
 import { PlayerAvatar } from './Presence';
 import { inviteLink, shareText } from './Social';
+import { QuickChatSheet, SendGiftSheet } from './SocialActions';
+import type { SocialTarget } from './SocialActions';
 
 interface FriendUser {
   id: string;
   name: string;
   avatar: string;
   online: boolean;
+  unreadMessages?: number;
   rank?: { title: string; badge: string };
   state?: string;
 }
@@ -59,6 +62,8 @@ export function FriendsSheet({ token, user, onClose, flash }: {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
+  const [chatTarget, setChatTarget] = useState<SocialTarget | null>(null);
+  const [giftTarget, setGiftTarget] = useState<SocialTarget | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -144,9 +149,32 @@ export function FriendsSheet({ token, user, onClose, flash }: {
           )}
           {data?.friends.map(f => (
             <FriendRow key={f.id} friend={f} right={(
-              <div className="flex shrink-0 gap-1">
-                <button disabled={busy} onClick={() => block(f.id, f.name)} className="min-h-[34px] rounded-lg bg-white/10 px-2 text-[10px] font-bold text-white/55">Block</button>
-                <button disabled={busy} onClick={() => remove(f.id, f.name)} className="min-h-[34px] rounded-lg bg-red-500/15 px-2 text-[10px] font-bold text-red-300">Remove</button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setChatTarget({ id: f.id, name: f.name, avatar: f.avatar, online: f.online })}
+                  aria-label={`Message ${f.name}`}
+                  title="Quick Chat"
+                  className="relative min-h-[34px] min-w-[34px] rounded-lg bg-[#7C5CFF]/25 hover:bg-[#7C5CFF]/35 px-2 text-xs font-bold text-white"
+                >
+                  💬
+                  {(f.unreadMessages ?? 0) > 0 && (
+                    <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white">
+                      {f.unreadMessages}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGiftTarget({ id: f.id, name: f.name, avatar: f.avatar, online: f.online })}
+                  aria-label={`Send gift to ${f.name}`}
+                  title="Send Gift"
+                  className="min-h-[34px] min-w-[34px] rounded-lg bg-[#FFC832]/20 hover:bg-[#FFC832]/30 px-2 text-xs font-bold text-[#FFD966]"
+                >
+                  🎁
+                </button>
+                <button disabled={busy} onClick={() => block(f.id, f.name)} title="Block" aria-label={`Block ${f.name}`} className="min-h-[34px] rounded-lg bg-white/10 px-2 text-[10px] font-bold text-white/55">🚫</button>
+                <button disabled={busy} onClick={() => remove(f.id, f.name)} title="Remove" aria-label={`Remove ${f.name}`} className="min-h-[34px] rounded-lg bg-red-500/15 px-2 text-[10px] font-bold text-red-300">✕</button>
               </div>
             )} />
           ))}
@@ -203,6 +231,22 @@ export function FriendsSheet({ token, user, onClose, flash }: {
             <p className="mt-1">Open the leaderboard or a Friend Challenge scoreboard and tap the <span className="font-black text-amber-300">＋</span> next to a player.</p>
           </div>
         </div>
+      )}
+      {chatTarget && (
+        <QuickChatSheet
+          token={token}
+          friend={chatTarget}
+          onClose={() => { setChatTarget(null); void load(); }}
+          flash={flash}
+        />
+      )}
+      {giftTarget && (
+        <SendGiftSheet
+          token={token}
+          target={giftTarget}
+          onClose={() => setGiftTarget(null)}
+          flash={flash}
+        />
       )}
     </Sheet>
   );
