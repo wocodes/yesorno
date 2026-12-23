@@ -90,6 +90,21 @@ const SUBTOPICS = [
 ];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function out_and_defer($d, callable $after, $s = 200) {
+    $json = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    http_response_code($s);
+    header('Content-Length: ' . strlen($json));
+    header('Connection: close');
+    echo $json;
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+    } else {
+        @ob_end_flush();
+        @flush();
+    }
+    try { $after(); } catch (Throwable $e) { /* best-effort background task */ }
+    exit;
+}
 function fail($m, $s = 400) { out(['error' => $m], $s); }
 
 $dataDir = __DIR__ . '/data';
@@ -102,9 +117,11 @@ try {
     $pdo = new PDO('sqlite:' . $dataDir . '/yesorno.sqlite');
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+    $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
+$schemaStampFile = $dataDir . '/schema_v13.ok';
+if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS trivia_questions (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE, category TEXT, difficulty INTEGER, question TEXT, options TEXT, answer INTEGER);
@@ -317,6 +334,8 @@ foreach (['is_random INTEGER DEFAULT 0', 'bot_mode INTEGER DEFAULT 0', "persona_
         try { $pdo->exec("ALTER TABLE live_duels ADD COLUMN $def"); }
         catch (Throwable $e) { /* concurrent migration */ }
     }
+}
+@file_put_contents($schemaStampFile, '1');
 }
 
 
@@ -3819,7 +3838,7 @@ if ($action === 'answer') {
             $res['champion'] = true;
         }
         $newWeekly = weekly_score_for($pdo, $uid);
-        try { check_rank_drops($pdo, $user, $prevWeekly, $newWeekly, $dataDir); } catch (Throwable $e) { /* best-effort alert */ }
+        $deferRankCheck = [$user, $prevWeekly, $newWeekly];
         $run['level']++; $run['combo'] = $combo;
         $pdo->prepare('UPDATE trivia_runs SET level=?, combo=?, run_earned=?, run_correct=?, run_answered=?, run_best_combo=?, next_mult=?, checkpoint_ready=?, checkpoint_level=?, run_chest_coins=? WHERE id=?')
             ->execute([$run['level'], $combo, $run['run_earned'], $run['run_correct'], $run['run_answered'], $run['run_best_combo'], $run['next_mult'], $run['checkpoint_ready'], $run['checkpoint_level'], (int)($run['run_chest_coins'] ?? 0), $run['id']]);
@@ -3843,6 +3862,12 @@ if ($action === 'answer') {
     }
     $res['masteryUp'] = update_category_mastery($pdo, $uid, (string)$q['category'], $right);
     $res['state'] = run_view($pdo, $run, reload_user($pdo, $uid));
+    if (!empty($deferRankCheck)) {
+        [$rcUser, $rcPrev, $rcNew] = $deferRankCheck;
+        out_and_defer($res, function() use ($pdo, $rcUser, $rcPrev, $rcNew, $dataDir) {
+            check_rank_drops($pdo, $rcUser, $rcPrev, $rcNew, $dataDir);
+        });
+    }
     out($res);
 }
 

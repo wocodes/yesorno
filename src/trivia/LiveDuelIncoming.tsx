@@ -98,7 +98,7 @@ export function LiveDuelIncoming({
         .catch(() => undefined);
     };
     poll();
-    const t = window.setInterval(poll, 2500);
+    const t = window.setInterval(poll, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [token, dismissedCode]);
 

@@ -95,15 +95,47 @@ export interface SaveMeOffer {
 export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null; summary?: RunSummary; checkpoint?: RunCheckpoint | null; nextMult?: number }
 interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; doubleBonus?: number; nextMult?: number; chest?: ChestReward | null; saveMe?: SaveMeOffer | null; milestoneLifeline?: boolean; heartLost?: boolean; canSaveRun?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; championRepeat?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState; }
 
-export async function api<T>(action: string, opts: { body?: unknown; token?: string | null } = {}): Promise<T> {
-  const res = await fetch(`${API}?action=${action}`, {
-    method: opts.body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
-  const data = await res.json().catch(() => ({ error: 'Network error' }));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: res.status });
-  return data;
+export async function api<T>(action: string, opts: { body?: unknown; token?: string | null; timeoutMs?: number; retries?: number } = {}): Promise<T> {
+  const timeoutMs = opts.timeoutMs ?? 10000;
+  const maxRetries = opts.retries ?? 2;
+  const payload = opts.body ? JSON.stringify(opts.body) : undefined;
+  let lastErr: any = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? window.setTimeout(() => ctrl.abort(), timeoutMs) : 0;
+    try {
+      const res = await fetch(`${API}?action=${action}`, {
+        method: opts.body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
+        body: payload,
+        signal: ctrl?.signal,
+      });
+      if (timer) window.clearTimeout(timer);
+      const rawText = await res.text();
+      let data: any = null;
+      try { data = rawText ? JSON.parse(rawText) : null; } catch { data = null; }
+
+      // Retry transient gateway / overload / empty non-JSON responses
+      if ((!data || res.status === 502 || res.status === 503 || res.status === 504 || res.status === 429) && attempt < maxRetries) {
+        await new Promise(r => window.setTimeout(r, 350 * (attempt + 1)));
+        continue;
+      }
+      if (!data) throw Object.assign(new Error('Connection hiccup — please try again'), { status: res.status || 0 });
+      if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: res.status });
+      return data as T;
+    } catch (e: any) {
+      if (timer) window.clearTimeout(timer);
+      const isTransient = e?.name === 'AbortError' || e instanceof TypeError || !e?.status || e.status >= 500 || e.status === 429;
+      lastErr = e?.name === 'AbortError' ? Object.assign(new Error('Request timed out — please try again'), { status: 0 }) : e;
+      if (isTransient && attempt < maxRetries) {
+        await new Promise(r => window.setTimeout(r, 350 * (attempt + 1)));
+        continue;
+      }
+      throw lastErr;
+    }
+  }
+  throw lastErr || new Error('Connection hiccup — please try again');
 }
 
 const LETTERS = ['A', 'B', 'C', 'D'];

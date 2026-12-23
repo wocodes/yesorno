@@ -508,7 +508,7 @@ export function HelpInbox({ token, onRun, isAnswering, flash }: {
       } catch { /* best effort polling */ }
     };
     void load();
-    const t = window.setInterval(load, 2000);
+    const t = window.setInterval(load, 4000);
     return () => { alive = false; window.clearInterval(t); };
   }, [token]);
 

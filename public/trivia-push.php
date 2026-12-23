@@ -64,7 +64,8 @@ function send_vapid_ping($endpoint, $dataDir) {
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => '',
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 5,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 2,
         CURLOPT_HTTPHEADER => [
             'TTL: 86400',
             'Content-Length: 0',
@@ -94,7 +95,8 @@ function send_rank_email($toEmail, $toName, $subject, $bodyText, $dataDir) {
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 3,
             CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $cfg['resend_api_key'], 'Content-Type: application/json'],
             CURLOPT_POSTFIELDS => json_encode(['from' => "$fromName <$from>", 'to' => [$toEmail], 'subject' => $subject, 'html' => $html])
         ]);
