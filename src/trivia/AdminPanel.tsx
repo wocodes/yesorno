@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Wallet, Users, Activity, Play, CheckCircle2, Megaphone, Plus, Pencil, Trash2, Send, Eye, EyeOff, Save, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Wallet, Users, Activity, Play, CheckCircle2, Megaphone, Plus, Pencil, Trash2, Send, Eye, EyeOff, Save, X, Bold, Underline, Italic } from 'lucide-react';
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { PlayerAvatar, PresenceDot } from './Presence';
 import { fmtLastSeen } from './PlayerProfile';
 import { getCountry, isoToFlag } from './countries';
-import { ANNOUNCEMENT_TONE_OPTIONS, AnnouncementCard, announcementTheme, announcementTone, formatAnnouncementDate } from './Announcements';
-import type { AnnouncementTone } from './Announcements';
+import { ANNOUNCEMENT_TONE_OPTIONS, AnnouncementCard, announcementDisplayMode, announcementTheme, announcementTone, formatAnnouncementDate } from './Announcements';
+import type { AnnouncementDisplayMode, AnnouncementTone } from './Announcements';
 
 const API = '/api-trivia.php';
 
@@ -30,7 +30,7 @@ function fmtDur(sec: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
-interface AnnouncementAdminRow { id: number; title: string; body: string; tone: string; isVisible: boolean; pushedAt: number; pushedCount: number; dismissals: number; createdAt: number; updatedAt: number }
+interface AnnouncementAdminRow { id: number; title: string; body: string; tone: string; displayMode?: AnnouncementDisplayMode; isVisible: boolean; pushedAt: number; pushedCount: number; dismissals: number; createdAt: number; updatedAt: number }
 
 async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -57,9 +57,11 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
   const [annTone, setAnnTone] = useState<AnnouncementTone>('aurora');
+  const [annDisplayMode, setAnnDisplayMode] = useState<AnnouncementDisplayMode>('modal');
   const [annVisible, setAnnVisible] = useState(true);
   const [annSendPush, setAnnSendPush] = useState(false);
   const [annBusy, setAnnBusy] = useState(false);
+  const annBodyRef = useRef<HTMLTextAreaElement>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
   const [userTab, setUserTab] = useState<'overview' | 'referrals'>('overview');
@@ -149,6 +151,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
     setAnnTitle('');
     setAnnBody('');
     setAnnTone('aurora');
+    setAnnDisplayMode('modal');
     setAnnVisible(true);
     setAnnSendPush(false);
   };
@@ -163,8 +166,27 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
     setAnnTitle(announcement.title);
     setAnnBody(announcement.body);
     setAnnTone(announcementTone(announcement.tone));
+    setAnnDisplayMode(announcementDisplayMode(announcement.displayMode));
     setAnnVisible(announcement.isVisible);
     setAnnSendPush(false);
+  };
+
+  const wrapAnnFormat = (marker: '**' | '__' | '*', placeholder: string) => {
+    const el = annBodyRef.current;
+    if (!el) {
+      setAnnBody(cur => cur + `${marker}${placeholder}${marker}`);
+      return;
+    }
+    const start = el.selectionStart ?? annBody.length;
+    const end = el.selectionEnd ?? annBody.length;
+    const selected = annBody.slice(start, end) || placeholder;
+    const next = annBody.slice(0, start) + marker + selected + marker + annBody.slice(end);
+    setAnnBody(next);
+    window.requestAnimationFrame(() => {
+      el.focus();
+      const s = start + marker.length;
+      el.setSelectionRange(s, s + selected.length);
+    });
   };
 
   const saveAnnouncement = async () => {
@@ -183,6 +205,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
         title,
         body,
         tone: annTone,
+        displayMode: annDisplayMode,
         isVisible: annVisible,
         sendPush,
       });
@@ -195,6 +218,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       }
       resetAnnouncementForm(false);
       await loadTab('announcements');
+      window.dispatchEvent(new Event('3via:announcements-updated'));
     } catch (e: any) {
       flash(e?.message || 'Could not save announcement');
     }
@@ -209,6 +233,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       await adminApi('admin_announcement_toggle', token, { id: announcement.id, isVisible: nextVisible });
       setAnnouncements(previous => previous.map(item => item.id === announcement.id ? { ...item, isVisible: nextVisible } : item));
       flash(nextVisible ? 'Announcement is visible again' : 'Announcement hidden');
+      window.dispatchEvent(new Event('3via:announcements-updated'));
     } catch (e: any) {
       flash(e?.message || 'Could not update announcement');
     }
@@ -224,6 +249,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       setAnnouncements(previous => previous.filter(item => item.id !== announcement.id));
       if (annEditId === announcement.id) resetAnnouncementForm(false);
       flash('Announcement deleted');
+      window.dispatchEvent(new Event('3via:announcements-updated'));
     } catch (e: any) {
       flash(e?.message || 'Could not delete announcement');
     }
@@ -612,17 +638,76 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                     <div className="mt-1 text-right text-[9px] text-white/30">{annTitle.length}/140</div>
                   </div>
                   <div>
-                    <label htmlFor="ann-body" className="mb-1 block text-[10px] font-black uppercase tracking-[.14em] text-white/45">Message</label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label htmlFor="ann-body" className="block text-[10px] font-black uppercase tracking-[.14em] text-white/45">Message</label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => wrapAnnFormat('**', 'bold text')}
+                          title="Bold (**text**)"
+                          aria-label="Bold"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 active:scale-95 transition"
+                        >
+                          <Bold className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => wrapAnnFormat('__', 'underlined text')}
+                          title="Underline (__text__)"
+                          aria-label="Underline"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 active:scale-95 transition"
+                        >
+                          <Underline className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => wrapAnnFormat('*', 'italic text')}
+                          title="Italic (*text*)"
+                          aria-label="Italic"
+                          className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white hover:bg-white/20 active:scale-95 transition"
+                        >
+                          <Italic className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
                     <textarea
+                      ref={annBodyRef}
                       id="ann-body"
                       value={annBody}
                       onChange={event => setAnnBody(event.target.value)}
                       maxLength={1200}
                       rows={4}
-                      placeholder="Write a clear, friendly message… Supports **bold** and *italic*."
+                      placeholder="Write a clear, friendly message… Supports **bold**, __underline__, and *italic*."
                       className="w-full resize-y rounded-xl border border-white/10 bg-[#0B081E]/80 px-3 py-2.5 text-sm font-medium leading-relaxed text-white placeholder:text-white/25 outline-none focus:border-[#FFC832]/60"
                     />
                     <div className="mt-1 text-right text-[9px] text-white/30">{annBody.length}/1200</div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-black uppercase tracking-[.14em] text-white/45">Display style</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([
+                        ['modal', '✨ Popup modal', 'Default · full focus'],
+                        ['banner', '📌 Home banner', 'Inline on Home'],
+                      ] as const).map(([mode, label, hint]) => {
+                        const selected = annDisplayMode === mode;
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setAnnDisplayMode(mode)}
+                            aria-pressed={selected}
+                            className={`rounded-xl border px-2.5 py-2 text-left transition active:scale-[.98] ${
+                              selected
+                                ? 'border-[#FFC832]/50 bg-[#FFC832]/15 text-white'
+                                : 'border-white/10 bg-white/[0.025] text-white/75 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <span className="block text-[11px] font-extrabold">{label}</span>
+                            <span className="block text-[9px] text-white/45">{hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div>
                     <div className="mb-1.5 text-[10px] font-black uppercase tracking-[.14em] text-white/45">Aurora tone</div>
@@ -668,7 +753,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                         {annVisible ? <Eye className="h-4 w-4 text-emerald-300" /> : <EyeOff className="h-4 w-4 text-white/40" />}
                         <span>
                           <span className="block text-[11px] font-bold text-white">Visible in app</span>
-                          <span className="block text-[9px] text-white/40">Players see it as an aurora popup until dismissed.</span>
+                          <span className="block text-[9px] text-white/40">{annDisplayMode === 'banner' ? 'Players see it as an inline Home banner until dismissed.' : 'Players see it as an aurora popup until dismissed.'}</span>
                         </span>
                       </span>
                       <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${annVisible ? 'bg-emerald-400' : 'bg-white/15'}`}>
@@ -740,6 +825,9 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="truncate text-sm font-black text-white">{announcement.title}</span>
                               <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${announcement.isVisible ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/10 text-white/45'}`}>{announcement.isVisible ? 'Visible' : 'Hidden'}</span>
+                              <span className="rounded-full bg-[#7C5CFF]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#CDBFFF]">
+                                {announcementDisplayMode(announcement.displayMode) === 'banner' ? 'Banner' : 'Popup'}
+                              </span>
                             </div>
                             <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-[11px] leading-relaxed text-white/55">{announcement.body}</p>
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-white/35">

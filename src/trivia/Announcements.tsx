@@ -8,13 +8,19 @@ import type { TUser } from './TriviaApp';
 import { EASE_OUT } from './motion';
 
 export type AnnouncementTone = 'aurora' | 'gold' | 'emerald' | 'coral';
+export type AnnouncementDisplayMode = 'modal' | 'banner';
 
 export interface Announcement {
   id: number;
   title: string;
   body: string;
   tone: string;
+  displayMode?: AnnouncementDisplayMode;
   createdAt: number;
+}
+
+export function announcementDisplayMode(mode?: string): AnnouncementDisplayMode {
+  return mode === 'banner' ? 'banner' : 'modal';
 }
 
 interface ToneTheme {
@@ -123,9 +129,35 @@ export function formatAnnouncementDate(ts: number): string {
   });
 }
 
+function parseInlineMarkup(text: string, keyPrefix: string, depth = 0): ReactNode[] {
+  if (!text || depth > 4) return [text];
+  const nodes: ReactNode[] = [];
+  const regex = /(\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^*]+?)\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const key = `${keyPrefix}-${idx++}`;
+    if (match[2] !== undefined) {
+      nodes.push(<strong key={key} className="font-extrabold text-white">{parseInlineMarkup(match[2], key, depth + 1)}</strong>);
+    } else if (match[3] !== undefined) {
+      nodes.push(<u key={key} className="underline decoration-2 underline-offset-2 text-white">{parseInlineMarkup(match[3], key, depth + 1)}</u>);
+    } else if (match[4] !== undefined) {
+      nodes.push(<em key={key} className="italic text-white/90">{parseInlineMarkup(match[4], key, depth + 1)}</em>);
+    }
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
 function renderAnnouncementBody(text: string): ReactNode[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const pattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*)/g;
   const nodes: ReactNode[] = [];
   lines.forEach((raw, lineIndex) => {
     const line = raw.trim();
@@ -133,18 +165,9 @@ function renderAnnouncementBody(text: string): ReactNode[] {
       nodes.push(<div key={`gap-${lineIndex}`} className="h-1.5" aria-hidden="true" />);
       return;
     }
-    const parts = line.split(pattern).filter(Boolean);
     nodes.push(
       <p key={`line-${lineIndex}`} className="whitespace-pre-wrap">
-        {parts.map((part, partIndex) => {
-          if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__'))) {
-            return <strong key={partIndex} className="font-extrabold text-white">{part.slice(2, -2)}</strong>;
-          }
-          if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-            return <em key={partIndex} className="italic text-white/80">{part.slice(1, -1)}</em>;
-          }
-          return <span key={partIndex}>{part}</span>;
-        })}
+        {parseInlineMarkup(line, `l${lineIndex}`)}
       </p>
     );
   });
@@ -189,7 +212,7 @@ export function AnnouncementCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[30px] border text-white shadow-[0_30px_90px_rgba(2,0,18,.72)] ${className}`}
+      className={`v2-ann-card relative overflow-hidden ${compact ? 'rounded-[24px]' : 'rounded-[30px]'} border text-white ${compact ? 'shadow-[0_14px_38px_rgba(2,0,18,.42)]' : 'shadow-[0_30px_90px_rgba(2,0,18,.72)]'} ${className}`}
       style={{
         borderColor: theme.border,
         background: 'linear-gradient(155deg, #171035 0%, #0D0924 48%, #120B2E 100%)',
@@ -248,10 +271,10 @@ export function AnnouncementCard({
           <div className="min-w-0 flex-1">
             <h2
               id={titleId}
-              className={`${compact ? 'text-[18px]' : 'text-[24px] sm:text-[26px]'} font-extrabold leading-[1.12] tracking-[-.025em] text-white`}
+              className={`${compact ? 'text-[17px]' : 'text-[24px] sm:text-[26px]'} font-extrabold leading-[1.14] tracking-[-.025em] text-white`}
               style={{ fontFamily: "'Bricolage Grotesque', 'Inter', system-ui, sans-serif" }}
             >
-              {announcement.title}
+              {parseInlineMarkup(announcement.title, 'title')}
             </h2>
             {!compact && (
               <div className="mt-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-white/35">
@@ -312,7 +335,7 @@ export function AnnouncementsModal({
     const load = async () => {
       try {
         const response = await api<{ announcements: Announcement[] }>('announcements', { token });
-        if (live) setItems(response.announcements);
+        if (live) setItems((response.announcements || []).filter(a => announcementDisplayMode(a.displayMode) === 'modal'));
       } catch {
         /* Keep the current queue if the network blips. */
       }
@@ -324,11 +347,14 @@ export function AnnouncementsModal({
     const onVisible = () => {
       if (document.visibilityState === 'visible') void load();
     };
+    const onUpdated = () => { void load(); };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('3via:announcements-updated', onUpdated);
     return () => {
       live = false;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('3via:announcements-updated', onUpdated);
     };
   }, [active, token, userId]);
 
@@ -352,6 +378,7 @@ export function AnnouncementsModal({
   const theme = announcementTheme(current.tone);
   const total = dismissedCount + items.length;
   const multi = total > 1;
+  const hasNext = items.length > 1;
 
   return createPortal(
     <AnimatePresence>
@@ -402,19 +429,89 @@ export function AnnouncementsModal({
                 className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[18px] px-5 text-sm font-extrabold transition active:scale-[.99] disabled:opacity-60"
                 style={{ background: theme.buttonBg, color: theme.buttonText, boxShadow: `0 14px 36px ${theme.glowA}` }}
               >
-                {dismissing ? 'Saving…' : multi ? 'Next announcement' : 'Got it'}
-                {!dismissing && (multi ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />)}
+                {dismissing ? 'Saving…' : hasNext ? 'Next announcement' : 'Got it'}
+                {!dismissing && (hasNext ? <ArrowRight className="h-4 w-4" /> : <Check className="h-4 w-4" />)}
               </button>
             }
           />
           {multi && (
             <p className="mt-2 text-center text-[10px] font-semibold text-white/35">
-              Announcement {dismissedCount + 1} of {total} · dismiss to see the next
+              Announcement {dismissedCount + 1} of {total}{hasNext ? ' · dismiss to see the next' : ''}
             </p>
           )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,
     document.body
+  );
+}
+
+export function AnnouncementsBanner({
+  token,
+  user,
+  flash,
+}: {
+  token: string | null;
+  user: TUser | null;
+  flash?: (message: string) => void;
+}) {
+  const [items, setItems] = useState<Announcement[]>([]);
+  const reduced = useReducedMotion();
+  const userId = user?.id ?? null;
+
+  useEffect(() => {
+    if (!token || !userId) {
+      setItems([]);
+      return;
+    }
+    let live = true;
+    const load = async () => {
+      try {
+        const response = await api<{ announcements: Announcement[] }>('announcements', { token });
+        if (live) setItems((response.announcements || []).filter(a => announcementDisplayMode(a.displayMode) === 'banner'));
+      } catch { /* ignore */ }
+    };
+    void load();
+    const onUpdated = () => { void load(); };
+    window.addEventListener('3via:announcements-updated', onUpdated);
+    return () => {
+      live = false;
+      window.removeEventListener('3via:announcements-updated', onUpdated);
+    };
+  }, [token, userId]);
+
+  const dismiss = async (id: number) => {
+    setItems(prev => prev.filter(a => a.id !== id));
+    if (!token) return;
+    try {
+      await api('dismiss_announcement', { token, body: { id } });
+    } catch (e: any) {
+      flash?.(e?.message || 'Could not dismiss announcement');
+    }
+  };
+
+  if (!items.length) return null;
+
+  return (
+    <div className="mb-3 grid gap-2.5">
+      <AnimatePresence initial={false}>
+        {items.map(announcement => (
+          <motion.div
+            key={announcement.id}
+            layout
+            initial={reduced ? false : { opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.18 } }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+          >
+            <AnnouncementCard
+              announcement={announcement}
+              compact
+              onClose={() => void dismiss(announcement.id)}
+            />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
   );
 }

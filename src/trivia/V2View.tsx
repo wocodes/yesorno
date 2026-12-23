@@ -20,6 +20,7 @@ import { AppTour } from './AppTour';
 import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
 import { GoldCoin } from './CoinIcon';
 import { QuestionMedia } from './QuestionMedia';
+import { AnnouncementsBanner } from './Announcements';
 import { getCountry, isNigeria } from './countries';
 
 const CAT_EMOJI: Record<string, string> = {
@@ -375,6 +376,30 @@ html[data-trivia-v2="1"][data-trivia-mode="light"] .bg-slate-900\/95 .text-white
 html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-voucher,
 html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-voucher * {
   color: #140E2E !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card {
+  color: #F7F5FF !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card h3,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card p,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card strong,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card u,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card em {
+  color: #F7F5FF !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card .text-white\/85 {
+  color: rgba(247,245,255,.88) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card .text-white\/50 {
+  color: rgba(247,245,255,.65) !important;
+}
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card h2,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card p,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card strong,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card u,
+html[data-trivia-v2="1"][data-trivia-mode="light"] .v2-ann-card em {
+  color: #F7F5FF !important;
 }
 `;
 
@@ -813,6 +838,7 @@ export default function V2View(P: ViewProps) {
             )}
 
             <LivePulseBar />
+            <AnnouncementsBanner token={token} user={user} flash={flash} />
             {token && ng && <WeeklyPrizeBanner token={token} user={user} />}
             {ng && user.paidAlerts && user.paidAlerts.length > 0 && (
               <div className="mb-3 grid gap-2">

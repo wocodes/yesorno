@@ -180,6 +180,7 @@ CREATE TABLE IF NOT EXISTS trivia_announcements (
     title TEXT NOT NULL,
     body TEXT NOT NULL,
     tone TEXT DEFAULT 'aurora',
+    display_mode TEXT DEFAULT 'modal',
     is_visible INTEGER DEFAULT 1,
     pushed_at INTEGER DEFAULT 0,
     pushed_count INTEGER DEFAULT 0,
@@ -195,6 +196,11 @@ CREATE TABLE IF NOT EXISTS trivia_announcement_dismissals (
 );
 ");
 // Lightweight column migrations
+$annCols = array_column($pdo->query('PRAGMA table_info(trivia_announcements)')->fetchAll(), 'name');
+if (!in_array('display_mode', $annCols)) {
+    try { $pdo->exec("ALTER TABLE trivia_announcements ADD COLUMN display_mode TEXT DEFAULT 'modal'"); }
+    catch (Throwable $e) { /* concurrent migration */ }
+}
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
 foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'hearts_full_at INTEGER DEFAULT 0', 'last_heart_push_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT', 'last_admin_login_notify INTEGER DEFAULT 0',
@@ -1184,6 +1190,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             'title' => (string)$r['title'],
             'body' => (string)$r['body'],
             'tone' => (string)($r['tone'] ?: 'aurora'),
+            'displayMode' => (($r['display_mode'] ?? 'modal') === 'banner') ? 'banner' : 'modal',
             'isVisible' => (int)$r['is_visible'] === 1,
             'pushedAt' => (int)($r['pushed_at'] ?? 0),
             'pushedCount' => (int)($r['pushed_count'] ?? 0),
@@ -1200,6 +1207,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         $msg = trim((string)($b['body'] ?? ''));
         $tone = (string)($b['tone'] ?? 'aurora');
         if (!in_array($tone, ['aurora', 'gold', 'emerald', 'coral'], true)) $tone = 'aurora';
+        $displayMode = (($b['displayMode'] ?? 'modal') === 'banner') ? 'banner' : 'modal';
         $isVis = array_key_exists('isVisible', $b) ? (!empty($b['isVisible']) ? 1 : 0) : 1;
         $sendPush = !empty($b['sendPush']);
         if ($title === '' || $msg === '') fail('Title and message are required');
@@ -1209,11 +1217,11 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         if ($msgLen > 1200) fail('Message is too long (max 1200 chars)');
         $now = time();
         if ($id > 0) {
-            $st = $pdo->prepare('UPDATE trivia_announcements SET title=?, body=?, tone=?, is_visible=?, updated_at=? WHERE id=?');
-            $st->execute([$title, $msg, $tone, $isVis, $now, $id]);
+            $st = $pdo->prepare('UPDATE trivia_announcements SET title=?, body=?, tone=?, display_mode=?, is_visible=?, updated_at=? WHERE id=?');
+            $st->execute([$title, $msg, $tone, $displayMode, $isVis, $now, $id]);
         } else {
-            $st = $pdo->prepare('INSERT INTO trivia_announcements (title, body, tone, is_visible, created_at, updated_at) VALUES (?,?,?,?,?,?)');
-            $st->execute([$title, $msg, $tone, $isVis, $now, $now]);
+            $st = $pdo->prepare('INSERT INTO trivia_announcements (title, body, tone, display_mode, is_visible, created_at, updated_at) VALUES (?,?,?,?,?,?,?)');
+            $st->execute([$title, $msg, $tone, $displayMode, $isVis, $now, $now]);
             $id = (int)$pdo->lastInsertId();
         }
         $pushed = 0;
@@ -2013,7 +2021,7 @@ if ($action === 'set_preferences') {
 }
 
 if ($action === 'announcements') {
-    $st = $pdo->prepare("SELECT a.id, a.title, a.body, a.tone, a.created_at
+    $st = $pdo->prepare("SELECT a.id, a.title, a.body, a.tone, a.display_mode, a.created_at
         FROM trivia_announcements a
         LEFT JOIN trivia_announcement_dismissals d ON d.announcement_id=a.id AND d.user_id=?
         WHERE a.is_visible=1 AND d.announcement_id IS NULL
@@ -2025,6 +2033,7 @@ if ($action === 'announcements') {
         'title' => (string)$r['title'],
         'body' => (string)$r['body'],
         'tone' => (string)($r['tone'] ?: 'aurora'),
+        'displayMode' => (($r['display_mode'] ?? 'modal') === 'banner') ? 'banner' : 'modal',
         'createdAt' => (int)$r['created_at'],
     ], $st->fetchAll());
     out(['announcements' => $rows]);
