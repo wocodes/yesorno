@@ -466,10 +466,7 @@ export default function V2View(P: ViewProps) {
   const [dismissedNotify, setDismissedNotify] = useState(() => localStorage.getItem('3via_notify_prompt_dismissed') === '1');
   const confettiFor = useRef<typeof result>(null);
   const prevBestRef = useRef<number>(user?.bestLevel ?? 0);
-  const calcReadyNaira = (c: number) => (c >= 2000 ? Math.floor(c / 1000) * 100 : 0);
-  const prevNairaRef = useRef<number>(calcReadyNaira(user?.coins ?? 0));
   const [newBestHit, setNewBestHit] = useState(false);
-  const [airtimeUnlocked, setAirtimeUnlocked] = useState(false);
   const [stageModal, setStageModal] = useState<number | null>(null);
   const [enjoyOpen, setEnjoyOpen] = useState(false);
   const sessionCorrectRef = useRef(0);
@@ -539,9 +536,7 @@ export default function V2View(P: ViewProps) {
   useEffect(() => {
     if (!result && user) {
       prevBestRef.current = user.bestLevel;
-      prevNairaRef.current = calcReadyNaira(user.coins);
       setNewBestHit(false);
-      setAirtimeUnlocked(false);
       setLockingIdx(null);
     }
   }, [result, user, q?.id, q?.text]);
@@ -571,9 +566,7 @@ export default function V2View(P: ViewProps) {
     setLockingIdx(null);
     if (result.correct) {
       const hitBest = (result.state.user.bestLevel > prevBestRef.current) && prevBestRef.current > 0;
-      const hitNaira = false;
       setNewBestHit(hitBest);
-      setAirtimeUnlocked(hitNaira);
       setCoinBurst({ id: Date.now(), earned: result.earned });
       const clearedStage = run && (run.level % 5 === 0 || result.champion) ? stageOf(run.level) : null;
       if (clearedStage) {
@@ -590,11 +583,10 @@ export default function V2View(P: ViewProps) {
         navigator.vibrate?.(meta.grand ? [40, 30, 50, 30, 90] : [30, 30, 60]);
       } else {
         playComboCorrect(result.combo ?? 1);
-        if (hitNaira) speakHost('airtime_ready');
-        else if (hitBest) speakHost('new_best');
+        if (hitBest) speakHost('new_best');
         else speakPraise(result.combo ?? 1, run?.level ?? 1);
-        confetti({ particleCount: hitBest || hitNaira ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
-        navigator.vibrate?.(hitBest || hitNaira ? [30, 30, 50] : 30);
+        confetti({ particleCount: hitBest ? 160 : 55, spread: hitBest ? 110 : 65, origin: { y: 0.7 }, colors: ['#FFC832', '#2EE6A6', '#7C5CFF', '#FF7A59'] });
+        navigator.vibrate?.(hitBest ? [30, 30, 50] : 30);
         sessionCorrectRef.current += 1;
         if (sessionCorrectRef.current === 4 && shouldShowEnjoyingModal()) {
           window.setTimeout(() => setEnjoyOpen(true), 650);
@@ -1147,10 +1139,9 @@ export default function V2View(P: ViewProps) {
               <div className="flex-1 flex flex-col pt-6 v2-pop">
                 <div className="text-center">
                   <div className="v2-font-disp inline-flex items-center justify-center gap-2 text-[30px] font-extrabold text-[#2EE6A6]"><CheckCircle2 className="w-7 h-7" />{praiseFor(result.combo ?? 1, run.level)} +{result.earned}</div>
-                  {(newBestHit || airtimeUnlocked) && (
+                  {newBestHit && (
                     <div className="mt-2 flex justify-center gap-2 flex-wrap">
-                      {newBestHit && <span className="px-3 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/40 text-[#FFC832] text-xs font-extrabold">🏆 New Personal Best · Level {result.state.user.bestLevel}!</span>}
-                      {airtimeUnlocked && <span className="px-3 py-1 rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-xs font-extrabold">🎉 +₦100 Airtime Unlocked!</span>}
+                      <span className="px-3 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/40 text-[#FFC832] text-xs font-extrabold">🏆 New Personal Best · Level {result.state.user.bestLevel}!</span>
                     </div>
                   )}
                   {result.champion && (

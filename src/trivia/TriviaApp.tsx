@@ -789,7 +789,7 @@ function ClassicView(P: ViewProps) {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button onClick={() => setPanel('invite')} className="min-h-[44px] px-2.5 rounded-full bg-white/10 text-sm" aria-label="Invite friends">🎁</button>
             <button onClick={openLeaders} className="min-h-[44px] px-2.5 rounded-full bg-white/10 text-sm">🏆</button>
-            <button onClick={() => setPanel('redeem')} className="min-h-[44px] px-2.5 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">🪙 {user.coins}</button>
+            <button onClick={openLeaders} className="min-h-[44px] px-2.5 rounded-full bg-amber-400 text-slate-900 font-bold text-sm">⭐ {(user.totalPoints ?? user.coins).toLocaleString()}</button>
             <NotificationBell
               token={token}
               user={user}
@@ -836,11 +836,10 @@ function ClassicView(P: ViewProps) {
             <div className="mt-4 grid grid-cols-3 gap-3 text-center">
               <Stat label="Best level" value={`${user.bestLevel}/15`} />
               <Stat label="Correct" value={String(user.totalCorrect)} />
-              <Stat label="Coins" value={String(user.coins)} />
+              <Stat label="Points" value={(user.totalPoints ?? user.coins).toLocaleString()} />
               <Stat label="Day streak" value={`🔥${user.streak}`} />
               <Stat label="Invited" value={String(user.referrals)} />
             </div>
-            <AirtimeProgress coins={user.coins} className="mt-4" />
             <button disabled={busy} onClick={start} className="mt-8 w-full min-h-[56px] rounded-2xl bg-amber-400 text-slate-900 text-xl font-black active:scale-95 transition disabled:opacity-50">
               {busy ? 'Loading…' : 'Play'}
             </button>
@@ -858,7 +857,7 @@ function ClassicView(P: ViewProps) {
               </span>
               <span className="text-xs font-bold text-amber-300">View →</span>
             </button>
-            <p className="mt-4 text-xs text-white/50">Wrong answer ends the run — your next run restarts from your last checkpoint (levels 5 and 10). Coins you earn are always yours.</p>
+            <p className="mt-4 text-xs text-white/50">Wrong answer ends the run — your next run restarts from your last checkpoint (levels 5 and 10). Points you earn are always yours.</p>
           </section>
         )}
 
@@ -874,7 +873,7 @@ function ClassicView(P: ViewProps) {
             {(run!.combo ?? 0) >= 2 && (
               <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-orange-400/35 bg-orange-500/15 px-3 py-1 text-xs font-black text-orange-200">
                 🔥 {run!.combo} in a row
-                <span className="font-bold text-orange-300/80">{(run!.combo ?? 0) >= 3 ? '· +10 bonus active' : '· 1 more for +10'}</span>
+                <span className="font-bold text-orange-300/80">{(run!.combo ?? 0) >= 3 ? '· +5 bonus active' : '· 1 more for +5'}</span>
               </div>
             )}
             {(run!.nextMult ?? 0) >= 2 && (
@@ -917,14 +916,14 @@ function ClassicView(P: ViewProps) {
 
                 {!result ? (
                   <div className="mt-5 grid grid-cols-3 gap-2">
-                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">✂️ 50:50<div className="text-amber-300">🪙30</div></button>
-                    <button disabled={busy || !!run?.help || run?.paused} onClick={openAskFriend} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">👥 Ask<div className="text-amber-300">{run?.helpUsed ? '🪙10' : 'FREE'}</div></button>
-                    <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">⏭️ Skip<div className="text-amber-300">🪙60</div></button>
+                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => lifeline('fifty')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">✂️ 50:50<div className="text-amber-300">⭐30</div></button>
+                    <button disabled={busy || !!run?.help || run?.paused} onClick={openAskFriend} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">👥 Ask<div className="text-amber-300">{run?.helpUsed ? '⭐10' : 'FREE'}</div></button>
+                    <button disabled={busy} onClick={() => lifeline('skip')} className="min-h-[48px] rounded-xl bg-white/10 text-xs disabled:opacity-40">⏭️ Skip<div className="text-amber-300">⭐60</div></button>
                   </div>
                 ) : (
                   <div className="mt-5 text-center" ref={resultRef}>
                     <p className="text-lg font-bold">
-                      {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" coins" /></> : result.timedOut ? "Time's up!" : 'Wrong answer'}
+                      {result.correct ? <>Correct! <AnimatedNumber value={result.earned} prefix="+" suffix=" pts" /></> : result.timedOut ? "Time's up!" : 'Wrong answer'}
                     </p>
                     {result.champion && <ChampionBanner repeat={!!result.championRepeat} />}
                     {result.correct && ((result.speedBonus ?? 0) > 0 || (result.comboBonus ?? 0) > 0 || (result.doubleBonus ?? 0) > 0) && (
@@ -935,7 +934,6 @@ function ClassicView(P: ViewProps) {
                       </div>
                     )}
                     {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
-                    <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
                     {result.state.checkpoint && (
                       <CheckpointCard
                         checkpoint={result.state.checkpoint}

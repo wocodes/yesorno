@@ -1027,7 +1027,7 @@ function award_checkpoint_chest($pdo, $uid, $level, &$run) {
         $amount = random_int(25, 75);
         credit($pdo, $uid, $amount, 'chest_L' . (int)$level);
         $run['run_chest_coins'] = (int)($run['run_chest_coins'] ?? 0) + $amount;
-        return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' coins'];
+        return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' pts'];
     }
     if ($roll <= 80) {
         $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]);
@@ -1043,7 +1043,7 @@ function award_checkpoint_chest($pdo, $uid, $level, &$run) {
     $amount = 50;
     credit($pdo, $uid, $amount, 'chest_L' . (int)$level);
     $run['run_chest_coins'] = (int)($run['run_chest_coins'] ?? 0) + $amount;
-    return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' coins'];
+    return ['type' => 'coins', 'amount' => $amount, 'label' => '+' . $amount . ' pts'];
 }
 function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS : ($level <= 20 ? 25 : ($level <= 25 ? 20 : 15)); }
 function reward_for($level) {
@@ -2144,9 +2144,9 @@ if ($action === 'nudge_player') {
     } else {
         $senderShort = short_player_name($user['name'] ?? 'A player');
         $variants = [
-            ["👋 {$senderShort} nudged you!", 'Hop back into 3VIA-GO — the leaderboard is heating up and coins are waiting! 🔥'],
-            ["👋 {$senderShort} is calling you back!", "Don't lose your spot on 3VIA-GO! Come answer a few questions & stack coins."],
-            ["⚡ {$senderShort} nudged you on 3VIA-GO!", "Come back and play — your next airtime reward won't win itself! 📱"],
+            ["👋 {$senderShort} nudged you!", 'Hop back into 3VIA-GO — the leaderboard is heating up and fresh points are waiting! 🔥'],
+            ["👋 {$senderShort} is calling you back!", "Don't lose your spot on 3VIA-GO! Come answer a few questions & stack points."],
+            ["⚡ {$senderShort} nudged you on 3VIA-GO!", "Come back and play — your leaderboard rank won't defend itself! 🏆"],
         ];
         [$title, $msg] = $variants[$now % count($variants)];
     }

@@ -342,7 +342,7 @@ export function ReturnNudge({ token, user, enabled, onDismiss, onEnableAlerts, o
             <>
               <p className="text-[11px] leading-relaxed text-white/65">
                 <span className="font-black text-amber-300">🔔 Don't miss the next one.</span>{' '}
-                Turn on push alerts for rank drops, friend requests, and airtime updates.
+                Turn on push alerts for rank drops, friend requests, and duel invites.
               </p>
               <button
                 type="button"

@@ -226,7 +226,7 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
           <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">
             {busy ? 'Submitting…' : status === 'rejected' ? `Resubmit ${money(info.naira || 0)} claim` : `Claim ${money(info.naira || 0)} airtime`}
           </button>
-          <p className="text-center text-[10px] leading-relaxed text-white/40">Weekly prizes are separate from your coin balance. Your airtime is sent after review.</p>
+          <p className="text-center text-[10px] leading-relaxed text-white/40">Weekly prizes are separate from your points balance. Your airtime is sent after review.</p>
         </div>
       ) : (
         <div className="mt-4 grid gap-3">

@@ -115,7 +115,7 @@ class _ThreeViaShellState extends State<ThreeViaShell>
                 _hasError = true;
                 _initialLoaded = true;
                 _errorMessage = error.description.isNotEmpty
-                    ? 'Unable to reach 3VIA (${error.description}).'
+                    ? 'Unable to reach 3VIA-GO (${error.description}).'
                     : 'Please check your internet connection and try again.';
               });
             }
@@ -294,7 +294,7 @@ class _ThreeViaShellState extends State<ThreeViaShell>
           ..hideCurrentSnackBar()
           ..showSnackBar(
             const SnackBar(
-              content: Text('Press back again to exit 3VIA'),
+              content: Text('Press back again to exit 3VIA-GO'),
               duration: Duration(seconds: 2),
               behavior: SnackBarBehavior.floating,
             ),
