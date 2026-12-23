@@ -481,7 +481,9 @@ export default function TriviaApp() {
       <LiveDuelIncoming
         token={token}
         countryCode={user?.countryCode}
-        busyPlaying={Boolean(q || dailyOpen || panel === 'duel' || panel === 'challenge')}
+        isMidRun={Boolean((run && run.status === 'active' && !runOver) || dailyOpen)}
+        inDuel={panel === 'duel'}
+        onRun={applyRun}
         onAccept={code => { setLiveDuelCode(code); setPanel('duel'); }}
         flash={flash}
       />

@@ -33,7 +33,7 @@ export interface LiveDuelPlayer {
 
 export interface LiveDuelState {
   code: string;
-  status: 'pending' | 'active' | 'completed' | 'declined' | 'cancelled' | 'expired';
+  status: 'pending' | 'accepted_waiting' | 'active' | 'completed' | 'declined' | 'cancelled' | 'expired';
   category: string;
   level: number;
   prizeCoins: number;
@@ -262,10 +262,11 @@ export function LiveDuelArena({
     );
   }
 
-  // 1. WAITING ROOM (PENDING ACCEPTANCE)
-  if (state.status === 'pending') {
+  // 1. WAITING ROOM (PENDING ACCEPTANCE OR ACCEPTED-AWAITING OPPONENT)
+  if (state.status === 'pending' || state.status === 'accepted_waiting') {
+    const accepted = state.status === 'accepted_waiting';
     return (
-      <Sheet title="⚔️ Waiting for Opponent" onClose={onClose}>
+      <Sheet title={accepted ? '⚔️ Opponent Accepted!' : '⚔️ Waiting for Opponent'} onClose={onClose}>
         <style>{DUEL_CSS}</style>
         <div className="grid gap-4 text-center">
           <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] p-4 text-[#140E2E] shadow-lg shadow-amber-500/20">
@@ -290,19 +291,36 @@ export function LiveDuelArena({
               </div>
 
               <div className="flex flex-col items-center gap-1.5 w-24">
-                <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online={state.opponent.online} className="w-14 h-14 ring-2 ring-[#FFC832]/60" />
+                <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online={state.opponent.online} className={`w-14 h-14 ring-2 ${accepted ? 'ring-[#2EE6A6]' : 'ring-[#FFC832]/60'}`} />
                 <span className="text-xs font-extrabold truncate max-w-full">{state.opponent.name}</span>
                 {state.opponent.state && <span className="text-[10px] text-[#A69FC9] -mt-1">{state.opponent.state}</span>}
-                <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-bold animate-pulse">Connecting…</span>
+                {accepted ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#2EE6A6]/20 text-[#2EE6A6] text-[10px] font-extrabold">Accepted ✓</span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[10px] font-bold animate-pulse">Connecting…</span>
+                )}
               </div>
             </div>
 
-            <p className="mt-5 text-xs text-[#A69FC9] leading-relaxed">
-              The battle starts the second <b className="text-white">{state.opponent.name}</b> accepts your challenge!
-            </p>
-            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-[#DDD7FA]">
-              <Clock className="w-3.5 h-3.5 text-[#FFC832]" /> Invite expires in {state.expiresIn}s
-            </div>
+            {accepted ? (
+              <>
+                <p className="mt-5 text-xs text-[#DDD7FA] leading-relaxed">
+                  ✅ <b className="text-[#2EE6A6]">{state.opponent.name}</b> accepted your duel! They’re finishing their current run — the battle starts automatically the moment they’re done.
+                </p>
+                <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2EE6A6]/15 border border-[#2EE6A6]/35 text-[11px] font-bold text-[#2EE6A6]">
+                  ⏳ Awaiting opponent to finish run…
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-5 text-xs text-[#A69FC9] leading-relaxed">
+                  The battle starts the second <b className="text-white">{state.opponent.name}</b> accepts your challenge!
+                </p>
+                <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-[#DDD7FA]">
+                  <Clock className="w-3.5 h-3.5 text-[#FFC832]" /> Invite expires in {state.expiresIn}s
+                </div>
+              </>
+            )}
           </div>
 
           <button
@@ -310,7 +328,7 @@ export function LiveDuelArena({
             onClick={cancelInvite}
             className="min-h-[46px] rounded-[16px] bg-white/10 hover:bg-white/15 text-xs font-bold text-white/80 active:scale-95 transition"
           >
-            Cancel Invite
+            {accepted ? 'Cancel Duel' : 'Cancel Invite'}
           </button>
         </div>
       </Sheet>

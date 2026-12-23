@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Swords, Sparkles, Clock, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Swords, Sparkles, Clock } from 'lucide-react';
 import { api } from './TriviaApp';
+import type { RunState } from './TriviaApp';
 import { CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play } from './sound';
@@ -24,6 +25,19 @@ export interface IncomingDuelInvite {
   };
 }
 
+export interface QueuedDuel {
+  code: string;
+  category: string;
+  level: number;
+  prizeCoins: number;
+  challenger: {
+    id: string;
+    name: string;
+    avatar: string;
+    online: boolean;
+  };
+}
+
 const INVITE_CSS = `
 @keyframes duel-inv-glow { 0%, 100% { box-shadow: 0 0 0 2px rgba(255,200,50,.5), 0 20px 60px rgba(124,92,255,.45); } 50% { box-shadow: 0 0 0 4px rgba(255,200,50,.9), 0 24px 72px rgba(255,166,46,.55); } }
 @keyframes duel-swords-bounce { 0%, 100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.14) rotate(6deg); } }
@@ -34,66 +48,117 @@ const INVITE_CSS = `
 export function LiveDuelIncoming({
   token,
   countryCode,
-  busyPlaying,
+  isMidRun,
+  inDuel,
+  onRun,
   onAccept,
   flash,
 }: {
   token: string | null;
   countryCode?: string;
-  busyPlaying: boolean;
+  isMidRun: boolean;
+  inDuel?: boolean;
+  onRun?: (s: RunState) => void;
   onAccept: (code: string) => void;
   flash: (m: string) => void;
 }) {
   const ng = isNigeria(countryCode);
   const [invite, setInvite] = useState<IncomingDuelInvite | null>(null);
+  const [queued, setQueued] = useState<QueuedDuel | null>(null);
   const [dismissedCode, setDismissedCode] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const alertedCodeRef = useRef<string>('');
+  const hadInviteRef = useRef(false);
+  const wasMidRunRef = useRef(isMidRun);
+  const startingQueuedRef = useRef(false);
+  const onRunRef = useRef(onRun);
+  onRunRef.current = onRun;
 
   useEffect(() => {
-    if (!token) { setInvite(null); return; }
+    if (!token) { setInvite(null); setQueued(null); hadInviteRef.current = false; return; }
     let alive = true;
     const poll = () => {
       if (document.visibilityState !== 'visible') return;
-      void api<{ incoming: IncomingDuelInvite | null }>('live_duel_incoming', { token })
+      void api<{ incoming: IncomingDuelInvite | null; queued?: QueuedDuel | null; run?: RunState | null }>('live_duel_incoming', { token })
         .then(r => {
           if (!alive) return;
-          const inc = r.incoming;
-          if (!inc || inc.code === dismissedCode) {
-            setInvite(null);
-            return;
-          }
+          const inc = r.incoming && r.incoming.code !== dismissedCode ? r.incoming : null;
           setInvite(inc);
-          if (alertedCodeRef.current !== inc.code) {
+          setQueued(r.queued || null);
+          // Sync target's run whenever an invite arrives (auto-pause) or expires (auto-resume)
+          if (r.run && (inc || hadInviteRef.current)) {
+            onRunRef.current?.(r.run);
+          }
+          hadInviteRef.current = Boolean(inc);
+          if (inc && alertedCodeRef.current !== inc.code) {
             alertedCodeRef.current = inc.code;
-            if (!busyPlaying) {
-              play('start');
-              speakHost('duel_incoming');
-              navigator.vibrate?.([35, 45, 35]);
-            } else {
-              play('coin');
-              navigator.vibrate?.(18);
-            }
+            play('start');
+            speakHost('duel_incoming');
+            navigator.vibrate?.([35, 45, 35]);
           }
         })
         .catch(() => undefined);
     };
     poll();
-    const t = window.setInterval(poll, 3500);
+    const t = window.setInterval(poll, 2500);
     return () => { alive = false; clearInterval(t); };
-  }, [token, dismissedCode, busyPlaying]);
+  }, [token, dismissedCode]);
 
-  if (!invite || !token) return null;
-
-  const accept = async () => {
-    if (busy) return;
+  const enterQueuedDuel = useCallback(async (q: QueuedDuel) => {
+    if (!token || startingQueuedRef.current) return;
+    startingQueuedRef.current = true;
     setBusy(true);
     try {
-      await api('live_duel_respond', { token, body: { code: invite.code, action: 'accept' } });
+      const r = await api<{ run?: RunState | null }>('live_duel_respond', {
+        token,
+        body: { code: q.code, action: 'start' },
+      });
+      if (r.run) onRunRef.current?.(r.run);
+      setQueued(null);
+      onAccept(q.code);
+    } catch (e: any) {
+      flash(e?.message || 'Duel is no longer available');
+      setQueued(null);
+    }
+    setBusy(false);
+    startingQueuedRef.current = false;
+  }, [token, onAccept, flash]);
+
+  // Auto-launch the queued duel the moment the player finishes/ends their current run!
+  useEffect(() => {
+    const justFinishedRun = wasMidRunRef.current && !isMidRun;
+    wasMidRunRef.current = isMidRun;
+    if (queued && !inDuel && (justFinishedRun || !isMidRun)) {
+      void enterQueuedDuel(queued);
+    }
+  }, [queued, isMidRun, inDuel, enterQueuedDuel]);
+
+  const accept = async () => {
+    if (!invite || !token || busy) return;
+    setBusy(true);
+    try {
+      const defer = isMidRun;
+      const r = await api<{ run?: RunState | null }>('live_duel_respond', {
+        token,
+        body: { code: invite.code, action: 'accept', defer },
+      });
+      if (r.run) onRunRef.current?.(r.run);
       const code = invite.code;
       setDismissedCode(code);
-      setInvite(null);
-      onAccept(code);
+      if (defer) {
+        setQueued({
+          code: invite.code,
+          category: invite.category,
+          level: invite.level,
+          prizeCoins: invite.prizeCoins,
+          challenger: invite.challenger,
+        });
+        setInvite(null);
+        flash(`⚔️ Duel accepted! Finish your run — battle with ${invite.challenger.name} starts right after.`);
+      } else {
+        setInvite(null);
+        onAccept(code);
+      }
     } catch (e: any) {
       flash(e.message || 'Duel invite expired');
       setDismissedCode(invite.code);
@@ -103,52 +168,50 @@ export function LiveDuelIncoming({
   };
 
   const decline = async () => {
-    if (busy) return;
+    if (!invite || !token || busy) return;
     setBusy(true);
     try {
-      await api('live_duel_respond', { token, body: { code: invite.code, action: 'decline' } });
+      const r = await api<{ run?: RunState | null }>('live_duel_respond', {
+        token,
+        body: { code: invite.code, action: 'decline' },
+      });
+      if (r.run) onRunRef.current?.(r.run);
     } catch { /* ignore */ }
     setDismissedCode(invite.code);
     setInvite(null);
     setBusy(false);
   };
 
-  // SUBTLE NON-INTERRUPTING BANNER when player is busy in a round/challenge
-  if (busyPlaying) {
+  // Compact floating pill while player is finishing their run with an accepted duel queued
+  if (!invite && queued && isMidRun && !inDuel) {
     return (
       <div className="fixed top-3 inset-x-3 z-[65] max-w-md mx-auto v2-pop">
-        <div className="flex items-center gap-2.5 rounded-2xl bg-[#140E2E]/95 backdrop-blur-xl border border-[#FFC832]/50 px-3 py-2 shadow-2xl">
-          <PlayerAvatar src={invite.challenger.avatar} name={invite.challenger.name} online className="w-8 h-8 shrink-0 ring-2 ring-[#FFC832]" />
+        <div className="flex items-center gap-2.5 rounded-2xl bg-[#140E2E]/95 backdrop-blur-xl border border-[#2EE6A6]/55 px-3 py-2 shadow-2xl shadow-emerald-500/15">
+          <PlayerAvatar src={queued.challenger.avatar} name={queued.challenger.name} online className="w-8 h-8 shrink-0 ring-2 ring-[#2EE6A6]" />
           <div className="min-w-0 flex-1 text-left">
-            <div className="text-xs font-extrabold text-white truncate">
-              ⚔️ {invite.challenger.name} wants to duel!
+            <div className="text-xs font-extrabold text-[#2EE6A6] truncate">
+              ⚔️ Duel vs {queued.challenger.name} queued
             </div>
-            <div className="text-[10px] font-bold text-[#FFC832] truncate">
-              {invite.category} · {ng ? `🪙${invite.prizeCoins}` : `⭐${invite.prizeCoins} pts`}{invite.playingAs ? ` · As ${invite.playingAs.name}` : ''}
+            <div className="text-[10px] font-semibold text-white/70 truncate">
+              Auto-starts when your run ends
             </div>
           </div>
           <button
             type="button"
             disabled={busy}
-            onClick={accept}
-            className="shrink-0 px-2.5 py-1.5 rounded-xl bg-[#FFC832] text-[#140E2E] text-[11px] font-extrabold active:scale-95 transition"
+            onClick={() => void enterQueuedDuel(queued)}
+            className="shrink-0 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2EE6A6] to-[#10B981] text-[#09061A] text-[11px] font-extrabold active:scale-95 transition disabled:opacity-50"
           >
-            Accept
-          </button>
-          <button
-            type="button"
-            onClick={() => setDismissedCode(invite.code)}
-            aria-label="Dismiss duel notification"
-            className="p-1 text-white/50 hover:text-white"
-          >
-            <X className="w-4 h-4" />
+            Enter Now ▶
           </button>
         </div>
       </div>
     );
   }
 
-  // VERY OBVIOUS, EXCITING FULL-ATTENTION AURORA BATTLE MODAL when idle
+  if (!invite || !token) return null;
+
+  // FULL AURORA MODAL OVERLAY (even when mid-question — question timer is auto-paused!)
   return (
     <div className="fixed inset-0 z-[85] bg-black/75 backdrop-blur-md grid place-items-center p-4">
       <style>{INVITE_CSS}</style>
@@ -160,8 +223,15 @@ export function LiveDuelIncoming({
       >
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(280px_180px_at_50%_0%,rgba(124,92,255,.35),transparent_70%)]" />
         <div className="relative z-10 grid gap-4">
-          <div className="mx-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832] text-[11px] font-extrabold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5" /> Live Duel Challenge!
+          <div className="mx-auto flex flex-col items-center gap-1.5">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832] text-[11px] font-extrabold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" /> Live Duel Challenge!
+            </div>
+            {isMidRun && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#7C5CFF]/25 border border-[#B8A6FF]/35 text-[10px] font-bold text-[#DDD7FA]">
+                ⏸ Your question timer is paused
+              </span>
+            )}
           </div>
 
           <div className="relative mx-auto">
@@ -201,9 +271,14 @@ export function LiveDuelIncoming({
               type="button"
               disabled={busy}
               onClick={accept}
-              className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#2EE6A6] to-[#10B981] text-[#09061A] font-extrabold text-base shadow-lg shadow-emerald-500/25 active:scale-95 transition inline-flex items-center justify-center gap-2"
+              className="min-h-[54px] rounded-[18px] bg-gradient-to-r from-[#2EE6A6] to-[#10B981] text-[#09061A] font-extrabold text-sm shadow-lg shadow-emerald-500/25 active:scale-95 transition inline-flex items-center justify-center gap-2 px-4"
             >
-              <Swords className="w-5 h-5" /> {busy ? 'Joining…' : 'Accept & Battle!'}
+              <Swords className="w-5 h-5 shrink-0" />
+              {busy
+                ? 'Joining…'
+                : isMidRun
+                  ? 'Accept & Finish My Run First'
+                  : 'Accept & Battle!'}
             </button>
             <button
               type="button"
@@ -211,7 +286,7 @@ export function LiveDuelIncoming({
               onClick={decline}
               className="min-h-[42px] rounded-[14px] bg-white/10 hover:bg-white/15 text-xs font-bold text-white/75 active:scale-95 transition"
             >
-              Decline
+              {isMidRun ? 'Decline & Resume Question' : 'Decline'}
             </button>
           </div>
         </div>

@@ -262,7 +262,7 @@ $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tc_target ON trivia_challenges(target
 $racols = array_column($pdo->query('PRAGMA table_info(rank_alerts)')->fetchAll(), 'name');
 if (!in_array('kind', $racols)) $pdo->exec("ALTER TABLE rank_alerts ADD COLUMN kind TEXT DEFAULT 'rank'");
 $ldcols = array_column($pdo->query('PRAGMA table_info(live_duels)')->fetchAll(), 'name');
-foreach (['is_random INTEGER DEFAULT 0', 'bot_mode INTEGER DEFAULT 0', "persona_name TEXT DEFAULT ''", "persona_avatar TEXT DEFAULT ''", "persona_state TEXT DEFAULT ''"] as $def) {
+foreach (['is_random INTEGER DEFAULT 0', 'bot_mode INTEGER DEFAULT 0', "persona_name TEXT DEFAULT ''", "persona_avatar TEXT DEFAULT ''", "persona_state TEXT DEFAULT ''", 'target_run_id INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $ldcols)) {
         try { $pdo->exec("ALTER TABLE live_duels ADD COLUMN $def"); }
         catch (Throwable $e) { /* concurrent migration */ }
@@ -2701,7 +2701,13 @@ if ($action === 'live_duel_invite') {
 
 if ($action === 'live_duel_incoming') {
     $now = time();
-    $pdo->prepare("UPDATE live_duels SET status='expired' WHERE status='pending' AND is_random=0 AND created_at<?")->execute([$now - LIVE_DUEL_INVITE_TTL]);
+    // Expire stale pending invites & resume any runs they had paused
+    $expDuels = $pdo->prepare("SELECT code, target_run_id FROM live_duels WHERE status='pending' AND is_random=0 AND created_at<?");
+    $expDuels->execute([$now - LIVE_DUEL_INVITE_TTL]);
+    foreach ($expDuels->fetchAll() as $ed) {
+        $pdo->prepare("UPDATE live_duels SET status='expired' WHERE code=? AND status='pending'")->execute([(string)$ed['code']]);
+        if (!empty($ed['target_run_id'])) resume_run_timer($pdo, (int)$ed['target_run_id'], $now);
+    }
     $st = $pdo->prepare("SELECT d.*, u.name AS creator_name, u.avatar AS creator_avatar, u.last_seen AS creator_last_seen
         FROM live_duels d LEFT JOIN trivia_users u ON u.id=d.creator_id
         WHERE d.target_id=? AND d.status='pending' ORDER BY d.created_at DESC LIMIT 1");
@@ -2709,12 +2715,22 @@ if ($action === 'live_duel_incoming') {
     $inv = $st->fetch();
     if ($inv && (int)($inv['is_random'] ?? 0) === 1 && ($now - (int)$inv['created_at']) >= LIVE_DUEL_RANDOM_BOT_SEC) {
         live_duel_sync($pdo, (string)$inv['code']);
+        if (!empty($inv['target_run_id'])) resume_run_timer($pdo, (int)$inv['target_run_id'], $now);
         $inv = null;
     }
+    $targetRun = active_run($pdo, $uid);
     $incoming = null;
     if ($inv) {
         $isRnd = (int)($inv['is_random'] ?? 0) === 1;
         $ttl = $isRnd ? LIVE_DUEL_RANDOM_BOT_SEC : LIVE_DUEL_INVITE_TTL;
+        $expiresIn = max(0, ((int)$inv['created_at'] + $ttl) - $now);
+        // Auto-pause target's active question timer while the incoming duel modal is on screen!
+        if ($targetRun && empty($inv['target_run_id']) && $expiresIn > 0) {
+            if (pause_run_timer($pdo, (int)$targetRun['id'], max(5, $expiresIn), $now)) {
+                $pdo->prepare('UPDATE live_duels SET target_run_id=? WHERE code=?')->execute([(int)$targetRun['id'], (string)$inv['code']]);
+                $targetRun = active_run($pdo, $uid);
+            }
+        }
         $incoming = [
             'code' => (string)$inv['code'],
             'category' => (string)$inv['category'],
@@ -2726,7 +2742,7 @@ if ($action === 'live_duel_incoming') {
                 'avatar' => (string)($inv['persona_avatar'] ?? ''),
                 'state' => (string)($inv['persona_state'] ?? ''),
             ] : null,
-            'expiresIn' => max(0, ((int)$inv['created_at'] + $ttl) - $now),
+            'expiresIn' => $expiresIn,
             'challenger' => [
                 'id' => (string)$inv['creator_id'],
                 'name' => short_player_name($inv['creator_name'] ?: 'A player'),
@@ -2735,14 +2751,37 @@ if ($action === 'live_duel_incoming') {
             ],
         ];
     }
-    out(['incoming' => $incoming]);
+    // Also check for any accepted_waiting duel queued for this player
+    $qSt = $pdo->prepare("SELECT d.*, u.name AS creator_name, u.avatar AS creator_avatar, u.last_seen AS creator_last_seen
+        FROM live_duels d LEFT JOIN trivia_users u ON u.id=d.creator_id
+        WHERE d.target_id=? AND d.status='accepted_waiting' ORDER BY d.accepted_at DESC LIMIT 1");
+    $qSt->execute([$uid]);
+    $qRow = $qSt->fetch();
+    $queued = null;
+    if ($qRow) {
+        $queued = [
+            'code' => (string)$qRow['code'],
+            'category' => (string)$qRow['category'],
+            'level' => (int)$qRow['level'],
+            'prizeCoins' => (int)$qRow['prize_coins'],
+            'challenger' => [
+                'id' => (string)$qRow['creator_id'],
+                'name' => short_player_name($qRow['creator_name'] ?: 'A player'),
+                'avatar' => (string)($qRow['creator_avatar'] ?? ''),
+                'online' => user_is_online((int)($qRow['creator_last_seen'] ?? 0)),
+            ],
+        ];
+    }
+    $runView = $targetRun ? run_view($pdo, $targetRun, reload_user($pdo, $uid)) : null;
+    out(['incoming' => $incoming, 'queued' => $queued, 'run' => $runView]);
 }
 
 if ($action === 'live_duel_respond') {
     $b = body();
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')));
     $resp = (string)($b['action'] ?? '');
-    if (!$code || !in_array($resp, ['accept', 'decline', 'cancel'], true)) fail('Bad duel response');
+    $defer = !empty($b['defer']);
+    if (!$code || !in_array($resp, ['accept', 'start', 'decline', 'cancel'], true)) fail('Bad duel response');
     $d = live_duel_sync($pdo, $code);
     if (!$d) fail('Duel not found', 404);
     $isCreator = (string)$uid === (string)$d['creator_id'];
@@ -2753,17 +2792,36 @@ if ($action === 'live_duel_respond') {
     if ($resp === 'accept') {
         if (!$isTarget) fail('Only the challenged player can accept', 403);
         if ($d['status'] !== 'pending') fail('This duel invite is no longer active (' . $d['status'] . ')', 409);
-        $pdo->prepare("UPDATE live_duels SET status='active', accepted_at=?, round_index=0, round_started_at=?, reveal_until=0 WHERE code=? AND status='pending'")
-            ->execute([$now, $now + 3, $code]);
+        if ($defer) {
+            $pdo->prepare("UPDATE live_duels SET status='accepted_waiting', accepted_at=? WHERE code=? AND status='pending'")
+                ->execute([$now, $code]);
+        } else {
+            $pdo->prepare("UPDATE live_duels SET status='active', accepted_at=?, round_index=0, round_started_at=?, reveal_until=0 WHERE code=? AND status='pending'")
+                ->execute([$now, $now + 3, $code]);
+        }
+        if (!empty($d['target_run_id'])) resume_run_timer($pdo, (int)$d['target_run_id'], $now);
+    } elseif ($resp === 'start') {
+        if (!$isTarget) fail('Only the challenged player can start this queued duel', 403);
+        if ($d['status'] !== 'accepted_waiting') fail('This duel is no longer waiting (' . $d['status'] . ')', 409);
+        $pdo->prepare("UPDATE live_duels SET status='active', round_index=0, round_started_at=?, reveal_until=0 WHERE code=? AND status='accepted_waiting'")
+            ->execute([$now + 3, $code]);
+        if (!empty($d['target_run_id'])) resume_run_timer($pdo, (int)$d['target_run_id'], $now);
     } elseif ($resp === 'decline') {
         if (!$isTarget) fail('Only the challenged player can decline', 403);
-        $pdo->prepare("UPDATE live_duels SET status='declined' WHERE code=? AND status='pending'")->execute([$code]);
+        $pdo->prepare("UPDATE live_duels SET status='declined' WHERE code=? AND status IN ('pending','accepted_waiting')")->execute([$code]);
+        if (!empty($d['target_run_id'])) resume_run_timer($pdo, (int)$d['target_run_id'], $now);
     } elseif ($resp === 'cancel') {
         if (!$isCreator) fail('Only the challenger can cancel', 403);
-        $pdo->prepare("UPDATE live_duels SET status='cancelled' WHERE code=? AND status='pending'")->execute([$code]);
+        $pdo->prepare("UPDATE live_duels SET status='cancelled' WHERE code=? AND status IN ('pending','accepted_waiting')")->execute([$code]);
+        if (!empty($d['target_run_id'])) resume_run_timer($pdo, (int)$d['target_run_id'], $now);
     }
     $d = live_duel_sync($pdo, $code);
-    out(live_duel_payload($pdo, $d, $uid));
+    $payload = live_duel_payload($pdo, $d, $uid);
+    if ($isTarget) {
+        $tr = active_run($pdo, $uid);
+        $payload['run'] = $tr ? run_view($pdo, $tr, reload_user($pdo, $uid)) : null;
+    }
+    out($payload);
 }
 
 if ($action === 'live_duel_state') {
