@@ -46,7 +46,7 @@ function praiseFor(combo: number, level: number) {
 }
 
 const tap = (ms = 10) => { try { navigator.vibrate?.(ms); } catch { /* ignore */ } };
-const reward = (l: number) => (l > 15 ? 35 + (l % 5 === 0 ? 100 : 0) : l * 5 + (l % 5 === 0 ? l * 10 : 0));
+const reward = (l: number) => (l > 15 ? 20 + (l % 5 === 0 ? 50 : 0) : l * 3 + (l % 5 === 0 ? l * 5 : 0));
 const stageOf = (lvl: number) => Math.max(1, Math.ceil(lvl / 5));
 const stepInStage = (lvl: number) => ((Math.max(1, lvl) - 1) % 5) + 1;
 
@@ -919,7 +919,7 @@ export default function V2View(P: ViewProps) {
                 <Swords className="pointer-events-none absolute -right-3 -bottom-3 w-16 h-16 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
                 <span className="relative z-10 flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-[#7C5CFF]/20 text-[#B8A6FF] grid place-items-center shrink-0"><Swords className="w-4 h-4" /></span>
-                  <span><span className="block font-bold text-sm">Live 1v1 Duel</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">Friend or random · ⭐ 500 pts</span></span>
+                  <span><span className="block font-bold text-sm">Live 1v1 Duel</span><span className="inline-flex items-center gap-1 text-xs text-[#A69FC9]">Friend or random · ⭐ 200 pts</span></span>
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 text-[#A69FC9]" />
               </button>
@@ -943,7 +943,7 @@ export default function V2View(P: ViewProps) {
             <div className="mt-3 rounded-[22px] v2-glass p-4 text-left border-[#7C5CFF]/25">
               <div className="text-xs font-extrabold text-[#FFC832]">💜 Enjoying 3VIA-GO so far?</div>
               <p className="mt-1 text-xs text-[#A69FC9] leading-relaxed">
-                Share 3VIA-GO with friends & family — you both earn <b className="text-[#FFC832]">⭐ 100 points</b> when they play.
+                Share 3VIA-GO with friends & family — you both earn <b className="text-[#FFC832]">⭐ 50 points</b> when they play.
               </p>
               {!user.appRating && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/25 px-3 py-2">
@@ -960,8 +960,8 @@ export default function V2View(P: ViewProps) {
                   onClick={() => {
                     const link = inviteLink(user);
                     const msg = ng
-                      ? "🧠 I've been playing 3VIA-GO — climb the leaderboards and win weekly airtime prizes! Join with my link and we both get 100 points:"
-                      : "🧠 I've been playing 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Join with my link and we both get 100 points:";
+                      ? "🧠 I've been playing 3VIA-GO — climb the leaderboards and win weekly airtime prizes! Join with my link and we both get 50 points:"
+                      : "🧠 I've been playing 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Join with my link and we both get 50 points:";
                     void shareText(msg, link).then(r => { if (r === 'copied') flash('Invite link copied!'); });
                   }}
                   className="min-h-[42px] rounded-xl v2-btn-gold font-extrabold text-xs active:scale-95 transition"
@@ -1348,7 +1348,7 @@ export default function V2View(P: ViewProps) {
               onClick={() => { tap(10); setPanel('invite'); }}
               className="relative flex flex-col items-center justify-center gap-1 py-2 rounded-[18px] text-[#DDD7FA] hover:bg-white/[0.08] active:scale-95 transition"
             >
-              <span className="absolute top-1 right-2 px-1.5 py-[1px] rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-[9px] font-extrabold leading-tight">+100</span>
+              <span className="absolute top-1 right-2 px-1.5 py-[1px] rounded-full bg-[#2EE6A6]/20 border border-[#2EE6A6]/40 text-[#2EE6A6] text-[9px] font-extrabold leading-tight">+50</span>
               <Gift className="w-[18px] h-[18px] text-[#2EE6A6]" />
               <span className="text-[11px] font-bold leading-none">Invite</span>
             </button>

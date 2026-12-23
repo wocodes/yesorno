@@ -400,11 +400,10 @@ export function LiveDuelArena({
         <style>{DUEL_CSS}</style>
         <div className="grid gap-4 text-center v2-pop">
           <div
-            className={`relative overflow-hidden rounded-[24px] p-5 ${
-              state.isWinner
-                ? 'bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-xl shadow-amber-500/25'
-                : 'bg-white/[0.06] border border-white/15'
-            }`}
+            className={`relative overflow-hidden rounded-[24px] p-5 ${state.isWinner
+              ? 'bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-xl shadow-amber-500/25'
+              : 'bg-white/[0.06] border border-white/15'
+              }`}
           >
             <Trophy className={`pointer-events-none absolute -right-4 -bottom-4 w-28 h-28 opacity-[0.06] -rotate-12 ${state.isWinner ? 'text-[#140E2E]' : 'text-white'}`} strokeWidth={1.4} />
             <div className="text-3xl mb-1">{state.isWinner ? '🏆' : state.isTie ? '🤝' : '⚔️'}</div>
@@ -604,9 +603,8 @@ export function LiveDuelArena({
           {/* Synced Round Timer Bar */}
           <div className="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-1000 linear ${
-                state.inReveal ? 'bg-[#FFC832]' : urgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500] shadow-[0_0_12px_rgba(255,56,42,.8)]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#FFC832]'
-              }`}
+              className={`h-full rounded-full transition-all duration-1000 linear ${state.inReveal ? 'bg-[#FFC832]' : urgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500] shadow-[0_0_12px_rgba(255,56,42,.8)]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#FFC832]'
+                }`}
               style={{ width: `${state.inReveal ? 100 : Math.max(0, (localLeft / state.roundSeconds) * 100)}%` }}
             />
           </div>
@@ -647,9 +645,8 @@ export function LiveDuelArena({
                     onClick={() => submitAnswer(idx)}
                     className={`min-h-[54px] px-3.5 py-2.5 rounded-[16px] border text-left font-bold text-sm flex items-center gap-3 active:scale-[.98] transition ${cls}`}
                   >
-                    <span className={`w-7 h-7 shrink-0 rounded-[9px] grid place-items-center text-xs font-extrabold ${
-                      isMine && !state.inReveal ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10'
-                    }`}>
+                    <span className={`w-7 h-7 shrink-0 rounded-[9px] grid place-items-center text-xs font-extrabold ${isMine && !state.inReveal ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10'
+                      }`}>
                       {LETTERS[idx]}
                     </span>
                     <span className="flex-1">{opt}</span>
@@ -878,7 +875,7 @@ export function DuelSetupSheet({
             <Sparkles className="w-3.5 h-3.5" /> Real-Time Head-to-Head
           </div>
           <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
-            Winner gets ⭐ 500 instant points!
+            Winner gets ⭐ 200 instant points!
           </div>
           <p className="mt-1 text-xs font-bold opacity-85">
             Same 5 questions, live together. Battle a random opponent or challenge a friend!
@@ -891,22 +888,20 @@ export function DuelSetupSheet({
             <button
               type="button"
               onClick={() => { setMode('random'); setErr(''); }}
-              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                mode === 'random'
-                  ? 'bg-gradient-to-r from-[#7C5CFF] to-[#9B6BFF] text-white shadow-lg shadow-violet-500/25'
-                  : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
-              }`}
+              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${mode === 'random'
+                ? 'bg-gradient-to-r from-[#7C5CFF] to-[#9B6BFF] text-white shadow-lg shadow-violet-500/25'
+                : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
+                }`}
             >
               🎲 Random Opponent
             </button>
             <button
               type="button"
               onClick={() => { setMode('friend'); setErr(''); }}
-              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
-                mode === 'friend'
-                  ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/25'
-                  : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
-              }`}
+              className={`min-h-[46px] rounded-[16px] text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${mode === 'friend'
+                ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/25'
+                : 'bg-white/[0.07] border border-white/10 text-white/75 hover:bg-white/10'
+                }`}
             >
               👥 Challenge a Friend
             </button>
@@ -953,7 +948,7 @@ export function DuelSetupSheet({
             <div className="text-3xl">😅</div>
             <div className="v2-font-disp text-lg font-extrabold">No opponents jumped in right now</div>
             <p className="text-xs text-[#CBC5E8] leading-relaxed">
-              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>⭐500 points</b>.
+              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>⭐200 points</b>.
             </p>
             <div className="grid gap-2 mt-1">
               <button
@@ -1056,11 +1051,10 @@ export function DuelSetupSheet({
                     key={p.id}
                     type="button"
                     onClick={() => selectTarget(p)}
-                    className={`flex items-center gap-3 rounded-[18px] border px-3 py-2.5 text-left transition active:scale-[.99] ${
-                      p.online
-                        ? 'border-[#2EE6A6]/35 bg-[#2EE6A6]/[0.07] hover:bg-[#2EE6A6]/15'
-                        : 'border-white/10 bg-white/[0.05] hover:bg-white/10'
-                    }`}
+                    className={`flex items-center gap-3 rounded-[18px] border px-3 py-2.5 text-left transition active:scale-[.99] ${p.online
+                      ? 'border-[#2EE6A6]/35 bg-[#2EE6A6]/[0.07] hover:bg-[#2EE6A6]/15'
+                      : 'border-white/10 bg-white/[0.05] hover:bg-white/10'
+                      }`}
                   >
                     <PlayerAvatar src={p.avatar || ''} name={p.name} online={p.online} className="h-10 w-10 shrink-0" />
                     <div className="min-w-0 flex-1">

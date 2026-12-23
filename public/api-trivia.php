@@ -46,8 +46,8 @@ const FRIEND_HELP_COST = 10;
 const FRIEND_HELP_WAIT_SEC = 15;
 const FRIEND_SHARE_PAUSE_SEC = 30;
 const SPEED_BONUS_SEC = 5;
-const SPEED_BONUS_COINS = 5;
-const COMBO_BONUS_COINS = 10;
+const SPEED_BONUS_COINS = 3;
+const COMBO_BONUS_COINS = 5;
 const CHECKPOINT_NEXT_MULT = 2;
 const SAVE_ME_COST = 50;
 const SAVE_ME_WINDOW = 10;
@@ -56,15 +56,15 @@ const DUEL_PRIZE_NAIRA = 100;
 const ADMIN_EMAILS = ['william.odiomonafe@gmail.com'];
 const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
 date_default_timezone_set('Africa/Lagos');
-const DAILY_BONUS = 25;
-const STREAK_STEP = 5;
-const STREAK_MAX_BONUS = 75;
-const REFERRAL_COINS = 100;
+const DAILY_BONUS = 15;
+const STREAK_STEP = 3;
+const STREAK_MAX_BONUS = 45;
+const REFERRAL_COINS = 50;
 const REFERRAL_DAILY_CAP = 20;
 const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
-const DAILY_CORRECT_COINS = 10;
-const DAILY_COMPLETE_BONUS = 25;
+const DAILY_CORRECT_COINS = 5;
+const DAILY_COMPLETE_BONUS = 15;
 const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports', 'Food & Drinks', 'Business & Money', 'Maths & Logic', 'Health & Medicine', 'Politics & Civics', 'Proverbs & Idioms'];
 const SUBTOPICS = [
   'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
@@ -1047,8 +1047,8 @@ function award_checkpoint_chest($pdo, $uid, $level, &$run) {
 }
 function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS : ($level <= 20 ? 25 : ($level <= 25 ? 20 : 15)); }
 function reward_for($level) {
-    if ($level > 15) return 35 + ($level % 5 === 0 ? 100 : 0);
-    return $level * 5 + ($level % 5 === 0 ? $level * 10 : 0);
+    if ($level > 15) return 20 + ($level % 5 === 0 ? 50 : 0);
+    return $level * 3 + ($level % 5 === 0 ? $level * 5 : 0);
 }
 
 $action = $_GET['action'] ?? '';
@@ -2596,7 +2596,7 @@ function challenge_view($pdo, $code, $uid, $dataDir = null) {
     return $out;
 }
 
-const LIVE_DUEL_PRIZE_COINS = 500;
+const LIVE_DUEL_PRIZE_COINS = 200;
 const LIVE_DUEL_ROUND_SEC = 20;
 const LIVE_DUEL_REVEAL_SEC = 3;
 const LIVE_DUEL_INVITE_TTL = 120;

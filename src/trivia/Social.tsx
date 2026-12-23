@@ -182,11 +182,10 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
         <div className="mb-2.5 grid gap-1.5">
           <p className="text-xs text-amber-300">🎁 Top {prizes.length} win airtime: {prizes.map((p, i) => `${['🥇', '🥈', '🥉'][i] || i + 1}₦${p.toLocaleString()}`).join('  ')} · resets in {left}</p>
           {token && myWeeklyRefs !== null && (
-            <div className={`rounded-xl px-3 py-1.5 text-[11px] font-bold flex items-center justify-between gap-2 ${
-              myWeeklyRefs >= 1
-                ? 'bg-emerald-500/15 border border-emerald-400/25 text-emerald-300'
-                : 'bg-amber-400/10 border border-amber-400/25 text-amber-200'
-            }`}>
+            <div className={`rounded-xl px-3 py-1.5 text-[11px] font-bold flex items-center justify-between gap-2 ${myWeeklyRefs >= 1
+              ? 'bg-emerald-500/15 border border-emerald-400/25 text-emerald-300'
+              : 'bg-amber-400/10 border border-amber-400/25 text-amber-200'
+              }`}>
               <span>
                 {myWeeklyRefs >= 1
                   ? `✅ Weekly prize claim unlocked (${myWeeklyRefs} friend${myWeeklyRefs === 1 ? '' : 's'} referred this week)`
@@ -376,8 +375,8 @@ export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user:
   const unit = 'points';
   const link = inviteLink(user);
   const msg = ng
-    ? `🧠 Join me on 3VIA-GO! Answer questions, earn points, climb the leaderboards, and win weekly airtime prizes. Sign up with my link and we both get 100 points.`
-    : `🧠 Join me on 3VIA-GO, fast-paced global trivia! Answer questions, earn points, and climb the leaderboards. Sign up with my link and we both get 100 points.`;
+    ? `🧠 Join me on 3VIA-GO! Answer questions, earn points, climb the leaderboards, and win weekly airtime prizes. Sign up with my link and we both get 50 points.`
+    : `🧠 Join me on 3VIA-GO, fast-paced global trivia! Answer questions, earn points, and climb the leaderboards. Sign up with my link and we both get 50 points.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
   const copy = async () => { try { await navigator.clipboard.writeText(link); flash('Link copied!'); } catch { flash(link); } };
   const waMsg = ng
@@ -388,7 +387,7 @@ export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user:
       <Sheet title="Invite friends" onClose={onClose}>
         <div className="relative overflow-hidden p-5 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
           <Gift className="pointer-events-none absolute -right-4 -bottom-4 w-28 h-28 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
-          <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 100 {unit}.<br />So does your friend.</div>
+          <div className="v2-font-disp text-2xl font-extrabold leading-tight">You get 50 {unit}.<br />So does your friend.</div>
           <p className="mt-2 text-xs font-bold opacity-85">Awarded when they answer 3 questions correctly.</p>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -415,7 +414,7 @@ export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user:
   }
   return (
     <Sheet title="Invite friends" onClose={onClose}>
-      <p className="text-sm text-white/70">You and your friend each get <b className="text-amber-300">🪙100</b> once they answer {3} questions correctly. Up to 20 friends a day.</p>
+      <p className="text-sm text-white/70">You and your friend each get <b className="text-amber-300">⭐50 pts</b> once they answer {3} questions correctly. Up to 20 friends a day.</p>
       <div className="mt-4 grid grid-cols-2 gap-3 text-center">
         <div className="rounded-2xl bg-white/10 py-3"><div className="text-2xl font-black">{user.referrals}</div><div className="text-xs text-white/50">Friends joined</div></div>
         <div className="rounded-2xl bg-white/10 py-3"><div className="text-2xl font-black">🪙{user.referralCoins}</div><div className="text-xs text-white/50">Earned</div></div>
@@ -922,7 +921,7 @@ export function RewardCardSheet({ user, reward, onClose, flash }: { user: TUser;
   );
 }
 
-export const NG_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT Abuja','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Diaspora'];
+export const NG_STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT Abuja', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara', 'Diaspora'];
 
 export function StatePickerSheet({ token, current, onSaved, onClose, flash }: { token: string; current: string; onSaved: (u: TUser) => void; onClose: () => void; flash: (m: string) => void }) {
   const [val, setVal] = useState(current || 'Lagos');

@@ -10,8 +10,8 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
   const shareApp = async () => {
     const link = inviteLink(user);
     const msg = ng
-      ? "🧠 Join me on 3VIA-GO — climb the leaderboards and win weekly airtime prizes! Sign up with my link and we both get 100 points:"
-      : "🧠 Join me on 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Sign up with my link and we both get 100 points:";
+      ? "🧠 Join me on 3VIA-GO — climb the leaderboards and win weekly airtime prizes! Sign up with my link and we both get 50 points:"
+      : "🧠 Join me on 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Sign up with my link and we both get 50 points:";
     const r = await shareText(msg, link);
     if (r === 'copied') flash('Invite link copied! Paste it to friends & family.');
   };
@@ -55,15 +55,15 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
             <li><b>⏭️ Skip (60 🪙):</b> Swaps to a fresh question.</li>
             <li><b>👥 Ask a Friend (FREE once per run, then 10 🪙):</b> Online friends add <b>+5s</b>; offline friends add <b>+10s</b>. If your friend isn’t on 3VIA-GO, pause the question for up to <b>30 seconds</b> and share it externally. Friend answers are <b>suggestions only</b> — you still choose what to submit.</li>
             <li><b>🎁 Free Lifelines:</b> Clearing Level 5 or 10 gives you <b>+1 Free Lifeline</b> — and <b>sharing your milestone</b> with friends unlocks <b>+1 extra Free Lifeline</b>!</li>
-            <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+5 bonus coins</b>.</li>
-            <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+10 bonus coins</b> per question.</li>
+            <li><b>⚡ Fast Fingers:</b> Answer in 5 seconds or less for <b>+3 bonus points</b>.</li>
+            <li><b>🔥 Combo Streak:</b> Get 3+ right in a row for <b>+5 bonus points</b> per question.</li>
           </ul>
         </Section>
 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Live 1v1 Duel (⭐500 Points):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant ⭐500 points</b>!</li>
+            <li><b>⚔️ Live 1v1 Duel (⭐200 Points):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant ⭐200 points</b>!</li>
           </ul>
         </Section>
 
@@ -78,7 +78,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         {ng && (
           <Section title="6. Points & Weekly Airtime Prizes 📱">
             <ul className="list-disc pl-4 space-y-1">
-              <li><b>Total Points &amp; Rankings:</b> Every right answer, daily login streak (<b>25 → 75 pts/day</b>), and 1v1 duel win grows your Total Points and lifts your <b>Global</b> and <b>Nigeria</b> rankings.</li>
+              <li><b>Total Points &amp; Rankings:</b> Every right answer, daily login streak (<b>15 → 45 pts/day</b>), and 1v1 duel win grows your Total Points and lifts your <b>Global</b> and <b>Nigeria</b> rankings.</li>
               <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners in Nigeria win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). To unlock your Top 3 weekly prize claim, refer at least <b>1 new friend</b> (who answers 3 questions) during that week or before claiming. Winners get a claim card in the app after the week closes.</li>
               <li><b>Online status, Last seen &amp; Nudge:</b> A green dot means a player was active in the last 5 minutes. Tap any player on the leaderboard to see when they were <b>last seen</b> — and tap <b>👋 Nudge</b> on offline players to send them a friendly alert back to 3VIA-GO (12-hour cooldown).</li>
               <li><b>Share Your Payouts!</b> When your weekly airtime prize is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> to share!</li>
@@ -86,10 +86,10 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           </Section>
         )}
 
-        <Section title="7. Share & Earn Together (⭐100 Each!) 🎁">
+        <Section title="7. Share & Earn Together (⭐50 Each!) 🎁">
           <p>Every time you share, you help friends & family learn and play — and you boost your own points:</p>
           <ul className="list-disc pl-4 space-y-1 mt-1">
-            <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn ⭐100 points</b> once they answer 3 questions right (up to 20 friends/day).</li>
+            <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn ⭐50 points</b> once they answer 3 questions right (up to 20 friends/day).</li>
             <li><b>Share Fact Cards:</b> Tap the share icon on any answer explanation to post cool facts to your WhatsApp Status or socials.</li>
           </ul>
           <button onClick={shareApp} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
