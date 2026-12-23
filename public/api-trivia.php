@@ -829,6 +829,18 @@ function user_country_code($u) {
     $cc = strtoupper(trim((string)($u['country_code'] ?? 'NG')));
     return preg_match('/^[A-Z]{2}$/', $cc) ? $cc : 'NG';
 }
+function user_points_ranks($pdo, $uid, $cc, $myPts) {
+    if ($myPts <= 0) return ['globalRank' => 0, 'countryRank' => 0];
+    $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT user_id, SUM(delta) AS pts FROM coin_ledger GROUP BY user_id HAVING pts > ?)");
+    $gSt->execute([$myPts]);
+    $globalRank = 1 + (int)$gSt->fetchColumn();
+
+    $cSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(l.delta) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE COALESCE(NULLIF(u.country_code,''),'NG')=? GROUP BY l.user_id HAVING pts > ?)");
+    $cSt->execute([$cc, $myPts]);
+    $countryRank = 1 + (int)$cSt->fetchColumn();
+
+    return ['globalRank' => $globalRank, 'countryRank' => $countryRank];
+}
 function public_user($pdo, $u) {
     $code = ensure_ref_code($pdo, $u);
     $r = $pdo->prepare('SELECT COUNT(*) c FROM trivia_users WHERE referred_by=? AND ref_paid=1'); $r->execute([$u['id']]);
@@ -836,9 +848,12 @@ function public_user($pdo, $u) {
     $favs = json_decode((string)($u['fav_categories'] ?? '[]'), true);
     if (!is_array($favs)) $favs = [];
     $favs = array_values(array_intersect($favs, CATEGORIES));
+    $cc = user_country_code($u);
+    $pts = balance($pdo, $u['id']);
+    $ranks = user_points_ranks($pdo, $u['id'], $cc, $pts);
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
-        'coins' => balance($pdo, $u['id']), 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => user_country_code($u), 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
+        'coins' => $pts, 'globalRank' => $ranks['globalRank'], 'countryRank' => $ranks['countryRank'], 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => $cc, 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'rewardPhones' => reward_phone_suggestions($pdo, $u['id'], 3),
@@ -3187,16 +3202,7 @@ if ($action === 'weekly_winners') out(weekly_winners_payload($pdo));
 if ($action === 'weekly_prize') out(weekly_prize_payload($pdo, $uid));
 
 if ($action === 'redeem') {
-    $b = body(); $phone = preg_replace('/\s+/', '', $b['phone'] ?? ''); $coins = (int)($b['coins'] ?? 0);
-    $net = $b['network'] ?? '';
-    if (!preg_match('/^(\+234|0)[789][01]\d{8}$/', $phone)) fail('Enter a valid Nigerian phone number');
-    if (!in_array($net, ['MTN', 'Airtel', 'Glo', '9mobile'])) fail('Pick a network');
-    if ($coins < MIN_REDEEM_COINS || $coins % COINS_PER_NGN100 !== 0) fail('Minimum redemption is ' . number_format(MIN_REDEEM_COINS) . ' coins (₦' . (intdiv(MIN_REDEEM_COINS, COINS_PER_NGN100) * 100) . '), in multiples of ' . number_format(COINS_PER_NGN100) . ' coins');
-    if (balance($pdo, $uid) < $coins) fail('Not enough coins', 402);
-    $naira = intdiv($coins, COINS_PER_NGN100) * 100;
-    credit($pdo, $uid, -$coins, 'redeem_airtime');
-    $pdo->prepare("INSERT INTO airtime_requests (user_id,phone,network,coins,naira,status,created_at,kind) VALUES (?,?,?,?,?,'pending',?,'coins')")->execute([$uid, $phone, $net, $coins, $naira, time()]);
-    out(['ok' => true, 'naira' => $naira, 'user' => public_user($pdo, $user)]);
+    fail('Direct point-to-airtime redemption has been retired. Finish Top 3 on the Weekly Leaderboard to win airtime prizes!', 410);
 }
 
 if ($action === 'claim_weekly_prize') {

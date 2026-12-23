@@ -272,7 +272,7 @@ export function LiveDuelArena({
           <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] p-4 text-[#140E2E] shadow-lg shadow-amber-500/20">
             <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-24 h-24 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
             <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-80">Winner Takes All</div>
-            <div className="v2-font-disp text-2xl font-extrabold mt-0.5 inline-flex items-center justify-center gap-1.5"><GoldCoin className="w-6 h-6" /> {state.prizeCoins} Instant Coins</div>
+            <div className="v2-font-disp text-2xl font-extrabold mt-0.5 inline-flex items-center justify-center gap-1.5">⭐ {state.prizeCoins} Instant Points</div>
             <div className="text-xs font-bold opacity-85 mt-0.5">{CATEGORY_EMOJI[state.category] || '🧠'} {state.category} · Level {state.level} · 5 Rounds</div>
           </div>
 
@@ -794,7 +794,7 @@ export function DuelSetupSheet({
             <Sparkles className="w-3.5 h-3.5" /> Real-Time Head-to-Head
           </div>
           <div className="v2-font-disp text-2xl font-extrabold leading-tight mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
-            {isNigeria(user.countryCode) ? <>Winner gets <GoldCoin className="w-6 h-6" />500 instant coins!</> : <>Winner gets ⭐ 500 instant points!</>}
+            Winner gets ⭐ 500 instant points!
           </div>
           <p className="mt-1 text-xs font-bold opacity-85">
             Same 5 questions, live together. Battle a random opponent or challenge a friend!
@@ -869,7 +869,7 @@ export function DuelSetupSheet({
             <div className="text-3xl">😅</div>
             <div className="v2-font-disp text-lg font-extrabold">No opponents jumped in right now</div>
             <p className="text-xs text-[#CBC5E8] leading-relaxed">
-              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>{isNigeria(user.countryCode) ? '🪙500 coins' : '⭐500 points'}</b>.
+              We checked 5 matches and everyone seems mid-round! Try scanning again in a moment, or challenge a friend directly for <b>⭐500 points</b>.
             </p>
             <div className="grid gap-2 mt-1">
               <button

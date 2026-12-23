@@ -9,7 +9,6 @@ import { PlayerProfileSheet, shortPlayerName } from './PlayerProfile';
 import type { DuelTarget } from './Duel';
 import { useUIV2 } from './motion';
 import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
-import { GoldCoin } from './CoinIcon';
 import { getCountry, isNigeria, isoToFlag } from './countries';
 
 const SITE = typeof window !== 'undefined' && window.location.hostname.includes('3viago.com')
@@ -64,7 +63,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
   const v2 = useUIV2();
   const ng = isNigeria(currentUserCountry);
   const myCountry = getCountry(currentUserCountry);
-  const unit = ng ? 'coins' : 'pts';
+  const unit = 'pts';
   const [period, setPeriod] = useState<'week' | 'all' | 'states'>('week');
   const [scope, setScope] = useState<'country' | 'global'>('country');
   const [rows, setRows] = useState<Leader[]>([]);
@@ -243,7 +242,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                       <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} ${unit}`}</div>
                     </div>
                   </div>
-                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && ng && scope === 'country' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <>{ng ? <GoldCoin className="w-4 h-4" /> : '⭐'}{(l.score ?? 0).toLocaleString()}</>}</span>
+                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && ng && scope === 'country' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <>⭐{(l.score ?? 0).toLocaleString()}</>}</span>
                 </motion.div>
               );
             }
@@ -342,7 +341,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
               <div className="text-[11px] text-white/50 truncate">{l.rank?.title}{l.state ? ` · ${l.state}` : ''}</div>
             )}
           </div>
-          <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `${ng ? '🪙' : '⭐'}${l.score}`}</span>
+          <span className="shrink-0 font-bold text-amber-400 text-sm">{period === 'all' ? `L${l.best_level}` : `⭐${l.score}`}</span>
         </div>
       ))}
       {profileId && (
@@ -374,15 +373,15 @@ export async function shareText(text: string, url: string, file?: File) {
 
 export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user: TUser; isV2?: boolean; onOpenPromo?: () => void; onClose: () => void; flash: (m: string) => void }) {
   const ng = isNigeria(user.countryCode);
-  const unit = ng ? 'coins' : 'points';
+  const unit = 'points';
   const link = inviteLink(user);
   const msg = ng
-    ? `🧠 Join me on 3VIA-GO, Nigeria's trivia game. Answer questions, earn coins, win airtime! Sign up with my link and we both get 100 coins.`
+    ? `🧠 Join me on 3VIA-GO! Answer questions, earn points, climb the leaderboards, and win weekly airtime prizes. Sign up with my link and we both get 100 points.`
     : `🧠 Join me on 3VIA-GO, fast-paced global trivia! Answer questions, earn points, and climb the leaderboards. Sign up with my link and we both get 100 points.`;
   const share = async () => { const r = await shareText(msg, link); if (r === 'copied') flash('Invite copied!'); };
   const copy = async () => { try { await navigator.clipboard.writeText(link); flash('Link copied!'); } catch { flash(link); } };
   const waMsg = ng
-    ? `I dey play 3VIA-GO and winning airtime. You fit beat me? ${link}`
+    ? `I dey play 3VIA-GO and climbing the weekly airtime leaderboard. You fit beat me? ${link}`
     : `I'm playing 3VIA-GO trivia! Think you can beat my score? ${link}`;
   if (isV2) {
     return (
@@ -394,7 +393,7 @@ export function InviteSheet({ user, isV2, onOpenPromo, onClose, flash }: { user:
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referrals}</div><div className="text-xs text-[#A69FC9]">Friends joined</div></div>
-          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referralCoins.toLocaleString()}</div><div className="text-xs text-[#A69FC9]">{ng ? 'Coins earned' : 'Points earned'}</div></div>
+          <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-3.5"><div className="v2-font-disp text-2xl font-extrabold">{user.referralCoins.toLocaleString()}</div><div className="text-xs text-[#A69FC9]">Points earned</div></div>
         </div>
         <div className="mt-3 rounded-[18px] bg-white/[0.06] border border-white/10 p-4">
           <div className="text-[11px] font-bold text-[#A69FC9] mb-1">Your message</div>

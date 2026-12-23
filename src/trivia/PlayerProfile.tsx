@@ -150,79 +150,78 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
           <div className="mb-3 p-4 rounded-[22px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] text-[#140E2E] shadow-lg shadow-amber-500/20">
             <div className="text-xs font-extrabold opacity-80">This week</div>
             <div className="v2-font-disp text-4xl font-extrabold leading-none my-1">#{profile.weeklyRank}</div>
-            <div className="text-xs font-bold opacity-85">{profile.weeklyScore.toLocaleString()} {ng ? 'coins' : 'pts'}</div>
+            <div className="text-xs font-bold opacity-85">{profile.weeklyScore.toLocaleString()} pts</div>
           </div>
         )}
-        <>
-          <div className="flex items-start gap-3">
-            <PlayerAvatar src={profile.avatar} name={name} online={profile.online} className="h-16 w-16" dotSize="h-3 w-3" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="flex min-w-0 items-center gap-1.5 text-xl font-black">
-                  <span className="truncate">{name}</span>
-                  <span className="shrink-0 text-[11px] leading-none opacity-85" aria-label={country.name}>{isoToFlag(profile.countryCode)}</span>
-                </h4>
-                {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
+          <>
+            <div className="flex items-start gap-3">
+              <PlayerAvatar src={profile.avatar} name={name} online={profile.online} className="h-16 w-16" dotSize="h-3 w-3" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="flex min-w-0 items-center gap-1.5 text-xl font-black">
+                    <span className="truncate">{name}</span>
+                    <span className="shrink-0 text-[11px] leading-none opacity-85" aria-label={country.name}>{isoToFlag(profile.countryCode)}</span>
+                  </h4>
+                  {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
+                </div>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-amber-300">
+                  <span className="text-[10px] leading-none">{profile.rank?.badge ?? '🌱'}</span>
+                  <span>{profile.rank?.title ?? 'Player'}</span>
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/55">
+                  {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
+                  {profile.state ? ` · ${profile.state}` : ` · ${country.name}`}
+                </p>
               </div>
-              <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-amber-300">
-                <span className="text-[10px] leading-none">{profile.rank?.badge ?? '🌱'}</span>
-                <span>{profile.rank?.title ?? 'Player'}</span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-white/55">
-                {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
-                {profile.state ? ` · ${profile.state}` : ` · ${country.name}`}
-              </p>
+              {!profile.isSelf && (
+                <FriendButton token={token} userId={profile.id} name={name} status={profile.friendStatus} flash={flash ?? (() => undefined)} />
+              )}
             </div>
-            {!profile.isSelf && (
-              <FriendButton token={token} userId={profile.id} name={name} status={profile.friendStatus} flash={flash ?? (() => undefined)} />
-            )}
-          </div>
 
-          {!profile.isSelf && !profile.online && token && (
-            <button
-              type="button"
-              disabled={nudging || nudgeCd > 0}
-              onClick={sendNudge}
-              className={`mt-3 w-full min-h-[42px] rounded-2xl px-4 text-xs font-extrabold transition active:scale-[.98] flex items-center justify-center gap-1.5 ${
-                nudgeCd > 0
+            {!profile.isSelf && !profile.online && token && (
+              <button
+                type="button"
+                disabled={nudging || nudgeCd > 0}
+                onClick={sendNudge}
+                className={`mt-3 w-full min-h-[42px] rounded-2xl px-4 text-xs font-extrabold transition active:scale-[.98] flex items-center justify-center gap-1.5 ${nudgeCd > 0
                   ? 'bg-white/5 border border-white/10 text-white/45 cursor-not-allowed'
                   : 'bg-gradient-to-r from-[#7C5CFF]/25 to-[#FFC832]/20 border border-[#FFC832]/35 text-[#FFD966] hover:from-[#7C5CFF]/35 hover:to-[#FFC832]/30'
-              }`}
-            >
-              {nudging
-                ? 'Sending nudge…'
-                : nudgeCd > 0
-                  ? `👋 Nudged · available in ${fmtCooldown(nudgeCd)}`
-                  : `👋 Nudge ${name.split(' ')[0]} back to 3VIA-GO`}
-            </button>
-          )}
-
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Stat icon={ng ? '🪙' : '⭐'} label={ng ? 'Coins earned' : 'Points earned'} value={profile.coinsEarned.toLocaleString()} sub="Lifetime" />
-            {ng ? (
-              <Stat icon="📱" label="Airtime received" value={`₦${profile.airtimeReceived.toLocaleString()}`} sub={`${profile.airtimeCount} reward${profile.airtimeCount === 1 ? '' : 's'}`} />
-            ) : (
-              <Stat icon="🎮" label="Runs played" value={profile.runsPlayed.toLocaleString()} sub={`${profile.dailyCompleted} dailies`} />
+                  }`}
+              >
+                {nudging
+                  ? 'Sending nudge…'
+                  : nudgeCd > 0
+                    ? `👋 Nudged · available in ${fmtCooldown(nudgeCd)}`
+                    : `👋 Nudge ${name.split(' ')[0]} back to 3VIA-GO`}
+              </button>
             )}
-            <Stat icon="🏆" label="This week" value={profile.weeklyRank ? `#${profile.weeklyRank}` : 'Unranked'} sub={`${profile.weeklyScore.toLocaleString()} ${ng ? 'coins' : 'pts'}`} />
-            <Stat icon="👑" label="All-time" value={profile.allRank ? `#${profile.allRank}` : 'Unranked'} sub={`Best L${profile.bestLevel}`} />
-            <Stat icon="⏱️" label="Active time" value={fmtDuration(profile.activeSeconds)} sub={`${fmtDuration(profile.activeTodaySeconds)} today`} />
-            <Stat icon="🧠" label="Correct answers" value={profile.totalCorrect.toLocaleString()} sub={`${profile.streak}-day streak`} />
-          </div>
 
-          <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs text-white/55">
-            <div className="flex items-center justify-between gap-3"><span>Member since</span><span className="font-bold text-white/80">{fmtDate(profile.memberSince)}</span></div>
-            <div className="mt-1.5 flex items-center justify-between gap-3"><span>Runs played</span><span className="font-bold text-white/80">{profile.runsPlayed.toLocaleString()}</span></div>
-            <div className="mt-1.5 flex items-center justify-between gap-3"><span>Daily challenges</span><span className="font-bold text-white/80">{profile.dailyCompleted.toLocaleString()}</span></div>
-            <div className="mt-1.5 flex items-center justify-between gap-3">
-              <span>⚔️ Live Duels</span>
-              <span className="font-bold text-white/80">
-                {(profile.duels?.played ?? 0).toLocaleString()} played · <span className="text-emerald-300">{profile.duels?.won ?? 0}W</span> · <span className="text-rose-300">{profile.duels?.lost ?? 0}L</span>
-              </span>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Stat icon="⭐" label="Points earned" value={profile.coinsEarned.toLocaleString()} sub="Lifetime" />
+              {ng ? (
+                <Stat icon="📱" label="Airtime won" value={`₦${profile.airtimeReceived.toLocaleString()}`} sub={`${profile.airtimeCount} reward${profile.airtimeCount === 1 ? '' : 's'}`} />
+              ) : (
+                <Stat icon="🎮" label="Runs played" value={profile.runsPlayed.toLocaleString()} sub={`${profile.dailyCompleted} dailies`} />
+              )}
+              <Stat icon="🏆" label="This week" value={profile.weeklyRank ? `#${profile.weeklyRank}` : 'Unranked'} sub={`${profile.weeklyScore.toLocaleString()} pts`} />
+              <Stat icon="👑" label="All-time" value={profile.allRank ? `#${profile.allRank}` : 'Unranked'} sub={`Best L${profile.bestLevel}`} />
+              <Stat icon="⏱️" label="Active time" value={fmtDuration(profile.activeSeconds)} sub={`${fmtDuration(profile.activeTodaySeconds)} today`} />
+              <Stat icon="🧠" label="Correct answers" value={profile.totalCorrect.toLocaleString()} sub={`${profile.streak}-day streak`} />
             </div>
-          </div>
-          {profile.isSelf && <p className="mt-3 text-center text-[11px] text-white/35">This is your public player card.</p>}
-        </>
+
+            <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs text-white/55">
+              <div className="flex items-center justify-between gap-3"><span>Member since</span><span className="font-bold text-white/80">{fmtDate(profile.memberSince)}</span></div>
+              <div className="mt-1.5 flex items-center justify-between gap-3"><span>Runs played</span><span className="font-bold text-white/80">{profile.runsPlayed.toLocaleString()}</span></div>
+              <div className="mt-1.5 flex items-center justify-between gap-3"><span>Daily challenges</span><span className="font-bold text-white/80">{profile.dailyCompleted.toLocaleString()}</span></div>
+              <div className="mt-1.5 flex items-center justify-between gap-3">
+                <span>⚔️ Live Duels</span>
+                <span className="font-bold text-white/80">
+                  {(profile.duels?.played ?? 0).toLocaleString()} played · <span className="text-emerald-300">{profile.duels?.won ?? 0}W</span> · <span className="text-rose-300">{profile.duels?.lost ?? 0}L</span>
+                </span>
+              </div>
+            </div>
+            {profile.isSelf && <p className="mt-3 text-center text-[11px] text-white/35">This is your public player card.</p>}
+          </>
         </>
       )}
     </Sheet>

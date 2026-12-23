@@ -49,7 +49,7 @@ const getRef = () => localStorage.getItem('3via_ref') || '';
 const getGuestBonus = () => Math.max(0, Math.min(30, parseInt(localStorage.getItem(GUEST_BONUS_KEY) || '0', 10) || 0));
 const INITIAL_PARAMS = (() => { try { const u = new URLSearchParams(window.location.search); return { challenge: (u.get('challenge') || '').toUpperCase(), admin: u.get('admin') === '1', friends: u.get('friends') === '1', motionV2: u.get('motion') === 'v2' }; } catch { return { challenge: '', admin: false, friends: false, motionV2: false }; } })();
 
-export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; countryCode?: string; favCategories?: string[]; onboarded?: boolean; isNewAccount?: boolean; rank?: { title: string; badge: string }; friendRequests?: number }
+export interface TUser { id: string; name: string; avatar: string; bestLevel: number; totalCorrect: number; coins: number; globalRank?: number; countryRank?: number; streak: number; refCode: string; referrals: number; referralCoins: number; nextDailyBonus: number; dailyStreak?: number; dailyBestStreak?: number; isAdmin?: boolean; appRating?: number; freeLifelines?: number; hearts?: number; maxHearts?: number; nextHeartIn?: number; rewardPhones?: { phone: string; network: string; lastUsed: number }[]; paidAlerts?: { id: number; naira: number; network: string; created_at: number; kind?: string; week_start?: string | null; week_rank?: number | null }[]; notifyOptIn?: boolean; online?: boolean; state?: string; countryCode?: string; favCategories?: string[]; onboarded?: boolean; isNewAccount?: boolean; rank?: { title: string; badge: string }; friendRequests?: number }
 export interface Opt { text: string; removed: boolean }
 export interface Question { id?: number; category: string; text: string; imageUrl?: string; options: Opt[]; secondsLeft: number }
 export interface FriendHelpState {
@@ -247,7 +247,7 @@ export default function TriviaApp() {
     const cred = localStorage.getItem('yesorno_google_credential');
     if (!cred) return;
     api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken: cred, ref: getRef(), guestBonus: getGuestBonus(), countryGuess: guessCountryFromTimezone() } })
-      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); const unit = isNigeria(r.user.countryCode) ? 'coins' : 'points'; if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial ${unit} claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} ${unit}`); if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); } })
+      .then(r => { localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user); if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial points claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} points`); if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); } })
       .catch(() => localStorage.removeItem('yesorno_google_credential'));
   }, [token]);
 
@@ -258,8 +258,7 @@ export default function TriviaApp() {
       try {
         const r = await api<{ token: string; user: TUser; dailyBonus: number }>('login', { body: { idToken, ref: getRef(), guestBonus: getGuestBonus(), countryGuess: guessCountryFromTimezone() } });
         localStorage.setItem(TOKEN_KEY, r.token); setToken(r.token); setUser(r.user);
-        const unit = isNigeria(r.user.countryCode) ? 'coins' : 'points';
-        if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial ${unit} claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} ${unit}`);
+        if ((r as any).guestBonus) { localStorage.removeItem(GUEST_BONUS_KEY); flash(`🎉 +${(r as any).guestBonus} trial points claimed!`); } else if (r.dailyBonus) flash(`Daily bonus: +${r.dailyBonus} points`);
         if ((r as any).isNewUser) { void toggleNotifications(false, r.token, () => undefined, true, r.user.id).then(applyNotifyState); }
       } catch (e: any) { flash(e.message); }
     };
@@ -969,7 +968,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'reward' && user && reward && <RewardCardSheet user={user} reward={reward} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'invite' && user && <InviteSheet user={user} isV2={P.theme === 'v2'} onOpenPromo={() => setPanel('promo')} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'promo' && user && <PromoKitSheet user={user} onClose={() => setPanel(null)} flash={flash} />}
-      {panel === 'redeem' && user && <Redeem token={token!} user={user} isV2={P.theme === 'v2'} onDone={(u, naira, network) => { setUser(u); setReward({ naira, network }); setPanel('reward'); }} onHistory={() => setPanel('history')} onClose={() => setPanel(null)} />}
+      {panel === 'redeem' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'history' && user && token && <RewardsHistorySheet token={token} onShare={r => { setReward(r); setPanel('reward'); }} onClose={() => setPanel(null)} />}
       {panel === 'state' && user && token && <StatePickerSheet token={token} current={user.state || ''} onSaved={u => setUser(u)} onClose={() => setPanel(null)} flash={flash} />}
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}

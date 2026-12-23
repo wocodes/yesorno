@@ -6,8 +6,6 @@ import { CATEGORY_EMOJI } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play } from './sound';
 import { speakHost } from './voice';
-import { GoldCoin } from './CoinIcon';
-import { isNigeria } from './countries';
 
 export interface IncomingDuelInvite {
   code: string;
@@ -62,7 +60,7 @@ export function LiveDuelIncoming({
   onAccept: (code: string) => void;
   flash: (m: string) => void;
 }) {
-  const ng = isNigeria(countryCode);
+  void countryCode;
   const [invite, setInvite] = useState<IncomingDuelInvite | null>(null);
   const [queued, setQueued] = useState<QueuedDuel | null>(null);
   const [dismissedCode, setDismissedCode] = useState<string>('');
@@ -258,7 +256,7 @@ export function LiveDuelIncoming({
           <div className="rounded-[18px] bg-gradient-to-r from-[#FFD447] to-[#FFA62E] p-3 text-[#140E2E]">
             <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">Instant Reward</div>
             <div className="v2-font-disp text-xl font-extrabold inline-flex items-center justify-center gap-1.5">
-              {ng ? <>🏆 Winner gets <GoldCoin className="w-5 h-5" />{invite.prizeCoins} coins</> : <>🏆 Winner gets ⭐ {invite.prizeCoins} points</>}
+              🏆 Winner gets ⭐ {invite.prizeCoins} points
             </div>
           </div>
 

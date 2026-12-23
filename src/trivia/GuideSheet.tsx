@@ -10,7 +10,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
   const shareApp = async () => {
     const link = inviteLink(user);
     const msg = ng
-      ? "🧠 Join me on 3VIA-GO — Nigeria's trivia game where you learn, compete, and win real airtime! Sign up with my link and we both get 100 coins:"
+      ? "🧠 Join me on 3VIA-GO — climb the leaderboards and win weekly airtime prizes! Sign up with my link and we both get 100 points:"
       : "🧠 Join me on 3VIA-GO — fast-paced global trivia where you learn, compete, and climb the leaderboards! Sign up with my link and we both get 100 points:";
     const r = await shareText(msg, link);
     if (r === 'copied') flash('Invite link copied! Paste it to friends & family.');
@@ -23,7 +23,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <div className="font-black text-sm text-amber-300">Welcome to 3VIA-GO! 🧠🌍</div>
           <p className="mt-1">
             {ng
-              ? <>3VIA-GO is a fast-paced trivia challenge where you climb 15 levels, learn something new on every question, and turn your knowledge into <b>real airtime</b>.</>
+              ? <>3VIA-GO is a fast-paced trivia challenge where you climb 15 levels, earn points, climb National &amp; Global leaderboards, and compete for <b>weekly airtime prizes</b>.</>
               : <>3VIA-GO is a fast-paced global trivia challenge where you climb 15 levels, learn something new on every question, battle players in live 1v1 duels, and climb your country &amp; global leaderboards.</>}{' '}
             Don’t keep it to yourself — <b>share 3VIA-GO with your friends and family</b>!
           </p>
@@ -63,7 +63,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         <Section title="4. Daily Challenge & Friend Challenges ⚔️">
           <ul className="list-disc pl-4 space-y-1">
             <li><b>📅 Daily Challenge:</b> 5 fixed questions every day — the exact same set for everyone. Build your Daily Streak and <b>share your emoji result grid</b> on WhatsApp Status!</li>
-            <li><b>⚔️ Live 1v1 Duel ({ng ? '🪙500 Coins' : '⭐500 Points'}):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant {ng ? '🪙500 coins' : '⭐500 points'}</b>!</li>
+            <li><b>⚔️ Live 1v1 Duel (⭐500 Points):</b> Tap <b>Live 1v1 Duel</b> to match with a <b>Random Opponent</b> or <b>Challenge a Friend</b>! Pick any Category or Random Mix — both players battle head-to-head on the exact same 5 questions &amp; options, and the winner gets an <b>instant ⭐500 points</b>!</li>
           </ul>
         </Section>
 
@@ -76,22 +76,20 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
         </Section>
 
         {ng && (
-          <Section title="6. Coins, Airtime & Weekly Prizes 📱">
+          <Section title="6. Points & Weekly Airtime Prizes 📱">
             <ul className="list-disc pl-4 space-y-1">
-              <li><b>1,000 coins = ₦100 airtime</b> (minimum redemption <b>₦200 / 2,000 coins</b>, then in ₦100 steps for MTN, Airtel, Glo, 9mobile). Tap your <b>Airtime Recharge Card</b> on Home or the <b>Rewards</b> tab on the bottom dock to redeem anytime.</li>
-              <li><b>Airtime progress:</b> After every answer, your progress bar shows how many coins you have and how many remain to your next airtime milestone (starting at <b>₦200</b>).</li>
-              <li><b>Daily Login Streak:</b> Log in daily for rising bonuses (<b>25 → 75 coins/day</b>).</li>
-              <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). To unlock your Top 3 weekly prize claim, refer at least <b>1 new friend</b> (who answers 3 questions) during that week or before claiming. Winners get a claim card in the app after the week closes.</li>
-              <li><b>Online status, Last seen & Nudge:</b> A green dot means a player was active in the last 5 minutes. Tap any player on the leaderboard to see when they were <b>last seen</b> — and tap <b>👋 Nudge</b> on offline players to send them a friendly alert back to 3VIA-GO (12-hour cooldown).</li>
-              <li><b>Share Your Payouts!</b> When your airtime is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> — download or share it to your WhatsApp Status, Facebook, and family groups so everyone sees 3VIA-GO really pays!</li>
+              <li><b>Total Points &amp; Rankings:</b> Every right answer, daily login streak (<b>25 → 75 pts/day</b>), and 1v1 duel win grows your Total Points and lifts your <b>Global</b> and <b>Nigeria</b> rankings.</li>
+              <li><b>Weekly Leaderboard Prizes:</b> Top 3 weekly earners in Nigeria win <b>🥇 ₦2,000 · 🥈 ₦1,000 · 🥉 ₦500</b> airtime (resets every Monday, Lagos time). To unlock your Top 3 weekly prize claim, refer at least <b>1 new friend</b> (who answers 3 questions) during that week or before claiming. Winners get a claim card in the app after the week closes.</li>
+              <li><b>Online status, Last seen &amp; Nudge:</b> A green dot means a player was active in the last 5 minutes. Tap any player on the leaderboard to see when they were <b>last seen</b> — and tap <b>👋 Nudge</b> on offline players to send them a friendly alert back to 3VIA-GO (12-hour cooldown).</li>
+              <li><b>Share Your Payouts!</b> When your weekly airtime prize is paid, you’ll get a celebratory dashboard banner and a gorgeous <b>Reward Card</b> to share!</li>
             </ul>
           </Section>
         )}
 
-        <Section title={`7. Share & Earn Together (${ng ? '🪙' : '⭐'}100 Each!) 🎁`}>
-          <p>Every time you share, you help friends & family learn and play — and you grow your own {ng ? 'wallet' : 'score'}:</p>
+        <Section title="7. Share & Earn Together (⭐100 Each!) 🎁">
+          <p>Every time you share, you help friends & family learn and play — and you boost your own points:</p>
           <ul className="list-disc pl-4 space-y-1 mt-1">
-            <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn {ng ? '🪙100 coins' : '⭐100 points'}</b> once they answer 3 questions right (up to 20 friends/day).</li>
+            <li><b>Invite Link:</b> Share your personal link from 🎁 Invite — you and your friend <b>both earn ⭐100 points</b> once they answer 3 questions right (up to 20 friends/day).</li>
             <li><b>Share Fact Cards:</b> Tap the share icon on any answer explanation to post cool facts to your WhatsApp Status or socials.</li>
           </ul>
           <button onClick={shareApp} className="mt-3 w-full min-h-[44px] rounded-xl bg-amber-400 text-slate-900 font-black text-xs active:scale-95 transition">
