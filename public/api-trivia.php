@@ -2314,6 +2314,9 @@ if ($action === 'dismiss_announcement') {
 if ($action === 'notifications_clear') {
     $pdo->prepare('DELETE FROM rank_alerts WHERE user_id=?')->execute([$uid]);
     $pdo->prepare("UPDATE airtime_requests SET notified=1 WHERE user_id=? AND status='paid' AND notified=0")->execute([$uid]);
+    // Also clear any stale legacy async duel notifications so they never stay stuck
+    $pdo->prepare("UPDATE trivia_challenges SET settled_at=1 WHERE target_id<>'' AND (creator_id=? OR target_id=?) AND (settled_at=0 OR settled_at>1)")
+        ->execute([$uid, $uid]);
     out(['ok' => true]);
 }
 
@@ -2435,7 +2438,7 @@ function duel_notifications_payload($pdo, $uid, $limit = 5) {
           AND c.created_at>=?
           AND (c.settled_at=0 OR c.settled_at>=?)
         ORDER BY c.created_at DESC LIMIT $limit");
-    $st->execute([$uid, $uid, $uid, $uid, $now - 7 * 86400, $now - 86400]);
+    $st->execute([$uid, $uid, $uid, $uid, $now - 86400, $now - 86400]);
     $out = [];
     foreach ($st->fetchAll() as $c) {
         $isTarget = (string)$c['target_id'] === (string)$uid;

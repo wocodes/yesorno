@@ -204,7 +204,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
     setBusy('clear-all');
     try {
       await api('notifications_clear', { token, body: {} });
-      setData(cur => cur ? { ...cur, alerts: [], paid: [] } : cur);
+      setData(cur => cur ? { ...cur, alerts: [], paid: [], duels: [] } : cur);
       flash('Notifications cleared');
     } catch (e: any) {
       flash(e?.message || 'Could not clear notifications');
@@ -212,7 +212,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
     setBusy('');
   };
 
-  const canClear = Boolean((data?.alerts.length ?? 0) > 0 || (data?.paid.length ?? 0) > 0);
+  const canClear = Boolean((data?.alerts.length ?? 0) > 0 || (data?.paid.length ?? 0) > 0 || (data?.duels.length ?? 0) > 0);
 
   if (!token) return null;
 
