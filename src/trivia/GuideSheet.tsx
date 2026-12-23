@@ -102,7 +102,7 @@ export function GuideSheet({ user, onFeedback, onClose, flash }: { user: TUser; 
           <ul className="list-disc pl-4 space-y-1">
             <li><b>Country &amp; Favourite Topics:</b> Open <b>Settings</b> under your avatar anytime to update your country or pick your favourite quiz topics.</li>
             <li><b>Leaderboards:</b> Compete on your <b>Country</b> leaderboard by default, or switch to the <b>🌍 Global</b> tab to see where you rank worldwide.</li>
-            <li><b>Ranks:</b> Climb from 🌱 JJC → 🔥 Street Smart → ⚡ Sharp Guy → 🦁 Chief → 🎓 Professor → 👑 3VIA-GO Legend.</li>
+            <li><b>💎 Precious Stone Ranks:</b> Earn Total Points to climb 25 ranks across 9 gemstones — <b>Quartz → Amber → Amethyst → Emerald → Sapphire → Ruby → Diamond → Black Diamond</b> (each with Tiers I, II &amp; III) — all the way to the ultra-rare mythic <b>♦️ Red Diamond (1,000,000 pts)</b>!</li>
             <li><b>Dark / Light Mode &amp; Views:</b> Tap the <b>☀️ / 🌙</b> button at the top (or open <b>Settings</b>) to switch between <b>Dark</b> and <b>Light</b> mode.</li>
             <li><b>Terms &amp; Privacy:</b> View our <a href="/trivia-terms.html" target="_blank" rel="noopener noreferrer" className="text-amber-300 underline">Terms of Service</a> and <a href="/trivia-privacy.html" target="_blank" rel="noopener noreferrer" className="text-amber-300 underline">Privacy Policy</a> anytime.</li>
           </ul>

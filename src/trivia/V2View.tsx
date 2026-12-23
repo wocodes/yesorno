@@ -21,6 +21,7 @@ import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './Gro
 import { QuestionMedia } from './QuestionMedia';
 import { AnnouncementsBanner } from './Announcements';
 import { getCountry, isNigeria } from './countries';
+import { GemBadge, GemProgressStrip, RankUpModal, rankFromPoints, type GemRankTier } from './GemRank';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -469,6 +470,8 @@ export default function V2View(P: ViewProps) {
   const [newBestHit, setNewBestHit] = useState(false);
   const [stageModal, setStageModal] = useState<number | null>(null);
   const [enjoyOpen, setEnjoyOpen] = useState(false);
+  const lastRankIdxRef = useRef<number | null>(null);
+  const [rankUpTier, setRankUpTier] = useState<GemRankTier | null>(null);
   const sessionCorrectRef = useRef(0);
   const [awayMsg, setAwayMsg] = useState<string | null>(null);
   const checkedAwayRef = useRef(false);
@@ -524,6 +527,22 @@ export default function V2View(P: ViewProps) {
       localStorage.setItem('3via_last_hearts', String(user.hearts ?? 5));
     } catch { /* ignore */ }
   }, [user?.coins, user?.hearts, user]);
+
+  // Detect Precious Stone Rank-Up whenever totalPoints crosses a new stone/sub-tier
+  useEffect(() => {
+    if (!user) { lastRankIdxRef.current = null; return; }
+    const pts = user.totalPoints ?? user.coins;
+    const prog = rankFromPoints(pts);
+    if (lastRankIdxRef.current === null) {
+      lastRankIdxRef.current = prog.current.index;
+      return;
+    }
+    if (prog.current.index > lastRankIdxRef.current) {
+      lastRankIdxRef.current = prog.current.index;
+      setRankUpTier(prog.current);
+      play('win');
+    }
+  }, [user?.id, user?.totalPoints, user?.coins]);
   useEffect(() => {
     document.documentElement.dataset.triviaV2 = '1';
     document.documentElement.dataset.triviaMode = colorMode;
@@ -849,7 +868,7 @@ export default function V2View(P: ViewProps) {
             <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
               <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</span>
               <div className="flex items-center gap-1.5">
-                {user.rank && <span className="px-2 py-0.5 rounded-full bg-[#FFC832]/15 text-[#FFC832] text-[11px] font-bold"><span className="mr-1 text-[9px] leading-none">{user.rank.badge}</span>{user.rank.title}</span>}
+                <GemBadge totalPoints={totalPoints} size="sm" />
                 {ng ? (
                   <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
                 ) : (
@@ -881,6 +900,7 @@ export default function V2View(P: ViewProps) {
                   <span>{user.countryRank ? `#${user.countryRank.toLocaleString()}` : 'Unranked'}</span>
                 </div>
               </div>
+              <GemProgressStrip totalPoints={totalPoints} variant="voucher" />
             </button>
 
             {/* Stage Progress Card (5-question chunks) */}
@@ -1442,6 +1462,15 @@ export default function V2View(P: ViewProps) {
           open={enjoyOpen && stageModal === null}
           onClose={() => setEnjoyOpen(false)}
           onRate={P.openRate}
+          flash={flash}
+        />
+      )}
+
+      {user && rankUpTier && stageModal === null && (
+        <RankUpModal
+          rank={rankUpTier}
+          user={user}
+          onClose={() => setRankUpTier(null)}
           flash={flash}
         />
       )}

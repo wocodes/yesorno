@@ -512,13 +512,54 @@ function user_is_online($lastSeen, $now = null) {
     $now = $now ?? time();
     return (int)$lastSeen >= $now - ONLINE_WINDOW_SEC;
 }
-function rank_for($bestLevel, $totalCorrect) {
-    if ($bestLevel >= 15 || $totalCorrect >= 200) return ['title' => '3VIA-GO Legend', 'badge' => '👑'];
-    if ($bestLevel >= 12 || $totalCorrect >= 100) return ['title' => 'Professor', 'badge' => '🎓'];
-    if ($bestLevel >= 9 || $totalCorrect >= 50) return ['title' => 'Chief', 'badge' => '🦁'];
-    if ($bestLevel >= 6 || $totalCorrect >= 20) return ['title' => 'Sharp Guy', 'badge' => '⚡'];
-    if ($bestLevel >= 3 || $totalCorrect >= 5) return ['title' => 'Street Smart', 'badge' => '🔥'];
-    return ['title' => 'JJC', 'badge' => '🌱'];
+function rank_for_points($totalPoints) {
+    $pts = max(0, (int)$totalPoints);
+    static $tiers = [
+        ['stone' => 'red_diamond',   'tier' => null,  'title' => 'Red Diamond',     'badge' => '♦️', 'min' => 1000000, 'mythic' => true],
+        ['stone' => 'black_diamond', 'tier' => 'III', 'title' => 'Black Diamond III','badge' => '🖤', 'min' => 350000,  'mythic' => false],
+        ['stone' => 'black_diamond', 'tier' => 'II',  'title' => 'Black Diamond II', 'badge' => '🖤', 'min' => 250000,  'mythic' => false],
+        ['stone' => 'black_diamond', 'tier' => 'I',   'title' => 'Black Diamond I',  'badge' => '🖤', 'min' => 185000,  'mythic' => false],
+        ['stone' => 'diamond',       'tier' => 'III', 'title' => 'Diamond III',      'badge' => '💎', 'min' => 140000,  'mythic' => false],
+        ['stone' => 'diamond',       'tier' => 'II',  'title' => 'Diamond II',       'badge' => '💎', 'min' => 105000,  'mythic' => false],
+        ['stone' => 'diamond',       'tier' => 'I',   'title' => 'Diamond I',        'badge' => '💎', 'min' => 80000,   'mythic' => false],
+        ['stone' => 'ruby',          'tier' => 'III', 'title' => 'Ruby III',         'badge' => '❤️', 'min' => 62000,   'mythic' => false],
+        ['stone' => 'ruby',          'tier' => 'II',  'title' => 'Ruby II',          'badge' => '❤️', 'min' => 47000,   'mythic' => false],
+        ['stone' => 'ruby',          'tier' => 'I',   'title' => 'Ruby I',           'badge' => '❤️', 'min' => 35000,   'mythic' => false],
+        ['stone' => 'sapphire',      'tier' => 'III', 'title' => 'Sapphire III',     'badge' => '💙', 'min' => 26000,   'mythic' => false],
+        ['stone' => 'sapphire',      'tier' => 'II',  'title' => 'Sapphire II',      'badge' => '💙', 'min' => 20000,   'mythic' => false],
+        ['stone' => 'sapphire',      'tier' => 'I',   'title' => 'Sapphire I',       'badge' => '💙', 'min' => 15000,   'mythic' => false],
+        ['stone' => 'emerald',       'tier' => 'III', 'title' => 'Emerald III',      'badge' => '💚', 'min' => 11500,   'mythic' => false],
+        ['stone' => 'emerald',       'tier' => 'II',  'title' => 'Emerald II',       'badge' => '💚', 'min' => 8500,    'mythic' => false],
+        ['stone' => 'emerald',       'tier' => 'I',   'title' => 'Emerald I',        'badge' => '💚', 'min' => 6000,    'mythic' => false],
+        ['stone' => 'amethyst',      'tier' => 'III', 'title' => 'Amethyst III',     'badge' => '💜', 'min' => 4200,    'mythic' => false],
+        ['stone' => 'amethyst',      'tier' => 'II',  'title' => 'Amethyst II',      'badge' => '💜', 'min' => 3000,    'mythic' => false],
+        ['stone' => 'amethyst',      'tier' => 'I',   'title' => 'Amethyst I',       'badge' => '💜', 'min' => 2000,    'mythic' => false],
+        ['stone' => 'amber',         'tier' => 'III', 'title' => 'Amber III',        'badge' => '🧡', 'min' => 1300,    'mythic' => false],
+        ['stone' => 'amber',         'tier' => 'II',  'title' => 'Amber II',         'badge' => '🧡', 'min' => 850,     'mythic' => false],
+        ['stone' => 'amber',         'tier' => 'I',   'title' => 'Amber I',          'badge' => '🧡', 'min' => 500,     'mythic' => false],
+        ['stone' => 'quartz',        'tier' => 'III', 'title' => 'Quartz III',       'badge' => '🤍', 'min' => 250,     'mythic' => false],
+        ['stone' => 'quartz',        'tier' => 'II',  'title' => 'Quartz II',        'badge' => '🤍', 'min' => 100,     'mythic' => false],
+        ['stone' => 'quartz',        'tier' => 'I',   'title' => 'Quartz I',         'badge' => '🤍', 'min' => 0,       'mythic' => false],
+    ];
+    foreach ($tiers as $idx => $t) {
+        if ($pts >= $t['min']) {
+            $nextMin = $idx > 0 ? $tiers[$idx - 1]['min'] : null;
+            return [
+                'title' => $t['title'],
+                'stone' => $t['stone'],
+                'tier' => $t['tier'],
+                'badge' => $t['badge'],
+                'minPoints' => $t['min'],
+                'nextPoints' => $nextMin,
+                'isMythic' => $t['mythic'],
+            ];
+        }
+    }
+    return ['title' => 'Quartz I', 'stone' => 'quartz', 'tier' => 'I', 'badge' => '🤍', 'minPoints' => 0, 'nextPoints' => 100, 'isMythic' => false];
+}
+function rank_for($bestLevel, $totalCorrect, $totalPoints = null) {
+    if ($totalPoints !== null) return rank_for_points($totalPoints);
+    return rank_for_points(max(0, (int)$totalCorrect) * 15);
 }
 /** Public leaderboard name: first name + last-name initial + dot. */
 function short_player_name($name) {
@@ -607,7 +648,7 @@ function user_profile_payload($pdo, $target, $viewerId = '') {
         'online' => user_is_online((int)($target['last_seen'] ?? 0)),
         'lastSeen' => (int)($target['last_seen'] ?? 0),
         'nudgeCooldownSec' => ($viewerId !== '' && $viewerId !== $uid) ? nudge_cooldown_remaining($pdo, $viewerId, $uid) : 0,
-        'rank' => rank_for($bestLevel, $totalCorrect),
+        'rank' => rank_for_points($coinsEarned),
         'weeklyRank' => $weeklyRank,
         'weeklyScore' => $weeklyScore,
         'allRank' => $allRank,
@@ -884,6 +925,16 @@ function total_points_for($pdo, $uid) {
     $st->execute([$uid]);
     return (int)$st->fetchColumn();
 }
+function total_points_map($pdo, array $uids) {
+    $ids = array_values(array_unique(array_filter(array_map('strval', $uids))));
+    if (!$ids) return [];
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+    $st = $pdo->prepare("SELECT user_id, COALESCE(SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END), 0) AS pts FROM coin_ledger WHERE user_id IN ($ph) GROUP BY user_id");
+    $st->execute($ids);
+    $map = [];
+    foreach ($st->fetchAll() as $row) $map[(string)$row['user_id']] = (int)$row['pts'];
+    return $map;
+}
 function user_points_ranks($pdo, $uid, $cc, $myTotalPts) {
     if ($myTotalPts <= 0) return ['globalRank' => 0, 'countryRank' => 0];
     $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT user_id, SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS pts FROM coin_ledger GROUP BY user_id HAVING pts > ?)");
@@ -909,7 +960,7 @@ function public_user($pdo, $u) {
     $ranks = user_points_ranks($pdo, $u['id'], $cc, $totalPts);
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
         'coins' => $pts, 'totalPoints' => $totalPts, 'globalRank' => $ranks['globalRank'], 'countryRank' => $ranks['countryRank'], 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
-        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => $cc, 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
+        'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => $cc, 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for_points($totalPts), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
         'rewardPhones' => reward_phone_suggestions($pdo, $u['id'], 3),
@@ -1222,12 +1273,15 @@ if ($action === 'leaderboard') {
     if ($period === 'week') {
         $ws = week_start();
         $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20, $filterCountry);
-        $rows = array_map(function($r) use ($now, $friendStatus) {
+        $ptsMap = total_points_map($pdo, array_column($rows, 'id'));
+        $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
             $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
+            $uidKey = (string)$r['id'];
+            $tp = $ptsMap[$uidKey] ?? (int)($r['score'] ?? 0);
             unset($r['last_seen'], $r['email'], $r['last_score_at'], $r['country_code']);
             $r['name'] = short_player_name($r['name'] ?? '');
-            return $r + ['countryCode' => $cc, 'rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
+            return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
         }, $rows);
         $myWeeklyRefs = $viewerId !== '' ? weekly_qualified_referrals($pdo, $viewerId, $ws) : 0;
         $showPrizes = ($viewerCountry === 'NG' && ($filterCountry === 'NG' || $filterCountry === ''));
@@ -1240,12 +1294,15 @@ if ($action === 'leaderboard') {
     } else {
         $rows = $pdo->query("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20")->fetchAll();
     }
-    $rows = array_map(function($r) use ($now, $friendStatus) {
+    $ptsMap = total_points_map($pdo, array_column($rows, 'id'));
+    $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
+        $uidKey = (string)$r['id'];
+        $tp = $ptsMap[$uidKey] ?? 0;
         unset($r['last_seen'], $r['country_code']);
         $r['name'] = short_player_name($r['name'] ?? '');
-        return $r + ['countryCode' => $cc, 'rank' => rank_for((int)$r['best_level'], (int)$r['total_correct']), 'online' => $online, 'friendStatus' => $friendStatus[(string)$r['id']] ?? 'none'];
+        return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
     }, $rows);
     out(['leaders' => $rows, 'period' => 'all', 'scope' => $scope, 'countryCode' => $filterCountry]);
 }

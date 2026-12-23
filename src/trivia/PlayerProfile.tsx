@@ -4,6 +4,7 @@ import { PlayerAvatar } from './Presence';
 import { FriendButton } from './FriendButton';
 import { getCountry, isNigeria, isoToFlag } from './countries';
 import { QuickChatSheet, SendGiftSheet } from './SocialActions';
+import { GemBadge, GemTrophyCase } from './GemRank';
 
 export interface PublicPlayerProfile {
   id: string;
@@ -16,7 +17,7 @@ export interface PublicPlayerProfile {
   online?: boolean;
   lastSeen?: number;
   nudgeCooldownSec?: number;
-  rank?: { title: string; badge: string };
+  rank?: { title: string; badge: string; stone?: string; tier?: string | null; isMythic?: boolean };
   weeklyRank: number;
   weeklyScore: number;
   allRank: number;
@@ -167,10 +168,9 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
                   </h4>
                   {profile.isSelf && <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">YOU</span>}
                 </div>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-amber-300">
-                  <span className="text-[10px] leading-none">{profile.rank?.badge ?? '🌱'}</span>
-                  <span>{profile.rank?.title ?? 'Player'}</span>
-                </p>
+                <div className="mt-1">
+                  <GemBadge totalPoints={profile.coinsEarned} rank={profile.rank} size="sm" />
+                </div>
                 <p className="mt-0.5 text-[11px] text-white/55">
                   {profile.online ? <span className="font-bold text-emerald-300">● Online now</span> : <span>{fmtLastSeen(profile.lastSeen)}</span>}
                   {profile.state ? ` · ${profile.state}` : ` · ${country.name}`}
@@ -232,6 +232,8 @@ export function PlayerProfileSheet({ userId, token, onClose, flash }: {
               <Stat icon="⏱️" label="Active time" value={fmtDuration(profile.activeSeconds)} sub={`${fmtDuration(profile.activeTodaySeconds)} today`} />
               <Stat icon="🧠" label="Correct answers" value={profile.totalCorrect.toLocaleString()} sub={`${profile.streak}-day streak`} />
             </div>
+
+            <GemTrophyCase totalPoints={profile.coinsEarned} />
 
             <div className="mt-3 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs text-white/55">
               <div className="flex items-center justify-between gap-3"><span>Member since</span><span className="font-bold text-white/80">{fmtDate(profile.memberSince)}</span></div>

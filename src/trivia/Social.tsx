@@ -10,13 +10,14 @@ import type { DuelTarget } from './Duel';
 import { useUIV2 } from './motion';
 import { isAndroidApp, nativeShare, nativeShareFile } from './nativeBridge';
 import { getCountry, isNigeria, isoToFlag } from './countries';
+import { GemIcon, resolveStoneId } from './GemRank';
 
 const SITE = typeof window !== 'undefined' && window.location.hostname.includes('3viago.com')
   ? 'https://3viago.com/'
   : 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; players?: number; state?: string; countryCode?: string; online?: boolean; rank?: { title: string; badge: string }; friendStatus?: string }
+interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; totalPoints?: number; players?: number; state?: string; countryCode?: string; online?: boolean; rank?: { title: string; badge: string; stone?: string; tier?: string | null; isMythic?: boolean }; friendStatus?: string }
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -230,8 +231,11 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                         {period === 'states' ? (
                           <span className="font-bold text-sm truncate">{l.name}</span>
                         ) : (
-                          <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline">
-                            {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>} <span className="text-[10px] text-white/30">›</span>
+                          <button type="button" onClick={() => l.id && setProfileId(l.id)} className="font-bold text-sm truncate text-left hover:text-[#FFC832] hover:underline inline-flex items-center gap-1 max-w-full">
+                            <span className="truncate">{shortPlayerName(l.name)}</span>
+                            <span className="shrink-0 text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>
+                            {l.rank && <span className="shrink-0 inline-flex items-center" title={l.rank.title}><GemIcon stone={resolveStoneId(l.rank.stone, l.rank.title)} size={14} /></span>}
+                            <span className="shrink-0 text-[10px] text-white/30">›</span>
                           </button>
                         )}
                         {period !== 'states' && l.id && l.id !== currentUserId && (
@@ -264,8 +268,11 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                       {period === 'states' ? (
                         <span className="truncate font-semibold">{l.name}</span>
                       ) : (
-                        <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline">
-                          {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>} <span className="text-[10px] text-white/30">›</span>
+                        <button type="button" onClick={() => l.id && setProfileId(l.id)} className="truncate font-semibold text-left hover:text-[#FFC832] hover:underline inline-flex items-center gap-1 max-w-full">
+                          <span className="truncate">{shortPlayerName(l.name)}</span>
+                          <span className="shrink-0 text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>
+                          {l.rank && <span className="shrink-0 inline-flex items-center" title={l.rank.title}><GemIcon stone={resolveStoneId(l.rank.stone, l.rank.title)} size={13} /></span>}
+                          <span className="shrink-0 text-[10px] text-white/30">›</span>
                         </button>
                       )}
                       {period !== 'states' && l.id && l.id !== currentUserId && (
