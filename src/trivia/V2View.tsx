@@ -69,13 +69,12 @@ function StagePills({ step, cleared = false }: { step: number; cleared?: boolean
         return (
           <span
             key={n}
-            className={`flex-1 rounded-full transition-all duration-300 ${
-              cur
-                ? 'h-2.5 bg-[#FFC832] shadow-[0_0_12px_rgba(255,200,50,.75)]'
-                : done
-                  ? 'h-2 bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'
-                  : 'h-2 bg-white/15'
-            }`}
+            className={`flex-1 rounded-full transition-all duration-300 ${cur
+              ? 'h-2.5 bg-[#FFC832] shadow-[0_0_12px_rgba(255,200,50,.75)]'
+              : done
+                ? 'h-2 bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'
+                : 'h-2 bg-white/15'
+              }`}
           />
         );
       })}
@@ -625,6 +624,7 @@ export default function V2View(P: ViewProps) {
   const ng = isNigeria(user?.countryCode);
   const country = getCountry(user?.countryCode);
   const coins = user?.coins ?? 0;
+  const totalPoints = user?.totalPoints ?? coins;
   const nextStartLevel = user ? ((user.bestLevel >= 15 ? 15 : user.bestLevel >= 10 ? 10 : user.bestLevel >= 5 ? 5 : 0) + 1) : 1;
 
   const showLanding = !user || previewLanding;
@@ -877,7 +877,7 @@ export default function V2View(P: ViewProps) {
                 <span>Leaderboard →</span>
               </div>
               <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
-                <AnimatedNumber value={coins} /> <span className="text-xl font-extrabold opacity-80">pts</span>
+                <AnimatedNumber value={totalPoints} /> <span className="text-xl font-extrabold opacity-80">pts</span>
               </div>
               <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 grid gap-1.5 text-xs font-extrabold">
                 <div className="flex justify-between items-center">
@@ -1047,98 +1047,98 @@ export default function V2View(P: ViewProps) {
                   />
                 </div>
               ) : (
-              <>
-                <div className="relative mt-3.5 flex items-center gap-3">
-                  <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF5252] v2-timer-thump drop-shadow-[0_0_8px_rgba(255,64,64,.85)]' : 'text-[#2EE6A6]'}`}>
-                    {run.frozen ? <span>❄️</span> : isUrgent ? <span>🔥</span> : null}{left}s
-                  </span>
-                  <div className={`relative flex-1 h-2.5 rounded-full overflow-hidden ${run.frozen ? 'bg-[#38D9FF]/20 ring-1 ring-[#67E8F9]/55' : isUrgent ? 'bg-[#FF4D4D]/25 ring-1 ring-[#FF5252]/70 shadow-[0_0_14px_rgba(255,56,42,.55)]' : 'bg-white/10'}`}>
-                    <div
-                      className={`h-full rounded-full transition-all duration-1000 linear ${run.frozen ? 'v2-ice-bar' : isUrgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500]' : left <= 15 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
-                      style={{ width: `${Math.max(0, (left / run.seconds) * 100)}%` }}
-                    />
-                    {run.frozen && (
-                      <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-70" viewBox="0 0 200 10" preserveAspectRatio="none">
-                        <path d="M18 0 L24 5 L20 10 M62 0 L57 6 L65 10 M112 0 L118 4 L114 10 M162 0 L156 5 L164 10" stroke="#E0F2FE" strokeWidth="1.2" fill="none" />
-                      </svg>
-                    )}
-                  </div>
-                  {fxFreeze && (
-                    <div key={fxFreeze} className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                      {[-75, -35, 0, 38, 78].map((ix, i) => (
-                        <span
-                          key={i}
-                          className="v2-ice-shard absolute text-sm text-[#A5F3FC] drop-shadow-[0_0_8px_#38D9FF]"
-                          style={{ ['--ix' as any]: `${ix}px`, ['--iy' as any]: `${i % 2 === 0 ? -28 : 24}px`, animationDelay: `${i * 45}ms` }}
-                        >
-                          {i % 2 === 0 ? '❄️' : '✦'}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className={`mt-5 mb-4 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
-                  <QuestionMedia src={q.imageUrl} revealed={!!result} />
-                  <div className="flex items-start gap-2.5">
-                    <h2 className="flex-1 v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
-                    <button
-                      type="button"
-                      onClick={() => { tap(8); speakTextAloud(q.text); }}
-                      aria-label="Read question aloud"
-                      title="Listen to question"
-                      className="shrink-0 mt-1 w-9 h-9 rounded-full v2-glass grid place-items-center text-[#FFC832] hover:bg-white/15 active:scale-90 transition"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div key={q.id || q.text} className="mt-auto grid gap-2.5">
-                  {q.options.map((o, i) => (
-                    <button
-                      key={i}
-                      disabled={o.removed || busy}
-                      onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
-                      style={{ animationDelay: `${i * 35}ms` }}
-                      className={`relative overflow-hidden v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
-                    >
-                      {o.removed && fxFifty && (
-                        <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">
-                          <path d="M0 30 L85 18 L110 38 L205 14 L235 36 L320 26" stroke="#C4B5FD" strokeWidth="2.5" fill="none" />
+                <>
+                  <div className="relative mt-3.5 flex items-center gap-3">
+                    <span className={`font-mono text-sm font-extrabold inline-flex items-center gap-1 ${run.frozen ? 'text-[#67E8F9]' : isUrgent ? 'text-[#FF5252] v2-timer-thump drop-shadow-[0_0_8px_rgba(255,64,64,.85)]' : 'text-[#2EE6A6]'}`}>
+                      {run.frozen ? <span>❄️</span> : isUrgent ? <span>🔥</span> : null}{left}s
+                    </span>
+                    <div className={`relative flex-1 h-2.5 rounded-full overflow-hidden ${run.frozen ? 'bg-[#38D9FF]/20 ring-1 ring-[#67E8F9]/55' : isUrgent ? 'bg-[#FF4D4D]/25 ring-1 ring-[#FF5252]/70 shadow-[0_0_14px_rgba(255,56,42,.55)]' : 'bg-white/10'}`}>
+                      <div
+                        className={`h-full rounded-full transition-all duration-1000 linear ${run.frozen ? 'v2-ice-bar' : isUrgent ? 'bg-gradient-to-r from-[#FF3B30] via-[#FF5E3A] to-[#FF9500]' : left <= 15 ? 'bg-[#FFC832]' : 'bg-gradient-to-r from-[#2EE6A6] to-[#5CF2C4]'}`}
+                        style={{ width: `${Math.max(0, (left / run.seconds) * 100)}%` }}
+                      />
+                      {run.frozen && (
+                        <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-70" viewBox="0 0 200 10" preserveAspectRatio="none">
+                          <path d="M18 0 L24 5 L20 10 M62 0 L57 6 L65 10 M112 0 L118 4 L114 10 M162 0 L156 5 L164 10" stroke="#E0F2FE" strokeWidth="1.2" fill="none" />
                         </svg>
                       )}
-                      <span className={`w-7 h-7 shrink-0 rounded-[10px] grid place-items-center text-xs font-extrabold ${lockingIdx === i ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10 text-[#DDD7FA]'}`}>{LETTERS[i]}</span>
-                      <span className="flex-1">{o.removed ? '—' : o.text}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-5">
-                  {(user.freeLifelines ?? 0) > 0 && (
-                    <p className="mb-2 text-center text-xs font-bold text-[#2EE6A6]">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready</p>
-                  )}
-                  <FriendHelpStatus token={token} run={run} onRun={P.onRun} flash={flash} />
-                <div className="grid grid-cols-4 gap-1.5">
-                    <button disabled={busy || q.options.some(o => o.removed)} onClick={() => triggerLifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
-                      <div>50:50</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐30'}</div>
-                    </button>
-                    <button disabled={busy || !!run.frozen} onClick={() => triggerLifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
-                      <div>+15 sec</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐25'}</div>
-                    </button>
-                    <button disabled={busy || !openAskFriend || !!run.help || !!run.paused} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
-                      <div>Ask friend</div>
-                      <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? '⭐10' : 'FREE'}</div>
-                    </button>
-                    <button disabled={busy} onClick={() => triggerLifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
-                      <div>Skip</div>
-                      <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐60'}</div>
-                    </button>
+                    </div>
+                    {fxFreeze && (
+                      <div key={fxFreeze} className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        {[-75, -35, 0, 38, 78].map((ix, i) => (
+                          <span
+                            key={i}
+                            className="v2-ice-shard absolute text-sm text-[#A5F3FC] drop-shadow-[0_0_8px_#38D9FF]"
+                            style={{ ['--ix' as any]: `${ix}px`, ['--iy' as any]: `${i % 2 === 0 ? -28 : 24}px`, animationDelay: `${i * 45}ms` }}
+                          >
+                            {i % 2 === 0 ? '❄️' : '✦'}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              </>
+
+                  <div className={`mt-5 mb-4 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
+                    <QuestionMedia src={q.imageUrl} revealed={!!result} />
+                    <div className="flex items-start gap-2.5">
+                      <h2 className="flex-1 v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                      <button
+                        type="button"
+                        onClick={() => { tap(8); speakTextAloud(q.text); }}
+                        aria-label="Read question aloud"
+                        title="Listen to question"
+                        className="shrink-0 mt-1 w-9 h-9 rounded-full v2-glass grid place-items-center text-[#FFC832] hover:bg-white/15 active:scale-90 transition"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div key={q.id || q.text} className="mt-auto grid gap-2.5">
+                    {q.options.map((o, i) => (
+                      <button
+                        key={i}
+                        disabled={o.removed || busy}
+                        onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
+                        style={{ animationDelay: `${i * 35}ms` }}
+                        className={`relative overflow-hidden v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
+                      >
+                        {o.removed && fxFifty && (
+                          <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">
+                            <path d="M0 30 L85 18 L110 38 L205 14 L235 36 L320 26" stroke="#C4B5FD" strokeWidth="2.5" fill="none" />
+                          </svg>
+                        )}
+                        <span className={`w-7 h-7 shrink-0 rounded-[10px] grid place-items-center text-xs font-extrabold ${lockingIdx === i ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10 text-[#DDD7FA]'}`}>{LETTERS[i]}</span>
+                        <span className="flex-1">{o.removed ? '—' : o.text}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="mt-5">
+                    {(user.freeLifelines ?? 0) > 0 && (
+                      <p className="mb-2 text-center text-xs font-bold text-[#2EE6A6]">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready</p>
+                    )}
+                    <FriendHelpStatus token={token} run={run} onRun={P.onRun} flash={flash} />
+                    <div className="grid grid-cols-4 gap-1.5">
+                      <button disabled={busy || q.options.some(o => o.removed)} onClick={() => triggerLifeline('fifty')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                        <div>50:50</div>
+                        <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐30'}</div>
+                      </button>
+                      <button disabled={busy || !!run.frozen} onClick={() => triggerLifeline('freeze')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                        <div>+15 sec</div>
+                        <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐25'}</div>
+                      </button>
+                      <button disabled={busy || !openAskFriend || !!run.help || !!run.paused} onClick={() => { tap(12); openAskFriend(); }} className="py-2.5 rounded-[16px] v2-glass text-[11px] font-extrabold disabled:opacity-30 active:scale-95 transition">
+                        <div>Ask friend</div>
+                        <div className={run.helpUsed ? 'text-[#FFC832]' : 'text-[#2EE6A6]'}>{run.helpUsed ? '⭐10' : 'FREE'}</div>
+                      </button>
+                      <button disabled={busy} onClick={() => triggerLifeline('skip')} className="py-2.5 rounded-[16px] v2-glass text-xs font-extrabold disabled:opacity-30 active:scale-95 transition">
+                        <div>Skip</div>
+                        <div className={(user.freeLifelines ?? 0) > 0 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}>{(user.freeLifelines ?? 0) > 0 ? 'FREE' : '⭐60'}</div>
+                      </button>
+                    </div>
+                  </div>
+                </>
               )
             )}
 
@@ -1184,7 +1184,7 @@ export default function V2View(P: ViewProps) {
                     <span>+{result.earned} pts earned</span>
                   </div>
                   <div className="v2-font-disp text-[36px] font-extrabold leading-none my-1.5">
-                    <AnimatedNumber value={coins} /> <span className="text-lg opacity-80">pts</span>
+                    <AnimatedNumber value={result.state.user.totalPoints ?? totalPoints} /> <span className="text-lg opacity-80">pts</span>
                   </div>
                   <div className="border-t border-dashed border-[#140E2E]/25 pt-2 mt-2 flex justify-between items-center text-xs font-bold">
                     <span>🌍 Global: {result.state.user.globalRank ? `#${result.state.user.globalRank.toLocaleString()}` : 'Unranked'}</span>

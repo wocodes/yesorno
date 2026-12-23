@@ -879,14 +879,19 @@ function user_country_code($u) {
     $cc = strtoupper(trim((string)($u['country_code'] ?? 'NG')));
     return preg_match('/^[A-Z]{2}$/', $cc) ? $cc : 'NG';
 }
-function user_points_ranks($pdo, $uid, $cc, $myPts) {
-    if ($myPts <= 0) return ['globalRank' => 0, 'countryRank' => 0];
-    $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT user_id, SUM(delta) AS pts FROM coin_ledger GROUP BY user_id HAVING pts > ?)");
-    $gSt->execute([$myPts]);
+function total_points_for($pdo, $uid) {
+    $st = $pdo->prepare('SELECT COALESCE(SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END), 0) FROM coin_ledger WHERE user_id=?');
+    $st->execute([$uid]);
+    return (int)$st->fetchColumn();
+}
+function user_points_ranks($pdo, $uid, $cc, $myTotalPts) {
+    if ($myTotalPts <= 0) return ['globalRank' => 0, 'countryRank' => 0];
+    $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT user_id, SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS pts FROM coin_ledger GROUP BY user_id HAVING pts > ?)");
+    $gSt->execute([$myTotalPts]);
     $globalRank = 1 + (int)$gSt->fetchColumn();
 
-    $cSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(l.delta) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE COALESCE(NULLIF(u.country_code,''),'NG')=? GROUP BY l.user_id HAVING pts > ?)");
-    $cSt->execute([$cc, $myPts]);
+    $cSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE COALESCE(NULLIF(u.country_code,''),'NG')=? GROUP BY l.user_id HAVING pts > ?)");
+    $cSt->execute([$cc, $myTotalPts]);
     $countryRank = 1 + (int)$cSt->fetchColumn();
 
     return ['globalRank' => $globalRank, 'countryRank' => $countryRank];
@@ -900,9 +905,10 @@ function public_user($pdo, $u) {
     $favs = array_values(array_intersect($favs, CATEGORIES));
     $cc = user_country_code($u);
     $pts = balance($pdo, $u['id']);
-    $ranks = user_points_ranks($pdo, $u['id'], $cc, $pts);
+    $totalPts = total_points_for($pdo, $u['id']);
+    $ranks = user_points_ranks($pdo, $u['id'], $cc, $totalPts);
     return ['id' => $u['id'], 'name' => $u['name'], 'avatar' => $u['avatar'], 'bestLevel' => (int)$u['best_level'], 'totalCorrect' => (int)$u['total_correct'],
-        'coins' => $pts, 'globalRank' => $ranks['globalRank'], 'countryRank' => $ranks['countryRank'], 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
+        'coins' => $pts, 'totalPoints' => $totalPts, 'globalRank' => $ranks['globalRank'], 'countryRank' => $ranks['countryRank'], 'streak' => (int)($u['streak'] ?? 0), 'refCode' => $code, 'referrals' => $n, 'referralCoins' => $n * REFERRAL_COINS,
         'isAdmin' => is_admin_email($u['email'] ?? ''), 'appRating' => (int)($u['app_rating'] ?? 0), 'freeLifelines' => (int)($u['free_lifelines'] ?? 0), 'hearts' => sync_hearts($pdo, $u)['hearts'], 'maxHearts' => MAX_HEARTS, 'nextHeartIn' => sync_hearts($pdo, $u)['nextHeartIn'], 'notifyOptIn' => (int)($u['notify_opt_in'] ?? 0) === 1, 'online' => user_is_online((int)($u['last_seen'] ?? 0)), 'state' => (string)($u['state'] ?? ''), 'countryCode' => $cc, 'favCategories' => $favs, 'onboarded' => (int)($u['onboarded'] ?? 0) === 1, 'isNewAccount' => (time() - (int)($u['created_at'] ?? 0)) < 3600, 'rank' => rank_for((int)$u['best_level'], (int)$u['total_correct']), 'friendRequests' => friend_request_count($pdo, $u['id']),
         'dailyStreak' => daily_effective_streak($u), 'dailyBestStreak' => (int)($u['daily_best_streak'] ?? 0),
         'nextDailyBonus' => min(DAILY_BONUS + STREAK_STEP * (int)($u['streak'] ?? 0), STREAK_MAX_BONUS),
