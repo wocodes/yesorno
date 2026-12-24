@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v18.ok';
+$schemaStampFile = $dataDir . '/schema_v19.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -353,6 +353,29 @@ try {
             }
         }
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('shorten_seed_v1','1')")->execute();
+    }
+    $metaAnn = $pdo->query("SELECT v FROM trivia_meta WHERE k='ann_big_update_2026_12_v1'")->fetchColumn();
+    if ($metaAnn !== '1') {
+        $annTitle = '✨ Big 3VIA-GO Update Is Live!';
+        $annBody = "We've rolled out a __massive upgrade__ to make **3VIA-GO** even more fun:\n\n"
+            . "• 💎 **25 Precious Stone Ranks** — Climb from Quartz to the mythic **1M-pt Red Diamond**!\n"
+            . "• 🌍 **Global & Local Ranks** — Track Total Points, Global & Country rankings on Home.\n"
+            . "• 💬 **Quick Chat & 🎁 Gifting** — Message friends & gift free hearts, lifelines, props, or points.\n"
+            . "• ⚔️ **Smarter Live Duels** — Auto-pause on invites + post-duel reactions & notes.\n"
+            . "• 👥 **Upgraded Ask-a-Friend** — Pauses *both* timers automatically for 15 seconds.\n"
+            . "• 🔥 **Trending Event Rounds** — Timely event questions (starting with **Nigeria 2027 Elections**!).\n"
+            . "• ⚡ **Faster & Crisper** — Shorter questions for quicker play + smoother speed.\n\n"
+            . "*Jump in now and check your new Gemstone Rank!*";
+        $pushBody = 'New Precious Stone Ranks (up to Red Diamond!), Quick Chat, Gifting, Smarter Duels & Trending Event rounds are live!';
+        $nowAnn = time();
+        $pdo->prepare("INSERT INTO trivia_announcements (title,body,tone,display_mode,is_visible,pushed_at,pushed_count,created_at,updated_at) VALUES (?,?,'aurora','modal',1,0,0,?,?)")
+            ->execute([$annTitle, $annBody, $nowAnn, $nowAnn]);
+        $annId = (int)$pdo->lastInsertId();
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ann_big_update_2026_12_v1','1')")->execute();
+        try {
+            $pushed = broadcast_announcement_push($pdo, $annTitle, $pushBody, $dataDir);
+            if ($annId > 0) $pdo->prepare('UPDATE trivia_announcements SET pushed_at=?, pushed_count=? WHERE id=?')->execute([$nowAnn, $pushed, $annId]);
+        } catch (Throwable $e) { /* best-effort push */ }
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
