@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v16.ok';
+$schemaStampFile = $dataDir . '/schema_v17.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -319,26 +319,26 @@ try {
             ->execute([$evTag, $evExp, max($addedEl, count($elQs)), time()]);
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v1','1')")->execute();
     }
-    $metaEl2 = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_elections_2027_v2'")->fetchColumn();
+    $metaEl2 = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_elections_2027_v3'")->fetchColumn();
     if ($metaEl2 !== '1' && file_exists(__DIR__ . '/trivia-ng-elections-seed.php')) {
         if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
         $evTag = 'Nigeria 2027 Elections';
         $evExp = strtotime('2027-04-30 23:59:59');
         $extraQs = include __DIR__ . '/trivia-ng-elections-seed.php';
         if (is_array($extraQs)) {
+            // Replace previous long-form election seed rows cleanly with tightened versions
+            $pdo->prepare("DELETE FROM trivia_questions WHERE country_code='NG' AND event_tag=? AND LENGTH(question)>118")->execute([$evTag]);
             $insEl2 = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code,event_tag,expires_at) VALUES (?,?,?,?,?,?,?,?,'','','NG',?,?)");
-            $added2 = 0;
             foreach ($extraQs as $eq) {
                 $hash = sha1('NG|ev|' . strtolower(preg_replace('/\s+/', ' ', (string)$eq[2])));
                 $insEl2->execute([$hash, $eq[0], (int)$eq[1], $eq[2], json_encode($eq[3], JSON_UNESCAPED_UNICODE), (int)$eq[4], $eq[5], $eq[6], $evTag, $evExp]);
-                if ($insEl2->rowCount() > 0) $added2++;
             }
             $totalEl = (int)$pdo->query("SELECT COUNT(*) FROM trivia_questions WHERE country_code='NG' AND event_tag='Nigeria 2027 Elections'")->fetchColumn();
             $pdo->prepare("INSERT INTO country_events (country_code,title,event_date,status,expires_at,question_count,created_at) VALUES ('NG',?,'Feb–Mar 2027','active',?,?,?)
                 ON CONFLICT(country_code,title) DO UPDATE SET question_count=excluded.question_count, expires_at=excluded.expires_at, status='active'")
                 ->execute([$evTag, $evExp, $totalEl, time()]);
         }
-        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v2','1')")->execute();
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v3','1')")->execute();
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
@@ -1475,7 +1475,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             . "STRICT RULES:\n"
             . "1. Every fact must be 100% verified and indisputable. Use web search grounding for current dates/rules.\n"
             . "2. If this event involves elections or politics, keep EVERY question strictly neutral, non-partisan, and civic-education focused (electoral commission procedures, constitutional rules, voting process, historical milestones — NEVER endorse, attack, or take sides on any candidate or party).\n"
-            . "3. Mix difficulty 1 (easy) to 3 (medium). Each question must have 4 distinct options and a concise, accurate 1-sentence explanation + source.\n"
+            . "3. BREVITY IS MANDATORY: Keep every question punchy and UNDER 110 characters, and every answer option UNDER 45 characters (short phrases, never paragraphs). Mix difficulty 1 to 3 with 4 distinct options and a concise 1-sentence explanation + source.\n"
             . "4. Choose category from: {$catsList}.\n"
             . "Return ONLY a JSON array of objects: {\"category\": string, \"difficulty\": 1|2|3, \"question\": string, \"options\": [string,string,string,string], \"answer\": 0|1|2|3, \"explanation\": string, \"source\": string}.";
         $items = gemini_json_grounded($cfg, $model, $prompt, 0.4);
@@ -1492,7 +1492,8 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
             $diff = max(1, min(4, (int)($it['difficulty'] ?? 2)));
             $exp = trim((string)($it['explanation'] ?? ''));
             $src = trim((string)($it['source'] ?? ''));
-            if ($qText === '' || count($opts) !== 4 || $ans < 0 || $ans > 3) continue;
+            if ($qText === '' || strlen($qText) > 145 || count($opts) !== 4 || $ans < 0 || $ans > 3) continue;
+            if (max(array_map('strlen', $opts)) > 75) continue;
             $hash = sha1($cc . '|ev|' . strtolower(preg_replace('/\s+/', ' ', $qText)));
             $ins->execute([$hash, $cat, $diff, $qText, json_encode($opts, JSON_UNESCAPED_UNICODE), $ans, $exp, $src, $cc, $title, $expiresAt]);
             if ($ins->rowCount() > 0) $added++;
@@ -1895,7 +1896,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
     $ex = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=? ORDER BY RANDOM() LIMIT 40'); $ex->execute([$cat]);
     $avoid = array_column($ex->fetchAll(), 'question');
     $avoidTxt = $avoid ? "\nDo NOT repeat or paraphrase any of these existing questions, and avoid the same facts:\n- " . implode("\n- ", $avoid) : '';
-    $prompt = "Generate $count factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a Nigerian audience. Mix ~60% Nigerian/African context and ~40% universally famous global general knowledge. STRICT RULES: (1) NO obscure Western-only personalities, 1920s-1960s Hollywood deep cuts, US/UK domestic politics, MLB/NFL/NHL trivia, or PhD-level academic jargon. (2) Keep each question crisp and under 150 characters so players can read it in 5 seconds. (3) NEVER leak the correct answer word inside the question text, and NEVER include self-corrections or thinking-out-loud (like 'Wait, no'). (4) Exactly one unambiguous, 4 distinct options, factually verified correct option. Cover $count DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3,\"why\":string,\"source\":string,\"sourceUrl\":string}. \"why\" must be a concise 1-2 sentence explanation. \"source\" is a short citation; \"sourceUrl\" is a direct https URL to a reputable source, or empty string if unsure.$avoidTxt";
+    $prompt = "Generate $count factually-verified multiple choice trivia questions about $focus at {$levels[$diff]} difficulty for a global & African audience. STRICT RULES: (1) NO obscure niche trivia or PhD jargon. (2) BREVITY IS MANDATORY: keep every question crisp and UNDER 110 characters, and every answer option UNDER 45 characters (short phrases only, never long sentences). (3) NEVER leak the correct answer word inside the question text, and NEVER include self-corrections. (4) Exactly 4 distinct options and 1 unambiguous, factually verified correct option. Cover $count DIFFERENT facts. Return ONLY a JSON array of objects: {\"q\":string,\"options\":[4 strings],\"answer\":index 0-3,\"why\":string,\"source\":string,\"sourceUrl\":string}. \"why\" must be a concise 1-2 sentence explanation. \"source\" is a short citation; \"sourceUrl\" is a direct https URL to a reputable source, or empty string if unsure.$avoidTxt";
     $model = $_GET['model'] ?? ($cfg['model'] ?? 'gemini-3-flash-preview');
     $list = gemini_json($cfg, $model, $prompt, 0.9);
     $poolQ = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=?'); $poolQ->execute([$cat]);
@@ -2132,7 +2133,7 @@ function ensure_country_questions($pdo, $cfg, $countryCode) {
         ->execute([$cc, $now]);
     $name = country_name_for($cc);
     $cats = ['History','Geography','Food & Drinks','Music','Football','Other Sports','Politics & Civics','General Knowledge','Nature & Animals','Arts'];
-    $prompt = "Generate 18 fun, accurate, widely known multiple-choice trivia questions specifically about {$name} (its culture, history, geography, food, music, sports, landmarks, and civics). Mix difficulty 1 (easy) and 2 (medium), plus a few 3 (challenging). Use ONLY these categories: " . implode(', ', $cats) . ". Each question must have exactly 4 short options, 1 unambiguous correct answer index (0-3), a concise 1-sentence explanation, and a reputable source name. Return ONLY a JSON array of objects: {\"category\":string,\"difficulty\":number,\"question\":string,\"options\":[string,string,string,string],\"answer\":number,\"explanation\":string,\"source\":string}.";
+    $prompt = "Generate 18 fun, accurate, widely known multiple-choice trivia questions specifically about {$name} (its culture, history, geography, food, music, sports, landmarks, and civics). Mix difficulty 1 (easy) and 2 (medium), plus a few 3 (challenging). Use ONLY these categories: " . implode(', ', $cats) . ". BREVITY IS MANDATORY: keep every question UNDER 110 characters and each of the 4 options UNDER 45 characters (crisp, fast to read on mobile). Include 1 unambiguous correct answer index (0-3), a concise 1-sentence explanation, and a reputable source name. Return ONLY a JSON array of objects: {\"category\":string,\"difficulty\":number,\"question\":string,\"options\":[string,string,string,string],\"answer\":number,\"explanation\":string,\"source\":string}.";
     $model = $cfg['model'] ?? 'gemini-2.0-flash';
     $list = gemini_json($cfg, $model, $prompt, 0.5);
     if (!is_array($list)) return 0;
@@ -2227,6 +2228,11 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
     }
     if (!$cats) return null;
     $cat = $cats[array_rand($cats)];
+    // Prefer crisp, mobile-friendly questions (<=135 chars) first before falling back to longer legacy ones
+    $st = $pdo->prepare("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql AND category=? AND LENGTH(question)<=135 ORDER BY RANDOM() LIMIT 1");
+    $st->execute(array_merge($cParams, [$cat]));
+    $pickedQ = $st->fetch();
+    if ($pickedQ) return $pickedQ;
     $st = $pdo->prepare("SELECT * FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql AND category=? ORDER BY RANDOM() LIMIT 1");
     $st->execute(array_merge($cParams, [$cat]));
     return $st->fetch() ?: null;

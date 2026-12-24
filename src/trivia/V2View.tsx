@@ -1100,7 +1100,7 @@ export default function V2View(P: ViewProps) {
                   <div className={`mt-5 mb-4 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
                     <QuestionMedia src={q.imageUrl} revealed={!!result} />
                     <div className="flex items-start gap-2.5">
-                      <h2 className="flex-1 v2-font-disp text-[26px] font-extrabold leading-[1.22] tracking-tight">{q.text}</h2>
+                      <h2 className={`flex-1 v2-font-disp font-extrabold tracking-tight ${q.text.length > 115 ? 'text-[18px] leading-[1.28]' : q.text.length > 78 ? 'text-[21px] leading-[1.24]' : 'text-[25px] leading-[1.2]'}`}>{q.text}</h2>
                       <button
                         type="button"
                         onClick={() => { tap(8); speakTextAloud(q.text); }}
@@ -1120,7 +1120,7 @@ export default function V2View(P: ViewProps) {
                         disabled={o.removed || busy}
                         onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
                         style={{ animationDelay: `${i * 35}ms` }}
-                        className={`relative overflow-hidden v2-opt-in min-h-[58px] text-left px-4 rounded-[18px] v2-glass font-bold text-[15px] flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
+                        className={`relative overflow-hidden v2-opt-in min-h-[54px] py-2.5 text-left px-4 rounded-[18px] v2-glass font-bold ${o.text.length > 42 ? 'text-[13px] leading-snug' : 'text-[15px] leading-snug'} flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
                       >
                         {o.removed && fxFifty && (
                           <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">

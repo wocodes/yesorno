@@ -619,7 +619,7 @@ export function LiveDuelArena({
             </div>
 
             <QuestionMedia src={q.imageUrl} revealed={state.inReveal} compact />
-            <h3 className="v2-font-disp text-xl font-extrabold leading-snug">{q.text}</h3>
+            <h3 className={`v2-font-disp font-extrabold leading-snug ${q.text.length > 115 ? 'text-base' : q.text.length > 80 ? 'text-lg' : 'text-xl'}`}>{q.text}</h3>
 
             <div className="grid gap-2">
               {q.options.map((opt, idx) => {
@@ -643,7 +643,7 @@ export function LiveDuelArena({
                     type="button"
                     disabled={busy || state.me.answered || state.inReveal}
                     onClick={() => submitAnswer(idx)}
-                    className={`min-h-[54px] px-3.5 py-2.5 rounded-[16px] border text-left font-bold text-sm flex items-center gap-3 active:scale-[.98] transition ${cls}`}
+                    className={`min-h-[52px] px-3.5 py-2.5 rounded-[16px] border text-left font-bold ${opt.length > 42 ? 'text-xs leading-snug' : 'text-sm leading-snug'} flex items-center gap-3 active:scale-[.98] transition ${cls}`}
                   >
                     <span className={`w-7 h-7 shrink-0 rounded-[9px] grid place-items-center text-xs font-extrabold ${isMine && !state.inReveal ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10'
                       }`}>

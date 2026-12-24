@@ -319,7 +319,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
           transition={{ duration: 0.24, ease: EASE_OUT }}
         >
           <QuestionMedia src={q.imageUrl} revealed={!!result} />
-          <h2 className="text-xl font-bold leading-snug">{q.text}</h2>
+          <h2 className={`font-bold leading-snug ${q.text.length > 115 ? 'text-base' : q.text.length > 80 ? 'text-lg' : 'text-xl'}`}>{q.text}</h2>
         </motion.div>
 
         <div className="mt-4 grid gap-3">
@@ -332,7 +332,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             }
             return (
               <button key={i} disabled={o.removed || busy || !!result} onClick={() => answer(i)}
-                className={`min-h-[60px] text-left px-4 rounded-2xl border font-semibold flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-20' : ''}`}>
+                className={`min-h-[56px] py-2.5 text-left px-4 rounded-2xl border font-semibold ${o.text.length > 42 ? 'text-xs leading-snug' : 'text-sm leading-snug'} flex items-center gap-3 active:scale-[.98] transition ${cls} ${o.removed ? 'opacity-20' : ''}`}>
                 <span className="w-9 h-9 shrink-0 rounded-xl bg-black/25 grid place-items-center text-sm font-black">{['A', 'B', 'C', 'D'][i]}</span>
                 <span className="flex-1">{o.removed ? '—' : o.text}</span>
                 {result && i === result.correctIndex && <span className="ml-auto text-xl font-black text-emerald-300">✓</span>}
