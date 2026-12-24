@@ -597,7 +597,7 @@ function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { exp
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ title, onClose, children }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
   const v2 = useUIV2();
   if (v2) return <AnimatedSheet title={title} onClose={onClose}>{children}</AnimatedSheet>;
   return (

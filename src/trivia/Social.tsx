@@ -19,7 +19,7 @@ export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
 interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; totalPoints?: number; players?: number; state?: string; countryCode?: string; online?: boolean; inDuel?: boolean; rank?: { title: string; badge: string; stone?: string; tier?: string | null; isMythic?: boolean }; friendStatus?: string }
 
-const SWORD_CLASH_CSS = `
+export const SWORD_CLASH_CSS = `
 @keyframes lb-sword-l {
   0%, 100% { transform: rotate(0deg); }
   22% { transform: rotate(-20deg); }
@@ -44,14 +44,16 @@ const SWORD_CLASH_CSS = `
 .lb-sword-spark { transform-origin: 14px 12px; animation: lb-sword-spark 1.15s ease-out infinite; }
 `;
 
-function ClashingSwords() {
+export function ClashingSwords({ size = 14 }: { size?: number }) {
+  const box = Math.round(size * 1.42);
   return (
     <span
       title="In a live 1v1 duel!"
       aria-label="In a live duel"
-      className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#FF5C7A]/20 border border-[#FFC832]/50 shadow-[0_0_10px_rgba(255,122,89,0.45)]"
+      style={{ width: box, height: box }}
+      className="shrink-0 inline-flex items-center justify-center rounded-full bg-[#FF5C7A]/20 border border-[#FFC832]/50 shadow-[0_0_10px_rgba(255,122,89,0.45)]"
     >
-      <svg width="14" height="14" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <g className="lb-sword-l">
           <path d="M6 22L20 6L22 5L21 8L8 23Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="0.9" strokeLinejoin="round" />
           <path d="M5 19L10 24" stroke="#FFC832" strokeWidth="2.2" strokeLinecap="round" />

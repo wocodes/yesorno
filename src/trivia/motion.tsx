@@ -91,7 +91,7 @@ export function AnimatedSheet({
   onClose,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -163,7 +163,7 @@ export function AnimatedSheet({
         ref={rootRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={typeof title === 'string' ? title : 'Dialog'}
         tabIndex={-1}
         drag="y"
         dragControls={dragControls}

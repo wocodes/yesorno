@@ -10,6 +10,7 @@ import { speakHost } from './voice';
 import { GoldCoin } from './CoinIcon';
 import { QuestionMedia } from './QuestionMedia';
 import { isNigeria } from './countries';
+import { ClashingSwords, SWORD_CLASH_CSS } from './Social';
 
 export interface DuelTarget {
   id: string;
@@ -545,8 +546,16 @@ export function LiveDuelArena({
   const urgent = !state.inReveal && localLeft > 0 && localLeft <= 10;
 
   return (
-    <Sheet title={`⚔️ Round ${state.roundIndex + 1} of ${state.totalRounds}`} onClose={onClose}>
-      <style>{DUEL_CSS}</style>
+    <Sheet
+      title={
+        <span className="inline-flex items-center gap-2">
+          <ClashingSwords size={18} />
+          <span>Round {state.roundIndex + 1} of {state.totalRounds}</span>
+        </span>
+      }
+      onClose={onClose}
+    >
+      <style>{DUEL_CSS + SWORD_CLASH_CSS}</style>
       <div className="grid gap-3.5">
         {/* Live VS Scoreboard + Opponent Status Hint */}
         <div className="p-3 rounded-[20px] bg-white/[0.06] border border-white/10">
