@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v17.ok';
+$schemaStampFile = $dataDir . '/schema_v18.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -339,6 +339,20 @@ try {
                 ->execute([$evTag, $evExp, $totalEl, time()]);
         }
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v3','1')")->execute();
+    }
+    $metaShort = $pdo->query("SELECT v FROM trivia_meta WHERE k='shorten_seed_v1'")->fetchColumn();
+    if ($metaShort !== '1' && file_exists(__DIR__ . '/trivia-shorten-map.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $sMap = include __DIR__ . '/trivia-shorten-map.php';
+        if (is_array($sMap)) {
+            $updS = $pdo->prepare('UPDATE OR IGNORE trivia_questions SET question=?, options=? WHERE question=?');
+            foreach ($sMap as $sm) {
+                if (count($sm) === 3) {
+                    $updS->execute([(string)$sm[1], json_encode($sm[2], JSON_UNESCAPED_UNICODE), (string)$sm[0]]);
+                }
+            }
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('shorten_seed_v1','1')")->execute();
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
