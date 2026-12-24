@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v14.ok';
+$schemaStampFile = $dataDir . '/schema_v15.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -252,6 +252,18 @@ CREATE TABLE IF NOT EXISTS player_gifts (
 );
 CREATE INDEX IF NOT EXISTS idx_pg_recip ON player_gifts(recipient_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_pg_sender ON player_gifts(sender_id, created_at);
+CREATE TABLE IF NOT EXISTS country_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    country_code TEXT NOT NULL,
+    title TEXT NOT NULL,
+    event_date TEXT DEFAULT '',
+    status TEXT DEFAULT 'active',
+    expires_at INTEGER DEFAULT 0,
+    question_count INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    UNIQUE(country_code, title)
+);
+CREATE INDEX IF NOT EXISTS idx_ce_cc ON country_events(country_code, status, expires_at);
 ");
 // Lightweight column migrations
 $annCols = array_column($pdo->query('PRAGMA table_info(trivia_announcements)')->fetchAll(), 'name');
@@ -271,12 +283,43 @@ foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'he
 $runCols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 if (!in_array('cur_categories', $runCols)) $pdo->exec('ALTER TABLE trivia_runs ADD COLUMN cur_categories TEXT');
 $qCols = array_column($pdo->query('PRAGMA table_info(trivia_questions)')->fetchAll(), 'name');
-foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT DEFAULT ''", "country_code TEXT DEFAULT ''"] as $def) {
+foreach (['explanation TEXT', 'source TEXT', 'source_url TEXT', "image_url TEXT DEFAULT ''", "country_code TEXT DEFAULT ''", "event_tag TEXT DEFAULT ''", 'expires_at INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $qCols)) {
         try { $pdo->exec("ALTER TABLE trivia_questions ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
     }
 }
+try { $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tq_event ON trivia_questions(country_code, event_tag, expires_at)'); } catch (Throwable $e) {}
+// Seed starter neutral civic pack for Nigeria 2027 General Elections (idempotent)
+try {
+    $metaEl = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_elections_2027_v1'")->fetchColumn();
+    if ($metaEl !== '1') {
+        $evTag = 'Nigeria 2027 Elections';
+        $evExp = strtotime('2027-04-30 23:59:59');
+        $elQs = [
+            ['Politics & Civics', 1, 'Which independent body is constitutionally responsible for conducting general elections in Nigeria?', ['INEC', 'EFCC', 'NPC', 'NCC'], 0, 'The Independent National Electoral Commission (INEC) organises federal and state elections across Nigeria.', '1999 Constitution of Nigeria'],
+            ['Politics & Civics', 1, 'What is the minimum legal voting age for citizens in Nigerian general elections?', ['18 years', '16 years', '21 years', '25 years'], 0, 'Under the 1999 Constitution and Electoral Act, Nigerian citizens aged 18 and above may register and vote.', 'Electoral Act 2022'],
+            ['Politics & Civics', 1, 'What card must a registered Nigerian voter present at the polling unit to be accredited to vote?', ['Permanent Voter Card (PVC)', 'Driver\'s Licence', 'International Passport', 'Birth Certificate'], 0, 'INEC requires a valid Permanent Voter Card (PVC) verified via BVAS for voter accreditation.', 'INEC Guidelines'],
+            ['Politics & Civics', 2, 'In Nigerian elections, what does the INEC acronym BVAS stand for?', ['Bimodal Voter Accreditation System', 'Ballot Verification & Audit Service', 'Biometric Voting Access Software', 'Basic Voter Authentication Scanner'], 0, 'BVAS authenticates voters using fingerprints and facial recognition and uploads polling unit results to IReV.', 'INEC'],
+            ['Politics & Civics', 2, 'Which online portal does INEC use to publish scanned polling unit result sheets for public viewing?', ['IReV', 'NIMC', 'TSA', 'CAC'], 0, 'The INEC Result Viewing Portal (IReV) allows citizens to view Form EC8A polling unit results in near real time.', 'INEC'],
+            ['Politics & Civics', 2, 'Besides winning the highest votes nationwide, a Nigerian presidential candidate must score at least 25% of votes in how many states?', ['At least two-thirds of the 36 states (24 states) and the FCT', 'At least half of the 36 states (18 states)', 'All 36 states', 'At least 12 states'], 0, 'Section 134 of the 1999 Constitution requires both a plurality of votes and at least 25% in two-thirds of states and the FCT.', '1999 Constitution (Sec. 134)'],
+            ['Politics & Civics', 2, 'How many Senators represent Nigeria\'s 36 states and the Federal Capital Territory in the National Assembly?', ['109', '72', '108', '360'], 0, 'Each of Nigeria\'s 36 states elects 3 Senators (108), plus 1 Senator representing the FCT, totaling 109.', '1999 Constitution'],
+            ['Politics & Civics', 2, 'How many elected members sit in Nigeria\'s House of Representatives?', ['360', '109', '250', '400'], 0, 'Nigeria\'s House of Representatives comprises 360 federal constituencies allocated by population across the 36 states and FCT.', '1999 Constitution'],
+            ['Politics & Civics', 3, 'In Nigeria\'s Fourth Republic (since 1999), how long is a single constitutional term for the President and State Governors?', ['4 years', '5 years', '6 years', '3 years'], 0, 'The President and State Governors serve 4-year terms and may be elected for a maximum of two terms.', '1999 Constitution'],
+            ['Politics & Civics', 3, 'On Nigerian election days, which two sets of elections are traditionally held together on the first voting Saturday?', ['Presidential and National Assembly elections', 'Governorship and Local Government elections', 'Presidential and Governorship elections', 'Senate and State Assembly elections'], 0, 'INEC schedules Presidential and National Assembly (Senate & House) elections first, followed two weeks later by Governorship and State Houses of Assembly.', 'INEC Timetable'],
+        ];
+        $insEl = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code,event_tag,expires_at) VALUES (?,?,?,?,?,?,?,?,'','','NG',?,?)");
+        $addedEl = 0;
+        foreach ($elQs as $eq) {
+            $hash = sha1('NG|ev|' . strtolower(preg_replace('/\s+/', ' ', $eq[2])));
+            $insEl->execute([$hash, $eq[0], $eq[1], $eq[2], json_encode($eq[3], JSON_UNESCAPED_UNICODE), $eq[4], $eq[5], $eq[6], $evTag, $evExp]);
+            if ($insEl->rowCount() > 0) $addedEl++;
+        }
+        $pdo->prepare("INSERT OR IGNORE INTO country_events (country_code,title,event_date,status,expires_at,question_count,created_at) VALUES ('NG',?, 'Feb–Mar 2027', 'active', ?, ?, ?)")
+            ->execute([$evTag, $evExp, max($addedEl, count($elQs)), time()]);
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v1','1')")->execute();
+    }
+} catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
 try {
     $metaNg = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_tag_v2'")->fetchColumn();
@@ -448,6 +491,35 @@ function gemini_json($cfg, $model, $prompt, $temperature = 0.7) {
     $list = parse_json_list($res['candidates'][0]['content']['parts'][0]['text'] ?? '');
     if (!is_array($list)) fail('Generation failed: ' . ($res['error']['message'] ?? 'bad response'), 502);
     return array_values($list);
+}
+function gemini_json_grounded($cfg, $model, $prompt, $temperature = 0.45) {
+    if (empty($cfg['geminiApiKey'])) fail('geminiApiKey not configured in trivia_config.json', 500);
+    if (!preg_match('/^gemini-[a-z0-9.\-]+$/i', $model)) fail('Bad model');
+    $ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . urlencode($cfg['geminiApiKey']));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_TIMEOUT => 90,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'contents' => [['parts' => [['text' => $prompt]]]],
+            'tools' => [['google_search' => new stdClass()]],
+            'generationConfig' => ['temperature' => $temperature],
+        ]),
+    ]);
+    $raw = curl_exec($ch);
+    curl_close($ch);
+    if ($raw !== false) {
+        $res = json_decode($raw, true);
+        $parts = $res['candidates'][0]['content']['parts'] ?? [];
+        $txt = '';
+        foreach ($parts as $p) {
+            if (!empty($p['text'])) $txt .= $p['text'] . "\n";
+        }
+        $list = parse_json_list($txt);
+        if (is_array($list) && count($list) > 0) return array_values($list);
+    }
+    return gemini_json($cfg, $model, $prompt, $temperature);
 }
 if ((int)$pdo->query('SELECT COUNT(*) c FROM trivia_questions')->fetch()['c'] === 0) seed_questions($pdo, __DIR__ . '/trivia-seed.php');
 seed_proverb_questions($pdo);
@@ -1317,8 +1389,118 @@ if ($action === 'user_profile') {
     out(['profile' => user_profile_payload($pdo, $target, optional_user_id($pdo))]);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions','admin_announcements','admin_announcement_save','admin_announcement_toggle','admin_announcement_delete','admin_announcement_push'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions','admin_announcements','admin_announcement_save','admin_announcement_toggle','admin_announcement_delete','admin_announcement_push','admin_events_overview','admin_events_suggest','admin_events_generate','admin_events_toggle'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
+    if ($action === 'admin_events_overview') {
+        $now = time();
+        $cRows = $pdo->query("SELECT COALESCE(NULLIF(UPPER(country_code),''),'NG') AS cc, COUNT(*) AS users FROM trivia_users GROUP BY cc ORDER BY users DESC")->fetchAll();
+        $countries = array_map(fn($r) => [
+            'countryCode' => (string)$r['cc'],
+            'users' => (int)$r['users'],
+            'eligible' => (int)$r['users'] >= 10,
+        ], $cRows);
+        $evRows = $pdo->query("SELECT * FROM country_events ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, created_at DESC LIMIT 60")->fetchAll();
+        $cntSt = $pdo->prepare("SELECT COUNT(*) FROM trivia_questions WHERE country_code=? AND event_tag=? AND (expires_at IS NULL OR expires_at=0 OR expires_at>?)");
+        $events = array_map(function($e) use ($cntSt, $now) {
+            $cntSt->execute([$e['country_code'], $e['title'], $now]);
+            $activeQ = (int)$cntSt->fetchColumn();
+            return [
+                'id' => (int)$e['id'],
+                'countryCode' => (string)$e['country_code'],
+                'title' => (string)$e['title'],
+                'eventDate' => (string)($e['event_date'] ?? ''),
+                'status' => (string)($e['status'] ?? 'active'),
+                'expiresAt' => (int)($e['expires_at'] ?? 0),
+                'questionCount' => (int)($e['question_count'] ?? 0),
+                'activeQuestions' => $activeQ,
+                'createdAt' => (int)($e['created_at'] ?? 0),
+            ];
+        }, $evRows);
+        out(['threshold' => 10, 'countries' => $countries, 'events' => $events]);
+    }
+    if ($action === 'admin_events_suggest') {
+        $b = body();
+        $cc = strtoupper(trim((string)($b['countryCode'] ?? 'NG')));
+        if (!preg_match('/^[A-Z]{2}$/', $cc)) fail('Invalid country code');
+        $today = date('F j, Y');
+        $model = $cfg['geminiModel'] ?? 'gemini-2.5-flash';
+        $prompt = "Today's date is {$today}. Suggest 5 significant, verifiable upcoming (next 90 days) or just-passed (past 30 days) national events for country ISO code {$cc} that make engaging, educational trivia questions (examples: upcoming general elections & civic education, national holidays, major sports tournaments, cultural festivals, historic anniversaries, major award shows). Keep political/election topics strictly neutral and civic-education focused. Return ONLY a JSON array of objects with keys: title (short catchy event tag, max 36 chars), eventDate (e.g. 'Feb 2027' or 'Dec 2026'), category (one of: Politics & Civics, History, General Knowledge, Football, Other Sports, Music, Movies, World Facts, Food & Drinks), summary (1 sentence).";
+        $items = gemini_json_grounded($cfg, $model, $prompt, 0.45);
+        $clean = [];
+        foreach (array_slice($items, 0, 6) as $it) {
+            if (!is_array($it) || empty($it['title'])) continue;
+            $clean[] = [
+                'title' => substr(trim((string)$it['title']), 0, 48),
+                'eventDate' => substr(trim((string)($it['eventDate'] ?? '')), 0, 32),
+                'category' => trim((string)($it['category'] ?? 'General Knowledge')),
+                'summary' => substr(trim((string)($it['summary'] ?? '')), 0, 180),
+            ];
+        }
+        out(['countryCode' => $cc, 'suggestions' => $clean]);
+    }
+    if ($action === 'admin_events_generate') {
+        $b = body();
+        $cc = strtoupper(trim((string)($b['countryCode'] ?? 'NG')));
+        $title = substr(trim((string)($b['title'] ?? '')), 0, 48);
+        $eventDate = substr(trim((string)($b['eventDate'] ?? '')), 0, 32);
+        $count = max(3, min(12, (int)($b['count'] ?? 8)));
+        $expiresDays = max(0, min(365, (int)($b['expiresDays'] ?? 30)));
+        if (!preg_match('/^[A-Z]{2}$/', $cc)) fail('Invalid country code');
+        if ($title === '') fail('Event title is required');
+        $today = date('F j, Y');
+        $catsList = implode(', ', CATEGORIES);
+        $model = $cfg['geminiModel'] ?? 'gemini-2.5-flash';
+        $prompt = "Today is {$today}. Generate {$count} verified, multiple-choice trivia questions for country ISO code {$cc} about the event: \"{$title}\" ({$eventDate}).\n"
+            . "STRICT RULES:\n"
+            . "1. Every fact must be 100% verified and indisputable. Use web search grounding for current dates/rules.\n"
+            . "2. If this event involves elections or politics, keep EVERY question strictly neutral, non-partisan, and civic-education focused (electoral commission procedures, constitutional rules, voting process, historical milestones — NEVER endorse, attack, or take sides on any candidate or party).\n"
+            . "3. Mix difficulty 1 (easy) to 3 (medium). Each question must have 4 distinct options and a concise, accurate 1-sentence explanation + source.\n"
+            . "4. Choose category from: {$catsList}.\n"
+            . "Return ONLY a JSON array of objects: {\"category\": string, \"difficulty\": 1|2|3, \"question\": string, \"options\": [string,string,string,string], \"answer\": 0|1|2|3, \"explanation\": string, \"source\": string}.";
+        $items = gemini_json_grounded($cfg, $model, $prompt, 0.4);
+        $now = time();
+        $expiresAt = $expiresDays > 0 ? ($now + $expiresDays * 86400) : 0;
+        $ins = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code,event_tag,expires_at) VALUES (?,?,?,?,?,?,?,?,'','',?,?,?)");
+        $added = 0;
+        foreach ($items as $it) {
+            if (!is_array($it)) continue;
+            $qText = trim((string)($it['question'] ?? ''));
+            $opts = is_array($it['options'] ?? null) ? array_values(array_map('strval', $it['options'])) : [];
+            $ans = (int)($it['answer'] ?? -1);
+            $cat = in_array((string)($it['category'] ?? ''), CATEGORIES, true) ? (string)$it['category'] : 'General Knowledge';
+            $diff = max(1, min(4, (int)($it['difficulty'] ?? 2)));
+            $exp = trim((string)($it['explanation'] ?? ''));
+            $src = trim((string)($it['source'] ?? ''));
+            if ($qText === '' || count($opts) !== 4 || $ans < 0 || $ans > 3) continue;
+            $hash = sha1($cc . '|ev|' . strtolower(preg_replace('/\s+/', ' ', $qText)));
+            $ins->execute([$hash, $cat, $diff, $qText, json_encode($opts, JSON_UNESCAPED_UNICODE), $ans, $exp, $src, $cc, $title, $expiresAt]);
+            if ($ins->rowCount() > 0) $added++;
+        }
+        $pdo->prepare("INSERT INTO country_events (country_code,title,event_date,status,expires_at,question_count,created_at) VALUES (?,?,?,'active',?,?,?)
+            ON CONFLICT(country_code,title) DO UPDATE SET event_date=excluded.event_date, status='active', expires_at=excluded.expires_at, question_count=question_count+excluded.question_count")
+            ->execute([$cc, $title, $eventDate, $expiresAt, $added, $now]);
+        out(['ok' => true, 'added' => $added, 'title' => $title, 'countryCode' => $cc, 'expiresAt' => $expiresAt]);
+    }
+    if ($action === 'admin_events_toggle') {
+        $b = body();
+        $id = (int)($b['id'] ?? 0);
+        $mode = (string)($b['mode'] ?? '');
+        if ($id <= 0 || !in_array($mode, ['archive', 'activate', 'delete'], true)) fail('Bad event action');
+        $st = $pdo->prepare('SELECT * FROM country_events WHERE id=?'); $st->execute([$id]); $ev = $st->fetch();
+        if (!$ev) fail('Event not found', 404);
+        if ($mode === 'delete') {
+            $pdo->prepare('DELETE FROM trivia_questions WHERE country_code=? AND event_tag=?')->execute([$ev['country_code'], $ev['title']]);
+            $pdo->prepare('DELETE FROM country_events WHERE id=?')->execute([$id]);
+        } elseif ($mode === 'archive') {
+            $pdo->prepare("UPDATE country_events SET status='archived' WHERE id=?")->execute([$id]);
+            $pdo->prepare('UPDATE trivia_questions SET expires_at=1 WHERE country_code=? AND event_tag=?')->execute([$ev['country_code'], $ev['title']]);
+        } else {
+            $newExp = ((int)$ev['expires_at'] > time()) ? (int)$ev['expires_at'] : (time() + 30 * 86400);
+            $pdo->prepare("UPDATE country_events SET status='active', expires_at=? WHERE id=?")->execute([$newExp, $id]);
+            $pdo->prepare('UPDATE trivia_questions SET expires_at=? WHERE country_code=? AND event_tag=?')->execute([$newExp, $ev['country_code'], $ev['title']]);
+        }
+        out(['ok' => true]);
+    }
     if ($action === 'admin_payouts') {
         $rows = $pdo->query("SELECT a.*, u.name, u.email, u.last_seen FROM airtime_requests a LEFT JOIN trivia_users u ON u.id=a.user_id ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC LIMIT 100")->fetchAll();
         $rows = array_map(fn($r) => $r + ['online' => user_is_online((int)($r['last_seen'] ?? 0))], $rows);
@@ -1891,7 +2073,7 @@ function run_view($pdo, $run, $user) {
         $opts = json_decode($q['options'], true); $order = json_decode($run['cur_order'], true); $removed = json_decode($run['cur_removed'] ?: '[]', true);
         $shown = []; foreach ($order as $pos => $orig) $shown[] = ['text' => $opts[$orig], 'removed' => in_array($pos, $removed)];
         $secondsLeft = ((int)$run['cur_started'] > 0) ? max(0, $totalSec - $pause['elapsed']) : $totalSec;
-        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''), 'options' => $shown, 'secondsLeft' => $secondsLeft];
+        $out['question'] = ['id' => (int)$q['id'], 'category' => $q['category'], 'eventTag' => (string)($q['event_tag'] ?? ''), 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''), 'options' => $shown, 'secondsLeft' => $secondsLeft];
     }
     return $out;
 }
@@ -1956,24 +2138,40 @@ function ensure_country_questions($pdo, $cfg, $countryCode) {
 function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats = []) {
     $in = implode(',', $diffs);
     $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
+    $now = time();
+    $expSql = " AND (expires_at IS NULL OR expires_at=0 OR expires_at>$now)";
+
+    // ~25% chance to surface an active, timely Country Event question (when available & unseen)
+    if (mt_rand(1, 100) <= 25) {
+        $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
+        $evSt->execute([$cc]);
+        $evQ = $evSt->fetch();
+        if (!$evQ) {
+            $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql $ex ORDER BY RANDOM() LIMIT 1");
+            $evSt->execute([$cc]);
+            $evQ = $evSt->fetch();
+        }
+        if ($evQ) return $evQ;
+    }
+
     // Country filter: NG gets global ('') + NG; non-NG excludes Naija Culture & NG-only questions, gets global ('') + their country
     if ($cc === 'NG') {
-        $cSql = " AND (country_code IS NULL OR country_code='' OR country_code='NG')";
+        $cSql = " AND (country_code IS NULL OR country_code='' OR country_code='NG') $expSql";
         $cParams = [];
     } else {
         // ~30% chance to serve a local question from the player's own country so they feel right at home!
         if (mt_rand(1, 100) <= 30) {
-            $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
+            $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
             $locSt->execute([$cc]);
             $locQ = $locSt->fetch();
             if (!$locQ) {
-                $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $ex ORDER BY RANDOM() LIMIT 1");
+                $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql $ex ORDER BY RANDOM() LIMIT 1");
                 $locSt->execute([$cc]);
                 $locQ = $locSt->fetch();
             }
             if ($locQ) return $locQ;
         }
-        $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)";
+        $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql";
         $cParams = [$cc];
     }
     $allowed = is_array($favCats) ? array_values(array_intersect($favCats, CATEGORIES)) : [];
@@ -2066,24 +2264,32 @@ function daily_set($pdo, $userCountry = 'NG') {
     $dayKey = ($cc === 'NG') ? $day : "{$day}:{$cc}";
     $st = $pdo->prepare('SELECT qids FROM daily_sets WHERE day=?'); $st->execute([$dayKey]); $row = $st->fetch();
     if ($row) return json_decode($row['qids'], true) ?: [];
+    $now = time();
+    $expSql = " AND (expires_at IS NULL OR expires_at=0 OR expires_at>$now)";
     if ($cc === 'NG') {
-        $rows = $pdo->query("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND (country_code IS NULL OR country_code='' OR country_code='NG')")->fetchAll();
-        if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE (country_code IS NULL OR country_code='' OR country_code='NG')")->fetchAll();
+        $rows = $pdo->query("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND (country_code IS NULL OR country_code='' OR country_code='NG') $expSql")->fetchAll();
+        if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE (country_code IS NULL OR country_code='' OR country_code='NG') $expSql")->fetchAll();
     } else {
-        $stR = $pdo->prepare("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)");
+        $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
         $stR->execute([$cc]);
         $rows = $stR->fetchAll();
         if (count($rows) < DAILY_QUESTIONS) {
-            $stR = $pdo->prepare("SELECT id,category,difficulty,country_code FROM trivia_questions WHERE category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)");
+            $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
             $stR->execute([$cc]);
             $rows = $stR->fetchAll();
         }
     }
     if (count($rows) < DAILY_QUESTIONS) fail('Not enough questions for the Daily Challenge', 503);
     $picked = [];
-    // Include 1 local country question first when available!
-    $localRows = array_values(array_filter($rows, fn($r) => strtoupper((string)($r['country_code'] ?? '')) === $cc));
-    if ($localRows) {
+    // Include 1 active Country Event question first when available!
+    $eventRows = array_values(array_filter($rows, fn($r) => strtoupper((string)($r['country_code'] ?? '')) === $cc && trim((string)($r['event_tag'] ?? '')) !== ''));
+    if ($eventRows) {
+        $er = $eventRows[array_rand($eventRows)];
+        $picked[] = (int)$er['id'];
+    }
+    // Include 1 local country question when available (if not already covered by event question)!
+    $localRows = array_values(array_filter($rows, fn($r) => strtoupper((string)($r['country_code'] ?? '')) === $cc && !in_array((int)$r['id'], $picked, true)));
+    if ($localRows && count($picked) === 0) {
         $lr = $localRows[array_rand($localRows)];
         $picked[] = (int)$lr['id'];
     }
@@ -2144,11 +2350,11 @@ function daily_state($pdo, $attempt, $user) {
     $idx = max(0, min(DAILY_QUESTIONS - 1, (int)$attempt['current_index']));
     $qid = (int)($qids[$idx] ?? 0);
     if (!$qid) { $out['status'] = 'completed'; return $out; }
-    $st = $pdo->prepare('SELECT id,category,question,options,answer,image_url FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
+    $st = $pdo->prepare('SELECT id,category,event_tag,question,options,answer,image_url FROM trivia_questions WHERE id=?'); $st->execute([$qid]); $q = $st->fetch();
     if (!$q) fail('Daily Challenge question unavailable', 503);
     $opts = json_decode($q['options'], true) ?: [];
     $started = (int)$attempt['cur_started'];
-    $out['question'] = ['index' => $idx, 'category' => $q['category'], 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''),
+    $out['question'] = ['index' => $idx, 'category' => $q['category'], 'eventTag' => (string)($q['event_tag'] ?? ''), 'text' => $q['question'], 'imageUrl' => (string)($q['image_url'] ?? ''),
         'options' => array_map(fn($t) => ['text' => $t, 'removed' => false], $opts),
         'secondsLeft' => $started > 0 ? max(0, QUESTION_SECONDS - (time() - $started)) : QUESTION_SECONDS];
     return $out;

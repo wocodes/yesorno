@@ -1040,9 +1040,16 @@ export default function V2View(P: ViewProps) {
                   </span>
                 )}
               </div>
-              <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
-                {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} pts
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0 justify-end">
+                {q.eventTag && (
+                  <span className="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#FF7A59]/25 to-[#FFC832]/25 border border-[#FFC832]/50 text-[#FFD966] text-[11px] font-extrabold truncate max-w-[165px]" title={q.eventTag}>
+                    🔥 {q.eventTag}
+                  </span>
+                )}
+                <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
+                  {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} pts
+                </span>
+              </div>
             </div>
             <StagePills step={stepInStage(run.level)} cleared={!!result?.correct && stepInStage(run.level) === 5} />
 

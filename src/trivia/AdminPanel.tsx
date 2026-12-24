@@ -31,6 +31,9 @@ function fmtDur(sec: number) {
 }
 interface Stats { questions: { category: string; difficulty: number; n: number }[]; coverage: { total: number; withExplanation: number; withSource: number } }
 interface AnnouncementAdminRow { id: number; title: string; body: string; tone: string; displayMode?: AnnouncementDisplayMode; isVisible: boolean; pushedAt: number; pushedCount: number; dismissals: number; createdAt: number; updatedAt: number }
+interface EventCountryStat { countryCode: string; users: number; eligible: boolean }
+interface CountryEventRow { id: number; countryCode: string; title: string; eventDate: string; status: string; expiresAt: number; questionCount: number; activeQuestions: number; createdAt: number }
+interface EventSuggestion { title: string; eventDate: string; category: string; summary: string }
 
 async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
@@ -44,7 +47,7 @@ async function adminApi<T>(action: string, token: string, body?: unknown): Promi
 }
 
 export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser | null; token: string | null; isV2?: boolean; onClose: () => void; flash: (m: string) => void }) {
-  const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats' | 'announcements'>('analytics');
+  const [tab, setTab] = useState<'analytics' | 'payouts' | 'reports' | 'feedback' | 'winners' | 'stats' | 'announcements' | 'events'>('analytics');
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
@@ -61,6 +64,15 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   const [annVisible, setAnnVisible] = useState(true);
   const [annSendPush, setAnnSendPush] = useState(false);
   const [annBusy, setAnnBusy] = useState(false);
+  const [evCountries, setEvCountries] = useState<EventCountryStat[]>([]);
+  const [evRows, setEvRows] = useState<CountryEventRow[]>([]);
+  const [evSuggestions, setEvSuggestions] = useState<EventSuggestion[]>([]);
+  const [evCountry, setEvCountry] = useState('NG');
+  const [evTitle, setEvTitle] = useState('');
+  const [evDate, setEvDate] = useState('');
+  const [evCount, setEvCount] = useState(8);
+  const [evExpiresDays, setEvExpiresDays] = useState(30);
+  const [evBusy, setEvBusy] = useState(false);
   const annBodyRef = useRef<HTMLTextAreaElement>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -82,6 +94,11 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       if (t === 'stats') setStats(await adminApi('admin_stats', token));
       if (t === 'analytics') setAnalytics(await adminApi('admin_analytics', token));
       if (t === 'announcements') setAnnouncements((await adminApi<{ announcements: AnnouncementAdminRow[] }>('admin_announcements', token)).announcements);
+      if (t === 'events') {
+        const res = await adminApi<{ countries: EventCountryStat[]; events: CountryEventRow[] }>('admin_events_overview', token);
+        setEvCountries(res.countries || []);
+        setEvRows(res.events || []);
+      }
     } catch (e: any) {
       setErr(e.message);
     }
@@ -418,7 +435,7 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
       ) : (
         <div>
           <div className={`grid grid-cols-3 gap-2 mb-4 text-xs font-bold`}>
-            {([['analytics', isV2 ? 'Overview' : '📊 Analytics'], ['payouts', isV2 ? 'Payouts' : '💰 Payouts'], ['reports', isV2 ? 'Reports' : '🚩 Reports'], ['feedback', isV2 ? 'Feedback' : '💬 Feedback'], ['winners', isV2 ? 'Winners' : '🏆 Winners'], ['stats', isV2 ? 'Bank' : '📚 Bank'], ['announcements', isV2 ? 'Announce' : '📣 Announce']] as const).map(([id, label]) => (
+            {([['analytics', isV2 ? 'Overview' : '📊 Analytics'], ['payouts', isV2 ? 'Payouts' : '💰 Payouts'], ['reports', isV2 ? 'Reports' : '🚩 Reports'], ['feedback', isV2 ? 'Feedback' : '💬 Feedback'], ['winners', isV2 ? 'Winners' : '🏆 Winners'], ['stats', isV2 ? 'Bank' : '📚 Bank'], ['announcements', isV2 ? 'Announce' : '📣 Announce'], ['events', isV2 ? 'Events' : '📅 Events']] as const).map(([id, label]) => (
               <button key={id} onClick={() => setTab(id)} className={`min-h-[40px] rounded-[14px] transition ${
                 tab === id
                   ? (isV2 ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold shadow-md shadow-amber-500/20' : 'bg-amber-400 text-slate-900')
@@ -858,6 +875,184 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === 'events' && (
+            <div className="grid gap-3.5 text-xs">
+              <div className="rounded-2xl border border-[#FFC832]/30 bg-[#FFC832]/10 p-3.5">
+                <div className="font-extrabold text-sm text-[#FFD966]">🔥 Country Events Studio (≥ 10 users)</div>
+                <p className="mt-1 text-[11px] text-white/75 leading-relaxed">
+                  Surface timely, fact-checked questions for upcoming or recent national events (holidays, elections, tournaments) in Ladder &amp; Daily Challenge. Election packs are strictly neutral &amp; civic-education focused.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {evCountries.map(c => {
+                    const info = getCountry(c.countryCode);
+                    const sel = evCountry === c.countryCode;
+                    return (
+                      <button
+                        key={c.countryCode}
+                        type="button"
+                        onClick={() => { setEvCountry(c.countryCode); setEvSuggestions([]); }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                          sel
+                            ? 'bg-[#FFC832] text-[#140E2E] border-[#FFC832]'
+                            : c.eligible
+                              ? 'bg-[#2EE6A6]/15 border-[#2EE6A6]/40 text-[#2EE6A6]'
+                              : 'bg-white/5 border-white/10 text-white/55'
+                        }`}
+                      >
+                        {isoToFlag(c.countryCode)} {info.name} ({c.users}){c.eligible ? ' ✓' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 grid gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-white/90">Generate Verified Event Pack ({isoToFlag(evCountry)} {getCountry(evCountry).name})</span>
+                  <button
+                    type="button"
+                    disabled={evBusy || !token}
+                    onClick={async () => {
+                      if (!token) return;
+                      setEvBusy(true); setErr('');
+                      try {
+                        const r = await adminApi<{ suggestions: EventSuggestion[] }>('admin_events_suggest', token, { countryCode: evCountry });
+                        setEvSuggestions(r.suggestions || []);
+                        flash(`Loaded ${(r.suggestions || []).length} live event suggestions!`);
+                      } catch (e: any) { setErr(e.message); }
+                      setEvBusy(false);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#7C5CFF]/25 border border-[#B8A6FF]/40 text-[#DDD7FA] font-extrabold text-[11px] disabled:opacity-40"
+                  >
+                    {evBusy ? 'Searching…' : '✨ Suggest Events'}
+                  </button>
+                </div>
+
+                {evSuggestions.length > 0 && (
+                  <div className="grid gap-1.5">
+                    {evSuggestions.map((s, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => { setEvTitle(s.title); setEvDate(s.eventDate); }}
+                        className="text-left rounded-xl border border-white/10 bg-white/[0.05] hover:bg-white/10 p-2.5 transition"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-[#FFD966]">{s.title}</span>
+                          <span className="text-[10px] text-white/55">{s.eventDate}</span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-white/70">{s.summary}</p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  value={evTitle}
+                  onChange={e => setEvTitle(e.target.value)}
+                  placeholder="Event title (e.g. Nigeria 2027 Elections)"
+                  className="min-h-[40px] rounded-xl bg-black/30 border border-white/15 px-3 text-xs text-white placeholder:text-white/40"
+                />
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    value={evDate}
+                    onChange={e => setEvDate(e.target.value)}
+                    placeholder="Date (e.g. Feb 2027)"
+                    className="min-h-[38px] rounded-xl bg-black/30 border border-white/15 px-2.5 text-xs text-white placeholder:text-white/40"
+                  />
+                  <select value={evCount} onChange={e => setEvCount(Number(e.target.value))} className="min-h-[38px] rounded-xl bg-slate-900 border border-white/15 px-2 text-xs">
+                    <option value={5}>5 questions</option>
+                    <option value={8}>8 questions</option>
+                    <option value={10}>10 questions</option>
+                  </select>
+                  <select value={evExpiresDays} onChange={e => setEvExpiresDays(Number(e.target.value))} className="min-h-[38px] rounded-xl bg-slate-900 border border-white/15 px-2 text-xs">
+                    <option value={14}>Expires 14d</option>
+                    <option value={30}>Expires 30d</option>
+                    <option value={90}>Expires 90d</option>
+                    <option value={0}>Evergreen</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={evBusy || !evTitle.trim() || !token}
+                  onClick={async () => {
+                    if (!token || !evTitle.trim()) return;
+                    setEvBusy(true); setErr('');
+                    try {
+                      const r = await adminApi<{ added: number; title: string }>('admin_events_generate', token, {
+                        countryCode: evCountry,
+                        title: evTitle.trim(),
+                        eventDate: evDate.trim(),
+                        count: evCount,
+                        expiresDays: evExpiresDays,
+                      });
+                      flash(`🔥 Published ${r.added} questions for "${r.title}"!`);
+                      setEvTitle(''); setEvDate('');
+                      await loadTab('events');
+                    } catch (e: any) { setErr(e.message); }
+                    setEvBusy(false);
+                  }}
+                  className="min-h-[42px] rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-xs disabled:opacity-40"
+                >
+                  {evBusy ? 'Generating fact-checked pack…' : '🚀 Generate & Publish Event Pack'}
+                </button>
+              </div>
+
+              <div className="grid gap-2">
+                {evRows.length === 0 ? (
+                  <p className="text-center text-white/45 py-4">No country event packs yet.</p>
+                ) : evRows.map(ev => (
+                  <div key={ev.id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{isoToFlag(ev.countryCode)}</span>
+                        <span className="font-extrabold text-white truncate">{ev.title}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/50'}`}>{ev.status}</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-white/55">
+                        {ev.activeQuestions} active Qs{ev.eventDate ? ` · ${ev.eventDate}` : ''}{ev.expiresAt > 0 ? ` · ends ${new Date(ev.expiresAt * 1000).toLocaleDateString()}` : ' · evergreen'}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={evBusy || !token}
+                        onClick={async () => {
+                          if (!token) return;
+                          setEvBusy(true);
+                          try {
+                            await adminApi('admin_events_toggle', token, { id: ev.id, mode: ev.status === 'active' ? 'archive' : 'activate' });
+                            await loadTab('events');
+                          } catch (e: any) { setErr(e.message); }
+                          setEvBusy(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 font-bold text-[10px]"
+                      >
+                        {ev.status === 'active' ? 'Pause' : 'Activate'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={evBusy || !token}
+                        onClick={async () => {
+                          if (!token || !confirm(`Delete "${ev.title}" and its event questions?`)) return;
+                          setEvBusy(true);
+                          try {
+                            await adminApi('admin_events_toggle', token, { id: ev.id, mode: 'delete' });
+                            await loadTab('events');
+                          } catch (e: any) { setErr(e.message); }
+                          setEvBusy(false);
+                        }}
+                        className="px-2 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 font-bold text-[10px]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

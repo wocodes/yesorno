@@ -4,7 +4,6 @@ import { api, ExplanationCard } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
 import { play } from './sound';
-import { AirtimeProgress } from './AirtimeProgress';
 import { MasteryUpCard } from './MasteryBadge';
 import { masteryUpMessage } from './categories';
 import type { MasteryUp } from './categories';
@@ -14,6 +13,7 @@ import { QuestionMedia } from './QuestionMedia';
 interface DailyQuestion {
   index: number;
   category: string;
+  eventTag?: string;
   text: string;
   imageUrl?: string;
   options: { text: string; removed: boolean }[];
@@ -219,7 +219,7 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
           <section className="mt-10 text-center">
             <div className="text-6xl">🧠</div>
             <h2 className="mt-3 text-3xl font-black">Daily Challenge complete</h2>
-            <p className="mt-1 text-white/60">{correct}/{state.total} correct · +{earned} coins</p>
+            <p className="mt-1 text-white/60">{correct}/{state.total} correct · +{earned} pts</p>
             <div className="mt-6 flex justify-center gap-2 text-4xl" aria-label={`${correct} correct out of ${state.total}`}>
               {grid.map((cell, i) => (
                 <motion.span
@@ -239,11 +239,10 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
                 <div className="text-xs text-white/50">Daily streak</div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <div className="text-2xl font-black">🪙 {earned}</div>
-                <div className="text-xs text-white/50">Coins earned</div>
+                <div className="text-2xl font-black">⭐ {earned}</div>
+                <div className="text-xs text-white/50">Points earned</div>
               </div>
             </div>
-            <AirtimeProgress coins={state.user.coins} className="mt-4" />
 
             <button onClick={shareResult} className="mt-6 w-full min-h-[56px] rounded-2xl bg-emerald-500 text-slate-900 font-black active:scale-95 transition">📤 Share my result</button>
             <button onClick={onClose} className="mt-3 w-full min-h-[52px] rounded-2xl bg-white/10 font-bold active:scale-95 transition">Back to home</button>
@@ -300,9 +299,16 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
           ))}
         </div>
 
-        <div className="mt-4 flex items-center justify-between">
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">{q.category}</span>
-          <span className={`text-lg font-black ${!result && left <= 10 ? 'text-[#FF5252] animate-pulse' : 'text-white/80'}`}>{result ? 'Answer reveal' : `${left <= 10 ? '🔥' : '⏱'} ${left}s`}</span>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">{q.category}</span>
+            {q.eventTag && (
+              <span className="rounded-full border border-[#FFC832]/50 bg-[#FFC832]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#FFD966]">
+                🔥 {q.eventTag}
+              </span>
+            )}
+          </div>
+          <span className={`text-lg font-black shrink-0 ${!result && left <= 10 ? 'text-[#FF5252] animate-pulse' : 'text-white/80'}`}>{result ? 'Answer reveal' : `${left <= 10 ? '🔥' : '⏱'} ${left}s`}</span>
         </div>
 
         <motion.div
@@ -347,10 +353,9 @@ export default function DailyChallenge({ user, token, flash, onUser, onClose }: 
             transition={{ duration: 0.26, ease: EASE_OUT }}
           >
             <p className={`text-xl font-black ${result.correct ? 'text-emerald-300' : 'text-red-300'}`}>
-              {result.correct ? `Correct! +${result.earned} 🪙` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
+              {result.correct ? `Correct! +${result.earned} ⭐ pts` : result.timedOut ? "⏰ Time's up!" : 'Not quite…'}
             </p>
             {result.masteryUp && <MasteryUpCard up={result.masteryUp} />}
-            <AirtimeProgress coins={result.state.user.coins} className="mt-3" />
             <ExplanationCard explanation={result.explanation} source={result.source} sourceUrl={result.sourceUrl}
               share={{ user: state.user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: result.correct, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: 'Daily Challenge' }}
               flash={flash} />
