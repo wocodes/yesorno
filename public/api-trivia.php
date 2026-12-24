@@ -3267,12 +3267,38 @@ if ($action === 'live_duel_invite') {
     $now = time();
     $acceptedAt = 0;
     $roundStartedAt = 0;
+    $activeCutoff = $now - 600;
+
+    // Collect everyone currently engaged in an active live duel
+    $busySt = $pdo->prepare("SELECT code, creator_id, target_id, status FROM live_duels WHERE status IN ('active','accepted_waiting') AND (round_started_at>=? OR accepted_at>=?)");
+    $busySt->execute([$activeCutoff, $activeCutoff]);
+    $activeRows = $busySt->fetchAll();
+    $busyIds = [];
+    $myActiveWith = [];
+    $myAnyActive = null;
+    foreach ($activeRows as $ar) {
+        $cid = (string)$ar['creator_id'];
+        $tid = (string)$ar['target_id'];
+        $busyIds[$cid] = true;
+        $busyIds[$tid] = true;
+        if ($cid === (string)$uid || $tid === (string)$uid) {
+            $other = ($cid === (string)$uid) ? $tid : $cid;
+            $myActiveWith[$other] = (string)$ar['code'];
+            $myAnyActive = (string)$ar['code'];
+        }
+    }
 
     if ($isRandom) {
+        if ($myAnyActive !== null) {
+            $d = live_duel_sync($pdo, $myAnyActive);
+            if ($d && in_array((string)$d['status'], ['active', 'accepted_waiting'], true)) {
+                out(live_duel_payload($pdo, $d, $uid) + ['rejoined' => true]);
+            }
+        }
         $exclude = array_values(array_unique(array_filter(array_map('strval', (array)($b['excludeIds'] ?? [])))));
         $friendsMap = friend_status_map($pdo, $uid);
         $blockedIds = array_keys(array_filter($friendsMap, fn($st) => $st === 'blocked'));
-        $skip = array_values(array_unique(array_merge([(string)$uid], $exclude, $blockedIds)));
+        $skip = array_values(array_unique(array_merge([(string)$uid], $exclude, $blockedIds, array_keys($busyIds))));
         $ph = implode(',', array_fill(0, count($skip), '?'));
         $onlineCutoff = $now - ONLINE_WINDOW_SEC;
         $onSt = $pdo->prepare("SELECT id, name FROM trivia_users WHERE last_seen>=? AND id NOT IN ($ph) ORDER BY RANDOM() LIMIT 1");
@@ -3290,6 +3316,9 @@ if ($action === 'live_duel_invite') {
             if ($adminId === '' || $adminId === (string)$uid) {
                 fail('No other players are online right now — try again in a moment or challenge a friend!', 409);
             }
+            if (!empty($busyIds[$adminId])) {
+                fail('Players are currently busy in live duels — try again in a moment!', 409);
+            }
             $targetId = $adminId;
         }
     } else {
@@ -3298,6 +3327,25 @@ if ($action === 'live_duel_invite') {
         if (!$target) fail('Player not found', 404);
         $friends = friend_status_map($pdo, $uid);
         if (($friends[$targetId] ?? '') === 'blocked') fail('You cannot challenge this player');
+
+        // 1) Already in an active duel with THIS exact friend -> switch straight to it!
+        if (!empty($myActiveWith[$targetId])) {
+            $d = live_duel_sync($pdo, $myActiveWith[$targetId]);
+            if ($d && in_array((string)$d['status'], ['active', 'accepted_waiting'], true)) {
+                out(live_duel_payload($pdo, $d, $uid) + ['rejoined' => true]);
+            }
+        }
+        // 2) Target friend is currently in a live duel with ANOTHER player -> tell initiator clearly!
+        if (!empty($busyIds[$targetId])) {
+            fail(short_player_name($target['name']) . ' is currently in a live duel with another player. Try again in a moment!', 409);
+        }
+        // 3) Initiator is already in an active duel with someone else
+        if ($myAnyActive !== null) {
+            $d = live_duel_sync($pdo, $myAnyActive);
+            if ($d && in_array((string)$d['status'], ['active', 'accepted_waiting'], true)) {
+                fail('You are already in an active duel — finish it first!', 409);
+            }
+        }
     }
 
     // Cancel any old pending invites created by this user
@@ -3353,6 +3401,12 @@ if ($action === 'live_duel_invite') {
 
 if ($action === 'live_duel_incoming') {
     $now = time();
+    // Never interrupt or flash incoming invites if this player is already in an active live duel
+    $inActSt = $pdo->prepare("SELECT 1 FROM live_duels WHERE (creator_id=? OR target_id=?) AND status='active' AND (round_started_at>=? OR accepted_at>=?) LIMIT 1");
+    $inActSt->execute([$uid, $uid, $now - 600, $now - 600]);
+    if ($inActSt->fetchColumn()) {
+        out(['incoming' => null, 'queued' => null, 'run' => null]);
+    }
     // Expire stale pending invites & resume any runs they had paused
     $expDuels = $pdo->prepare("SELECT code, target_run_id FROM live_duels WHERE status='pending' AND is_random=0 AND created_at<?");
     $expDuels->execute([$now - LIVE_DUEL_INVITE_TTL]);

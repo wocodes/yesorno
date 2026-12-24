@@ -782,10 +782,11 @@ export function DuelSetupSheet({
     setBusy(true);
     setErr('');
     try {
-      const r = await api<LiveDuelState>('live_duel_invite', {
+      const r = await api<LiveDuelState & { rejoined?: boolean }>('live_duel_invite', {
         token,
         body: { mode: 'friend', targetId: t.id, category: overrideCat || category, level: overrideLvl || level },
       });
+      if (r.rejoined) flash('Switching to your active duel!');
       setActiveCode(r.code);
     } catch (e: any) {
       setErr(e.message || 'Could not send duel invite');
