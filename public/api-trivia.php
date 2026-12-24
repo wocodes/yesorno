@@ -2593,10 +2593,35 @@ if ($action === 'notifications') {
     $paid = $st->fetchAll();
 
     $st = $pdo->prepare("SELECT id, kind, title, body, sent_at FROM rank_alerts
-        WHERE user_id=? AND read_at=0 AND kind NOT IN ('friend_request','friend_help')
+        WHERE user_id=? AND read_at=0 AND kind NOT IN ('friend_request','friend_help','chat')
         ORDER BY id DESC LIMIT 8");
     $st->execute([$uid]);
     $alerts = $st->fetchAll();
+
+    $chatMsgs = [];
+    try {
+        $mSt = $pdo->prepare("SELECT m.id, m.sender_id, m.body, m.created_at, u.name, u.avatar, u.last_seen
+            FROM friend_messages m
+            JOIN trivia_users u ON u.id=m.sender_id
+            WHERE m.recipient_id=? AND m.read_at=0
+            ORDER BY m.id DESC LIMIT 8");
+        $mSt->execute([$uid]);
+        $seenSenders = [];
+        foreach ($mSt->fetchAll() as $mr) {
+            $sid = (string)$mr['sender_id'];
+            if (isset($seenSenders[$sid])) continue; // show latest unread per friend
+            $seenSenders[$sid] = true;
+            $chatMsgs[] = [
+                'id' => (int)$mr['id'],
+                'senderId' => $sid,
+                'senderName' => short_player_name($mr['name'] ?? 'Friend'),
+                'senderAvatar' => (string)($mr['avatar'] ?? ''),
+                'senderOnline' => user_is_online((int)($mr['last_seen'] ?? 0)),
+                'body' => (string)$mr['body'],
+                'createdAt' => (int)$mr['created_at'],
+            ];
+        }
+    } catch (Throwable $e) { /* best-effort */ }
 
     out([
         'requests' => $requests,
@@ -2605,6 +2630,7 @@ if ($action === 'notifications') {
         'weekly' => $weeklyItem,
         'paid' => $paid,
         'alerts' => $alerts,
+        'messages' => $chatMsgs,
     ]);
 }
 

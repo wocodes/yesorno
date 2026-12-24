@@ -7,6 +7,7 @@ import { WeeklyPrizeSheet } from './WeeklyPrize';
 import type { WeeklyPrizeInfo } from './WeeklyPrize';
 import { V2Popover } from './motion';
 import { FriendChallenge } from './FriendChallenge';
+import { QuickChatSheet } from './SocialActions';
 
 export interface NotificationUser {
   id: string;
@@ -61,6 +62,16 @@ export interface DuelNotification {
   claimStatus: string;
 }
 
+export interface IncomingChatMessage {
+  id: number;
+  senderId: string;
+  senderName: string;
+  senderAvatar?: string;
+  senderOnline?: boolean;
+  body: string;
+  createdAt: number;
+}
+
 export interface NotificationsData {
   requests: IncomingRequest[];
   friendRequestsTotal: number;
@@ -68,6 +79,7 @@ export interface NotificationsData {
   weekly: WeeklyNotification | null;
   paid: PaidAlert[];
   alerts: AlertRow[];
+  messages?: IncomingChatMessage[];
 }
 
 const money = (n: number | string) => `₦${Number(n || 0).toLocaleString()}`;
@@ -102,6 +114,9 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   const [weekly, setWeekly] = useState<WeeklyPrizeInfo | null>(null);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [duelCode, setDuelCode] = useState('');
+  const [chatFriend, setChatFriend] = useState<{ id: string; name: string; avatar?: string; online?: boolean } | null>(null);
+  const [chatToast, setChatToast] = useState<IncomingChatMessage | null>(null);
+  const lastMsgIdRef = useRef<number>(-1);
   const ref = useRef<HTMLDivElement>(null);
 
   const fetchData = useCallback(async () => {
@@ -131,13 +146,35 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
       if (open || document.visibilityState === 'hidden') return;
       try {
         const r = await fetchData();
-        if (alive) setData(r);
+        if (!alive) return;
+        setData(r);
+        const latest = r.messages?.[0];
+        if (latest) {
+          if (lastMsgIdRef.current === -1) {
+            // On initial load, surface toast if message arrived within last 3 minutes
+            lastMsgIdRef.current = latest.id;
+            if (Math.floor(Date.now() / 1000) - latest.createdAt <= 180) {
+              setChatToast(latest);
+            }
+          } else if (latest.id > lastMsgIdRef.current) {
+            lastMsgIdRef.current = latest.id;
+            setChatToast(latest);
+          }
+        } else if (lastMsgIdRef.current === -1) {
+          lastMsgIdRef.current = 0;
+        }
       } catch { /* quiet background refresh */ }
     };
     void tick();
-    const timer = window.setInterval(tick, 60000);
+    const timer = window.setInterval(tick, 20000);
     return () => { alive = false; window.clearInterval(timer); };
   }, [fetchData, open, token]);
+
+  useEffect(() => {
+    if (!chatToast) return;
+    const t = window.setTimeout(() => setChatToast(null), 9000);
+    return () => window.clearTimeout(t);
+  }, [chatToast]);
 
   useEffect(() => {
     if (!open || !token) return;
@@ -162,11 +199,19 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
 
   const friendTotal = data?.friendRequestsTotal ?? user.friendRequests ?? 0;
   const duels = data?.duels ?? [];
+  const messages = data?.messages ?? [];
   const weeklyAction = data?.weekly?.needsAction ? 1 : 0;
   const paidCount = data?.paid.length ?? user.paidAlerts?.length ?? 0;
   const alertCount = data?.alerts.filter(a => !a.read).length ?? 0;
-  const badge = friendTotal + duels.length + weeklyAction + paidCount + alertCount;
-  const hasItems = friendTotal > 0 || duels.length > 0 || Boolean(data?.weekly) || paidCount > 0 || alertCount > 0 || Boolean(data?.alerts.length);
+  const badge = friendTotal + duels.length + messages.length + weeklyAction + paidCount + alertCount;
+  const hasItems = friendTotal > 0 || duels.length > 0 || messages.length > 0 || Boolean(data?.weekly) || paidCount > 0 || alertCount > 0 || Boolean(data?.alerts.length);
+
+  const openChatWith = (m: IncomingChatMessage) => {
+    setOpen(false);
+    setChatToast(null);
+    setChatFriend({ id: m.senderId, name: m.senderName, avatar: m.senderAvatar, online: m.senderOnline });
+    setData(prev => prev ? { ...prev, messages: (prev.messages ?? []).filter(x => x.senderId !== m.senderId) } : prev);
+  };
 
   const respond = async (requestId: number, action: 'accept' | 'decline') => {
     if (!token || busy) return;
@@ -311,6 +356,34 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               </>
             )}
 
+            {messages.length > 0 && (
+              <>
+                <Section>💬 Quick Chat</Section>
+                <div className="grid gap-1.5">
+                  {messages.map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => openChatWith(m)}
+                      className="w-full rounded-2xl border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 p-2.5 text-left transition"
+                    >
+                      <div className="flex items-center gap-2">
+                        <PlayerAvatar src={m.senderAvatar} name={m.senderName} online={m.senderOnline} className="h-9 w-9 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-black text-white">{m.senderName}</span>
+                            <span className="shrink-0 text-[9px] text-white/45">{timeAgo(m.createdAt)}</span>
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-[#DDD7FA]">“{m.body}”</div>
+                        </div>
+                        <span className="shrink-0 rounded-lg bg-[#FFC832] px-2 py-1 text-[10px] font-black text-[#140E2E]">Reply</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
             {duels.length > 0 && (
               <>
                 <Section>⚔️ Duels</Section>
@@ -452,6 +525,50 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
             } : prev);
           }}
           onClose={() => setWeeklyOpen(false)}
+        />
+      )}
+
+      {chatToast && !chatFriend && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[90] w-[calc(100%-24px)] max-w-sm">
+          <div className="v2-pop rounded-2xl border border-[#7C5CFF]/60 bg-[#120D2D]/95 backdrop-blur-xl p-3 shadow-[0_18px_50px_rgba(0,0,0,0.65)] flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openChatWith(chatToast)}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+            >
+              <PlayerAvatar src={chatToast.senderAvatar} name={chatToast.senderName} online={chatToast.senderOnline} className="h-10 w-10 shrink-0 ring-2 ring-[#7C5CFF]/70" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B8A6FF]">💬 New Message</span>
+                  <span className="text-xs font-extrabold text-white truncate">· {chatToast.senderName}</span>
+                </div>
+                <div className="mt-0.5 truncate text-xs text-[#DDD7FA]">“{chatToast.body}”</div>
+              </div>
+              <span className="shrink-0 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] px-2.5 py-1.5 text-[11px] font-extrabold text-[#140E2E]">
+                Reply
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setChatToast(null)}
+              aria-label="Dismiss message notification"
+              className="shrink-0 w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 grid place-items-center text-xs text-white/65"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {chatFriend && token && (
+        <QuickChatSheet
+          token={token}
+          friend={chatFriend}
+          onClose={() => {
+            setChatFriend(null);
+            void fetchData().then(setData).catch(() => undefined);
+          }}
+          flash={flash}
         />
       )}
 
