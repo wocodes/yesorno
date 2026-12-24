@@ -9,11 +9,13 @@ export interface SocialTarget {
   name: string;
   avatar?: string;
   online?: boolean;
+  isAdminSupport?: boolean;
 }
 
 interface ChatMessage {
   id: number;
   isMe: boolean;
+  isAdmin?: boolean;
   body: string;
   createdAt: number;
 }
@@ -90,10 +92,10 @@ export function QuickChatSheet({
     setSending(false);
   };
 
-  const first = friend.name.trim().split(/\s+/)[0] || friend.name;
+  const first = friend.isAdminSupport ? '3VIA-GO Admin' : (friend.name.trim().split(/\s+/)[0] || friend.name);
 
   return (
-    <Sheet title={`💬 Chat with ${first}`} onClose={onClose}>
+    <Sheet title={friend.isAdminSupport ? '🛡️ 3VIA-GO Admin' : `💬 Chat with ${first}`} onClose={onClose}>
       <div className="grid gap-3">
         <div className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] border border-white/10 px-3 py-2">
           <PlayerAvatar src={friend.avatar} name={friend.name} online={friend.online} className="w-9 h-9 shrink-0" />
@@ -117,11 +119,18 @@ export function QuickChatSheet({
           ) : (
             messages.map(m => (
               <div key={m.id} className={`flex flex-col ${m.isMe ? 'items-end' : 'items-start'}`}>
+                {!m.isMe && m.isAdmin && (
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#FFC832]/15 border border-[#FFC832]/40 px-2 py-0.5 text-[9px] font-extrabold text-[#FFD966]">
+                    🛡️ 3VIA-GO Admin
+                  </span>
+                )}
                 <div
-                  className={`max-w-[82%] rounded-2xl px-3 py-2 text-xs font-semibold leading-relaxed break-words ${
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs font-semibold leading-relaxed break-words ${
                     m.isMe
                       ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] rounded-br-sm'
-                      : 'bg-white/12 text-white border border-white/10 rounded-bl-sm'
+                      : m.isAdmin
+                        ? 'bg-gradient-to-br from-[#7C5CFF]/30 to-[#FFC832]/15 text-white border border-[#FFC832]/45 rounded-bl-sm'
+                        : 'bg-white/12 text-white border border-white/10 rounded-bl-sm'
                   }`}
                 >
                   {m.body}
@@ -439,9 +448,16 @@ export function ChatsInboxSheet({
               >
                 <PlayerAvatar src={f.avatar} name={f.name} online={f.online} className="w-10 h-10 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="font-extrabold text-sm truncate">{f.name}</div>
+                  <div className="font-extrabold text-sm truncate flex items-center gap-1.5">
+                    <span className="truncate">{f.isAdminSupport ? '3VIA-GO Admin' : f.name}</span>
+                    {f.isAdminSupport && (
+                      <span className="shrink-0 rounded-full bg-[#FFC832]/20 border border-[#FFC832]/45 px-1.5 py-0.5 text-[9px] font-black text-[#FFD966]">
+                        🛡️ ADMIN
+                      </span>
+                    )}
+                  </div>
                   <div className="text-[11px] text-white/55">
-                    {unread > 0 ? `${unread} unread message${unread === 1 ? '' : 's'}` : f.online ? '● Online · Tap to chat' : 'Tap to send a quick message'}
+                    {unread > 0 ? `${unread} unread message${unread === 1 ? '' : 's'}` : f.isAdminSupport ? 'Official support chat' : f.online ? '● Online · Tap to chat' : 'Tap to send a quick message'}
                   </div>
                 </div>
                 {unread > 0 ? (

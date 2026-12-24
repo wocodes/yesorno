@@ -70,6 +70,7 @@ export interface IncomingChatMessage {
   senderName: string;
   senderAvatar?: string;
   senderOnline?: boolean;
+  isAdmin?: boolean;
   body: string;
   createdAt: number;
 }
@@ -116,7 +117,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   const [weekly, setWeekly] = useState<WeeklyPrizeInfo | null>(null);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [duelCode, setDuelCode] = useState('');
-  const [chatFriend, setChatFriend] = useState<{ id: string; name: string; avatar?: string; online?: boolean } | null>(null);
+  const [chatFriend, setChatFriend] = useState<{ id: string; name: string; avatar?: string; online?: boolean; isAdminSupport?: boolean } | null>(null);
   const [duelBackTarget, setDuelBackTarget] = useState<DuelTarget | null>(null);
   const [chatToast, setChatToast] = useState<IncomingChatMessage | null>(null);
   const lastMsgIdRef = useRef<number>(-1);
@@ -212,7 +213,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   const openChatWith = (m: IncomingChatMessage) => {
     setOpen(false);
     setChatToast(null);
-    setChatFriend({ id: m.senderId, name: m.senderName, avatar: m.senderAvatar, online: m.senderOnline });
+    setChatFriend({ id: m.senderId, name: m.senderName, avatar: m.senderAvatar, online: m.senderOnline, isAdminSupport: m.isAdmin });
     setData(prev => prev ? { ...prev, messages: (prev.messages ?? []).filter(x => x.senderId !== m.senderId) } : prev);
   };
 
@@ -564,7 +565,9 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
               <PlayerAvatar src={chatToast.senderAvatar} name={chatToast.senderName} online={chatToast.senderOnline} className="h-10 w-10 shrink-0 ring-2 ring-[#7C5CFF]/70" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B8A6FF]">💬 New Message</span>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B8A6FF]">
+                    {chatToast.isAdmin ? '🛡️ Admin Reply' : '💬 New Message'}
+                  </span>
                   <span className="text-xs font-extrabold text-white truncate">· {chatToast.senderName}</span>
                 </div>
                 <div className="mt-0.5 truncate text-xs text-[#DDD7FA]">“{chatToast.body}”</div>

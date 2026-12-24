@@ -35,6 +35,29 @@ interface EventCountryStat { countryCode: string; users: number; eligible: boole
 interface CountryEventRow { id: number; countryCode: string; title: string; eventDate: string; status: string; expiresAt: number; questionCount: number; activeQuestions: number; createdAt: number }
 interface EventSuggestion { title: string; eventDate: string; category: string; summary: string }
 
+const ADMIN_REPLY_TEMPLATES: { label: string; text: string }[] = [
+  {
+    label: '💸 Payouts & Weekly Prizes',
+    text: 'Hi! On 3VIA-GO, airtime payouts are exclusively for the Top 3 weekly Nigeria leaderboard winners (🥇₦2,000, 🥈₦1,000, 🥉₦500). To claim, finish Top 3, refer 1 new friend (who answers 3 questions), and submit your number in the Weekly Prize modal!',
+  },
+  {
+    label: '🙏 Thank You',
+    text: "Thank you so much for your kind words and for playing 3VIA-GO! We're glad you're enjoying the game — keep climbing toward Red Diamond! 💎",
+  },
+  {
+    label: '🎁 Refer More Friends',
+    text: 'Thanks for reaching out! Share your invite link with friends — you both earn ⭐50 bonus points once they answer 3 questions right, and 1 weekly referral unlocks Top 3 weekly airtime claims!',
+  },
+  {
+    label: '🛠️ Noted / Fixing',
+    text: 'Thanks for flagging this! Our team has noted it and is looking into a fix right away. We really appreciate you helping make 3VIA-GO better! 💜',
+  },
+  {
+    label: '⚔️ Duels & Gameplay',
+    text: 'Hi! You can challenge any online friend or random player to a Live 1v1 Duel for ⭐200 instant points. Let us know anytime if you need more help!',
+  },
+];
+
 async function adminApi<T>(action: string, token: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API}?action=${action}`, {
     method: body ? 'POST' : 'GET',
@@ -73,6 +96,10 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
   const [evCount, setEvCount] = useState(8);
   const [evExpiresDays, setEvExpiresDays] = useState(30);
   const [evBusy, setEvBusy] = useState(false);
+  const [replyFbId, setReplyFbId] = useState<number | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyResolve, setReplyResolve] = useState(true);
+  const [replyBusy, setReplyBusy] = useState(false);
   const annBodyRef = useRef<HTMLTextAreaElement>(null);
   const [actView, setActView] = useState<'feed' | 'users'>('feed');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -574,8 +601,87 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   </div>
                   <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
                   <div className="mt-1 text-[11px] text-white/45">{f.email} · {new Date(f.created_at * 1000).toLocaleDateString()}</div>
-                  {f.status !== 'resolved' && (
-                    <button disabled={busy} onClick={() => resolveFeedback(f.id)} className="mt-2 min-h-[34px] px-3 rounded-xl bg-emerald-500 text-slate-900 font-bold text-xs">Mark Resolved</button>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || replyBusy}
+                      onClick={() => {
+                        if (replyFbId === f.id) {
+                          setReplyFbId(null);
+                          setReplyText('');
+                        } else {
+                          setReplyFbId(f.id);
+                          setReplyText('');
+                          setReplyResolve(true);
+                        }
+                      }}
+                      className="min-h-[34px] px-3 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-xs active:scale-95 transition"
+                    >
+                      {replyFbId === f.id ? 'Close Reply' : '💬 Reply as Admin'}
+                    </button>
+                    {f.status !== 'resolved' && (
+                      <button disabled={busy} onClick={() => resolveFeedback(f.id)} className="min-h-[34px] px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-xs">Mark Resolved</button>
+                    )}
+                  </div>
+
+                  {replyFbId === f.id && (
+                    <div className="mt-3 rounded-2xl border border-[#7C5CFF]/45 bg-[#120D2D]/90 p-3 grid gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-[#FFD966]">🛡️ Reply as 3VIA-GO Admin → {f.name || 'Player'}</span>
+                        <span className="text-[10px] text-white/45">{replyText.length}/400</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ADMIN_REPLY_TEMPLATES.map(tpl => (
+                          <button
+                            key={tpl.label}
+                            type="button"
+                            onClick={() => setReplyText(tpl.text)}
+                            className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-[#7C5CFF]/35 border border-white/10 text-[10px] font-bold text-[#DDD7FA] transition"
+                          >
+                            {tpl.label}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        value={replyText}
+                        onChange={e => setReplyText(e.target.value.slice(0, 400))}
+                        rows={3}
+                        placeholder="Write your reply (shows up as 🛡️ 3VIA-GO Admin in the player's chat)…"
+                        className="w-full rounded-xl bg-black/35 border border-white/15 p-2.5 text-xs text-white placeholder:text-white/40 outline-none"
+                      />
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-white/75 cursor-pointer">
+                          <input type="checkbox" checked={replyResolve} onChange={e => setReplyResolve(e.target.checked)} className="accent-emerald-400" />
+                          Mark feedback resolved
+                        </label>
+                        <button
+                          type="button"
+                          disabled={replyBusy || !replyText.trim() || !token}
+                          onClick={async () => {
+                            if (!token || !replyText.trim()) return;
+                            setReplyBusy(true); setErr('');
+                            try {
+                              await adminApi('admin_feedback_reply', token, {
+                                feedbackId: f.id,
+                                userId: f.user_id,
+                                body: replyText.trim(),
+                                resolve: replyResolve,
+                              });
+                              flash(`🛡️ Admin reply sent to ${f.name || 'player'}!`);
+                              setReplyFbId(null);
+                              setReplyText('');
+                              await loadTab('feedback');
+                            } catch (e: any) {
+                              setErr(e.message || 'Could not send reply');
+                            }
+                            setReplyBusy(false);
+                          }}
+                          className="min-h-[36px] px-4 rounded-xl bg-emerald-400 text-slate-900 font-extrabold text-xs disabled:opacity-40 active:scale-95 transition"
+                        >
+                          {replyBusy ? 'Sending…' : 'Send Reply →'}
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               ))}

@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v19.ok';
+$schemaStampFile = $dataDir . '/schema_v20.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -271,6 +271,11 @@ if (!in_array('display_mode', $annCols)) {
     try { $pdo->exec("ALTER TABLE trivia_announcements ADD COLUMN display_mode TEXT DEFAULT 'modal'"); }
     catch (Throwable $e) { /* concurrent migration */ }
 }
+$fmCols = array_column($pdo->query('PRAGMA table_info(friend_messages)')->fetchAll(), 'name');
+if (!in_array('is_admin', $fmCols)) {
+    try { $pdo->exec('ALTER TABLE friend_messages ADD COLUMN is_admin INTEGER DEFAULT 0'); }
+    catch (Throwable $e) { /* concurrent migration */ }
+}
 $cols = array_column($pdo->query('PRAGMA table_info(trivia_users)')->fetchAll(), 'name');
 foreach (['app_rating INTEGER DEFAULT 0', 'total_seconds INTEGER DEFAULT 0', 'hearts INTEGER DEFAULT 5', 'hearts_updated_at INTEGER DEFAULT 0', 'hearts_full_at INTEGER DEFAULT 0', 'last_heart_push_at INTEGER DEFAULT 0', 'last_heart_share_day TEXT DEFAULT ""', 'last_seen INTEGER DEFAULT 0', 'free_lifelines INTEGER DEFAULT 0', 'notify_opt_in INTEGER DEFAULT 0', 'last_share_bonus_day TEXT DEFAULT ""', 'state TEXT DEFAULT ""', 'ref_code TEXT', 'referred_by TEXT', 'ref_paid INTEGER DEFAULT 0', 'streak INTEGER DEFAULT 0',
     'daily_streak INTEGER DEFAULT 0', 'daily_best_streak INTEGER DEFAULT 0', 'daily_last_completed TEXT', 'last_admin_login_notify INTEGER DEFAULT 0',
@@ -376,6 +381,11 @@ try {
             $pushed = broadcast_announcement_push($pdo, $annTitle, $pushBody, $dataDir);
             if ($annId > 0) $pdo->prepare('UPDATE trivia_announcements SET pushed_at=?, pushed_count=? WHERE id=?')->execute([$nowAnn, $pushed, $annId]);
         } catch (Throwable $e) { /* best-effort push */ }
+    }
+    $metaReopenFb = $pdo->query("SELECT v FROM trivia_meta WHERE k='reopen_last3_feedback_v1'")->fetchColumn();
+    if ($metaReopenFb !== '1') {
+        $pdo->exec("UPDATE trivia_feedback SET status='open' WHERE id IN (SELECT id FROM trivia_feedback ORDER BY id DESC LIMIT 3)");
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('reopen_last3_feedback_v1','1')")->execute();
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
@@ -1471,7 +1481,7 @@ if ($action === 'user_profile') {
     out(['profile' => user_profile_payload($pdo, $target, optional_user_id($pdo))]);
 }
 
-if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions','admin_announcements','admin_announcement_save','admin_announcement_toggle','admin_announcement_delete','admin_announcement_push','admin_events_overview','admin_events_suggest','admin_events_generate','admin_events_toggle'], true)) {
+if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim','admin_weekly','admin_explain','admin_payouts','admin_payout_update','admin_reports','admin_report_action','admin_feedback','admin_feedback_resolve','admin_feedback_reply','admin_analytics','admin_user_detail','admin_export_questions','admin_cleanup_questions','admin_announcements','admin_announcement_save','admin_announcement_toggle','admin_announcement_delete','admin_announcement_push','admin_events_overview','admin_events_suggest','admin_events_generate','admin_events_toggle'], true)) {
     if (!is_admin_request($pdo, $cfg)) fail('Forbidden', 403);
     if ($action === 'admin_events_overview') {
         $now = time();
@@ -1629,6 +1639,33 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         if ($id <= 0) fail('Bad feedback id');
         $pdo->prepare("UPDATE trivia_feedback SET status='resolved' WHERE id=?")->execute([$id]);
         out(['ok' => true]);
+    }
+    if ($action === 'admin_feedback_reply') {
+        $b = body();
+        $fbId = (int)($b['feedbackId'] ?? 0);
+        $targetUid = trim((string)($b['userId'] ?? ''));
+        $msg = trim((string)($b['body'] ?? ''));
+        $resolve = !isset($b['resolve']) || !empty($b['resolve']);
+        if ($targetUid === '' && $fbId > 0) {
+            $fs = $pdo->prepare('SELECT user_id FROM trivia_feedback WHERE id=?'); $fs->execute([$fbId]);
+            $targetUid = (string)($fs->fetchColumn() ?: '');
+        }
+        if ($targetUid === '') fail('Missing recipient player');
+        if ($msg === '') fail('Write a reply message first');
+        $len = function_exists('mb_strlen') ? mb_strlen($msg) : strlen($msg);
+        if ($len > 400) fail('Keep replies under 400 characters');
+        $adminUser = auth_user($pdo);
+        $adminUid = (string)$adminUser['id'];
+        $now = time();
+        $pdo->prepare('INSERT INTO friend_messages (sender_id, recipient_id, body, is_admin, read_at, created_at) VALUES (?,?,?,1,0,?)')
+            ->execute([$adminUid, $targetUid, $msg, $now]);
+        $mid = (int)$pdo->lastInsertId();
+        if ($resolve && $fbId > 0) {
+            $pdo->prepare("UPDATE trivia_feedback SET status='resolved' WHERE id=?")->execute([$fbId]);
+        }
+        out_and_defer(['ok' => true, 'messageId' => $mid, 'resolved' => $resolve && $fbId > 0], function() use ($pdo, $targetUid, $msg, $dataDir) {
+            try { send_push_alert($pdo, $targetUid, '🛡️ Reply from 3VIA-GO Admin', $msg, $dataDir, false, 'chat'); } catch (Throwable $e) { /* best-effort */ }
+        });
     }
     if ($action === 'admin_announcements') {
         $rows = $pdo->query("SELECT a.*, (SELECT COUNT(*) FROM trivia_announcement_dismissals d WHERE d.announcement_id=a.id) AS dismissals
@@ -2600,7 +2637,7 @@ if ($action === 'notifications') {
 
     $chatMsgs = [];
     try {
-        $mSt = $pdo->prepare("SELECT m.id, m.sender_id, m.body, m.created_at, u.name, u.avatar, u.last_seen
+        $mSt = $pdo->prepare("SELECT m.id, m.sender_id, m.body, COALESCE(m.is_admin,0) AS is_admin, m.created_at, u.name, u.avatar, u.last_seen
             FROM friend_messages m
             JOIN trivia_users u ON u.id=m.sender_id
             WHERE m.recipient_id=? AND m.read_at=0
@@ -2611,12 +2648,14 @@ if ($action === 'notifications') {
             $sid = (string)$mr['sender_id'];
             if (isset($seenSenders[$sid])) continue; // show latest unread per friend
             $seenSenders[$sid] = true;
+            $isAdm = (int)($mr['is_admin'] ?? 0) === 1;
             $chatMsgs[] = [
                 'id' => (int)$mr['id'],
                 'senderId' => $sid,
-                'senderName' => short_player_name($mr['name'] ?? 'Friend'),
+                'senderName' => $isAdm ? '3VIA-GO Admin' : short_player_name($mr['name'] ?? 'Friend'),
                 'senderAvatar' => (string)($mr['avatar'] ?? ''),
                 'senderOnline' => user_is_online((int)($mr['last_seen'] ?? 0)),
+                'isAdmin' => $isAdm,
                 'body' => (string)$mr['body'],
                 'createdAt' => (int)$mr['created_at'],
             ];
@@ -3909,15 +3948,23 @@ if ($action === 'friend_messages') {
     [$a, $bId] = friend_pair($uid, $withId);
     $fst = $pdo->prepare("SELECT status FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1");
     $fst->execute([$a, $bId]);
-    if (($fst->fetchColumn() ?: '') !== 'accepted') fail('Quick Chat is for accepted friends only', 403);
+    $isFriend = (($fst->fetchColumn() ?: '') === 'accepted');
+    if (!$isFriend) {
+        $admCheck = $pdo->prepare('SELECT 1 FROM friend_messages WHERE ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) AND COALESCE(is_admin,0)=1 LIMIT 1');
+        $admCheck->execute([$uid, $withId, $withId, $uid]);
+        if (!$admCheck->fetchColumn() && !is_admin_email($user['email'] ?? '')) {
+            fail('Quick Chat is for accepted friends only', 403);
+        }
+    }
     $now = time();
     $pdo->prepare('UPDATE friend_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at=0')->execute([$now, $withId, $uid]);
-    $st = $pdo->prepare('SELECT id, sender_id, body, created_at FROM friend_messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id DESC LIMIT 40');
+    $st = $pdo->prepare('SELECT id, sender_id, body, COALESCE(is_admin,0) AS is_admin, created_at FROM friend_messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id DESC LIMIT 40');
     $st->execute([$uid, $withId, $withId, $uid]);
     $rows = array_reverse($st->fetchAll());
     out(['messages' => array_map(fn($r) => [
         'id' => (int)$r['id'],
         'isMe' => (string)$r['sender_id'] === $uid,
+        'isAdmin' => (int)($r['is_admin'] ?? 0) === 1,
         'body' => (string)$r['body'],
         'createdAt' => (int)$r['created_at'],
     ], $rows)]);
@@ -3934,9 +3981,16 @@ if ($action === 'friend_message_send') {
     [$a, $bId] = friend_pair($uid, $to);
     $fst = $pdo->prepare("SELECT status FROM trivia_friendships WHERE user_a=? AND user_b=? LIMIT 1");
     $fst->execute([$a, $bId]);
-    if (($fst->fetchColumn() ?: '') !== 'accepted') fail('Quick Chat is for accepted friends only', 403);
+    $isFriend = (($fst->fetchColumn() ?: '') === 'accepted');
+    if (!$isFriend) {
+        $admCheck = $pdo->prepare('SELECT 1 FROM friend_messages WHERE ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) AND COALESCE(is_admin,0)=1 LIMIT 1');
+        $admCheck->execute([$uid, $to, $to, $uid]);
+        if (!$admCheck->fetchColumn() && !is_admin_email($user['email'] ?? '')) {
+            fail('Quick Chat is for accepted friends only', 403);
+        }
+    }
     $now = time();
-    $pdo->prepare('INSERT INTO friend_messages (sender_id, recipient_id, body, read_at, created_at) VALUES (?,?,?,0,?)')
+    $pdo->prepare('INSERT INTO friend_messages (sender_id, recipient_id, body, is_admin, read_at, created_at) VALUES (?,?,?,0,0,?)')
         ->execute([$uid, $to, $msg, $now]);
     $mid = (int)$pdo->lastInsertId();
     // Auto-trim to last 50 messages per friend pair
@@ -4040,6 +4094,32 @@ if ($action === 'friends_list') {
     $uSt->execute([$uid]);
     foreach ($uSt->fetchAll() as $ur) $unreadMap[(string)$ur['sender_id']] = (int)$ur['c'];
     $friends = array_map(fn($r) => friend_user_payload($r) + ['unreadMessages' => $unreadMap[(string)$r['id']] ?? 0], $st->fetchAll());
+    // Also surface any 3VIA-GO Admin support threads in Chats inbox even if not friends
+    $friendIds = array_column($friends, 'id');
+    $admSt = $pdo->prepare("SELECT DISTINCT m.sender_id, u.*
+        FROM friend_messages m
+        JOIN trivia_users u ON u.id=m.sender_id
+        WHERE m.recipient_id=? AND COALESCE(m.is_admin,0)=1 AND m.sender_id<>?");
+    $admSt->execute([$uid, $uid]);
+    foreach ($admSt->fetchAll() as $ar) {
+        $aid = (string)$ar['id'];
+        if (in_array($aid, $friendIds, true)) {
+            foreach ($friends as &$fr) {
+                if ($fr['id'] === $aid) $fr['isAdminSupport'] = true;
+            }
+            unset($fr);
+        } else {
+            array_unshift($friends, [
+                'id' => $aid,
+                'name' => '3VIA-GO Admin',
+                'avatar' => (string)($ar['avatar'] ?? ''),
+                'online' => user_is_online((int)($ar['last_seen'] ?? 0)),
+                'isAdminSupport' => true,
+                'unreadMessages' => $unreadMap[$aid] ?? 0,
+            ]);
+            $friendIds[] = $aid;
+        }
+    }
 
     $st = $pdo->prepare("SELECT f.id AS request_id, f.created_at AS requested_at, u.*
         FROM trivia_friendships f
