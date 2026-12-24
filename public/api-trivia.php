@@ -3335,8 +3335,23 @@ if ($action === 'live_duel_invite') {
                 out(live_duel_payload($pdo, $d, $uid) + ['rejoined' => true]);
             }
         }
-        // 2) Target friend is currently in a live duel with ANOTHER player -> tell initiator clearly!
+        // 2) Target friend is currently in a live duel with ANOTHER player -> notify target quietly & tell initiator!
         if (!empty($busyIds[$targetId])) {
+            try {
+                $mKind = 'duel_missed:' . (string)$uid;
+                $recentM = $pdo->prepare('SELECT 1 FROM rank_alerts WHERE user_id=? AND kind=? AND sent_at>=? LIMIT 1');
+                $recentM->execute([$targetId, $mKind, $now - 300]);
+                if (!$recentM->fetchColumn()) {
+                    $callerName = short_player_name($user['name'] ?? 'A player');
+                    record_rank_alert(
+                        $pdo,
+                        $targetId,
+                        "⚔️ {$callerName} tried dueling with you",
+                        'They challenged you while you were in another duel — tap below to send a duel request back!',
+                        $mKind
+                    );
+                }
+            } catch (Throwable $e) { /* best-effort */ }
             fail(short_player_name($target['name']) . ' is currently in a live duel with another player. Try again in a moment!', 409);
         }
         // 3) Initiator is already in an active duel with someone else

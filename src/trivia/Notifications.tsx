@@ -8,6 +8,8 @@ import type { WeeklyPrizeInfo } from './WeeklyPrize';
 import { V2Popover } from './motion';
 import { FriendChallenge } from './FriendChallenge';
 import { QuickChatSheet } from './SocialActions';
+import { DuelSetupSheet } from './Duel';
+import type { DuelTarget } from './Duel';
 
 export interface NotificationUser {
   id: string;
@@ -115,6 +117,7 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [duelCode, setDuelCode] = useState('');
   const [chatFriend, setChatFriend] = useState<{ id: string; name: string; avatar?: string; online?: boolean } | null>(null);
+  const [duelBackTarget, setDuelBackTarget] = useState<DuelTarget | null>(null);
   const [chatToast, setChatToast] = useState<IncomingChatMessage | null>(null);
   const lastMsgIdRef = useRef<number>(-1);
   const ref = useRef<HTMLDivElement>(null);
@@ -479,19 +482,41 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
                 <div className="grid gap-1.5">
                   {data.alerts.map(row => {
                     const isAnnouncement = row.kind === 'announcement';
+                    const isMissedDuel = row.kind.startsWith('duel_missed:');
+                    const missedId = isMissedDuel ? row.kind.slice('duel_missed:'.length) : '';
+                    const missedName = isMissedDuel
+                      ? (row.title.replace(/^⚔️\s*/, '').replace(/\s*tried dueling with you$/i, '').trim() || 'Player')
+                      : '';
                     return (
                       <div
                         key={row.id}
-                        className={`rounded-2xl p-2.5 ${isAnnouncement ? 'border border-[#7C5CFF]/30 bg-gradient-to-br from-[#7C5CFF]/15 via-[#120D2D]/60 to-[#2EE6A6]/10' : 'bg-white/5'} ${row.read ? 'opacity-65' : ''}`}
+                        className={`rounded-2xl p-2.5 ${isAnnouncement ? 'border border-[#7C5CFF]/30 bg-gradient-to-br from-[#7C5CFF]/15 via-[#120D2D]/60 to-[#2EE6A6]/10' : isMissedDuel ? 'border border-fuchsia-400/30 bg-fuchsia-500/10' : 'bg-white/5'} ${row.read ? 'opacity-65' : ''}`}
                       >
                         <div className="flex items-start gap-2">
                           {isAnnouncement && (
                             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#FFD447] to-[#FFA62E] text-xs text-[#140E2E]" aria-hidden="true">📣</span>
                           )}
+                          {isMissedDuel && (
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/40 text-xs" aria-hidden="true">⚔️</span>
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-bold">{row.title}</div>
                             <div className="mt-0.5 text-[10px] leading-relaxed text-white/55">{row.body}</div>
-                            <div className="mt-1 text-[9px] text-white/30">{timeAgo(row.sent_at)}</div>
+                            <div className="mt-1 flex items-center justify-between gap-2">
+                              <span className="text-[9px] text-white/35">{timeAgo(row.sent_at)}</span>
+                              {isMissedDuel && missedId && token && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpen(false);
+                                    setDuelBackTarget({ id: missedId, name: missedName });
+                                  }}
+                                  className="rounded-lg bg-gradient-to-r from-[#FFC832] to-[#FFA62E] px-2.5 py-1 text-[10px] font-black text-[#140E2E] active:scale-95 transition"
+                                >
+                                  ⚔️ Send Duel Request
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -566,6 +591,21 @@ export function NotificationBell({ token, user, onOpenFriends, onOpenHistory, on
           friend={chatFriend}
           onClose={() => {
             setChatFriend(null);
+            void fetchData().then(setData).catch(() => undefined);
+          }}
+          flash={flash}
+        />
+      )}
+
+      {duelBackTarget && token && (
+        <DuelSetupSheet
+          key={`duel-back-${duelBackTarget.id}`}
+          token={token}
+          user={user}
+          target={duelBackTarget}
+          onUser={onUser}
+          onClose={() => {
+            setDuelBackTarget(null);
             void fetchData().then(setData).catch(() => undefined);
           }}
           flash={flash}
