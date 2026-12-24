@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v15.ok';
+$schemaStampFile = $dataDir . '/schema_v16.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -318,6 +318,27 @@ try {
         $pdo->prepare("INSERT OR IGNORE INTO country_events (country_code,title,event_date,status,expires_at,question_count,created_at) VALUES ('NG',?, 'Feb–Mar 2027', 'active', ?, ?, ?)")
             ->execute([$evTag, $evExp, max($addedEl, count($elQs)), time()]);
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v1','1')")->execute();
+    }
+    $metaEl2 = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_elections_2027_v2'")->fetchColumn();
+    if ($metaEl2 !== '1' && file_exists(__DIR__ . '/trivia-ng-elections-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $evTag = 'Nigeria 2027 Elections';
+        $evExp = strtotime('2027-04-30 23:59:59');
+        $extraQs = include __DIR__ . '/trivia-ng-elections-seed.php';
+        if (is_array($extraQs)) {
+            $insEl2 = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,source_url,image_url,country_code,event_tag,expires_at) VALUES (?,?,?,?,?,?,?,?,'','','NG',?,?)");
+            $added2 = 0;
+            foreach ($extraQs as $eq) {
+                $hash = sha1('NG|ev|' . strtolower(preg_replace('/\s+/', ' ', (string)$eq[2])));
+                $insEl2->execute([$hash, $eq[0], (int)$eq[1], $eq[2], json_encode($eq[3], JSON_UNESCAPED_UNICODE), (int)$eq[4], $eq[5], $eq[6], $evTag, $evExp]);
+                if ($insEl2->rowCount() > 0) $added2++;
+            }
+            $totalEl = (int)$pdo->query("SELECT COUNT(*) FROM trivia_questions WHERE country_code='NG' AND event_tag='Nigeria 2027 Elections'")->fetchColumn();
+            $pdo->prepare("INSERT INTO country_events (country_code,title,event_date,status,expires_at,question_count,created_at) VALUES ('NG',?,'Feb–Mar 2027','active',?,?,?)
+                ON CONFLICT(country_code,title) DO UPDATE SET question_count=excluded.question_count, expires_at=excluded.expires_at, status='active'")
+                ->execute([$evTag, $evExp, $totalEl, time()]);
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_elections_2027_v2','1')")->execute();
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
