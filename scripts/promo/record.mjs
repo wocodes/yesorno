@@ -1,12 +1,13 @@
 // Deterministic frame capture of promo.html?render=<id> -> out/<id>_silent.mp4
-// Usage: node record.mjs [id ...]   (FPS env, default 60)
+// Usage: node record.mjs [id ...]   (FPS env, default 30 for crisp, fast renders)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
 
-const FPS = +(process.env.FPS || 60);
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['airtime', 'duel', 'how'];
+const FPS = +(process.env.FPS || 30);
+const ALL_IDS = ['ng_ranks', 'ng_duel', 'ng_how', 'gl_ranks', 'gl_duel', 'gl_how'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL_IDS;
 const dir = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(dir, 'out');
 fs.mkdirSync(OUT, { recursive: true });
@@ -25,7 +26,7 @@ for (const id of ids) {
   const total = Math.round(dur * FPS);
   const out = path.join(OUT, `${id}_silent.mp4`);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const t0 = Date.now();
   for (let f = 0; f < total; f++) {
     await page.evaluate(t => window.__seek(t), f / FPS);

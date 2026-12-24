@@ -3,6 +3,7 @@ import { Download, Share2, Copy, Film, Image as ImageIcon, Sparkles } from 'luci
 import { Sheet } from './TriviaApp';
 import type { TUser } from './TriviaApp';
 import { inviteLink, shareText } from './Social';
+import { isNigeria } from './countries';
 
 const DISP = `'Bricolage Grotesque', Inter, system-ui, sans-serif`;
 
@@ -161,35 +162,67 @@ async function renderPoster(user: TUser, kind: PosterKind): Promise<Blob | null>
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 
-const VIDEOS = [
+const VIDEOS_NG = [
   {
-    id: 'airtime',
-    title: 'Answer. Earn. Recharge.',
-    desc: '22s Aurora motion video with natural voiceover — perfect for WhatsApp Status & TikTok.',
-    src: '/trivia-promo/promo-airtime.mp4?v=2',
-    thumb: '/trivia-promo/promo-airtime-thumb.jpg?v=2',
-    filename: '3VIA-Win-Airtime-Promo.mp4',
-    caption: "🧠 Think fast, climb the ranks! I've been playing 3VIA-GO — fast-paced global trivia with 6,000+ questions. Join with my link and we both get 50 bonus points:",
+    id: 'ng_ranks',
+    title: '🇳🇬 Climb Ranks & Win Weekly',
+    desc: '22s Nigerian host · Points, Precious Stone Ranks & ₦2,000 weekly airtime prizes.',
+    src: '/trivia-promo/promo-ng-ranks.mp4?v=3',
+    thumb: '/trivia-promo/promo-ng-ranks-thumb.jpg?v=3',
+    filename: '3VIA-GO-Nigeria-Ranks-Weekly.mp4',
+    caption: "🧠 Think fast, climb the ranks! Play 3VIA-GO — 6,000+ Naija & World questions, Precious Stone Ranks up to Red Diamond, and ₦2,000 weekly Nigeria airtime prizes! Join with my link for 50 bonus points:",
   },
   {
-    id: 'duel',
-    title: 'Live 1v1 Duels · +200 Points',
-    desc: '22s head-to-head Aurora duel promo with voiceover — dare your friends!',
-    src: '/trivia-promo/promo-duel.mp4?v=2',
-    thumb: '/trivia-promo/promo-duel-thumb.jpg?v=2',
-    filename: '3VIA-Live-Duel-Promo.mp4',
+    id: 'ng_duel',
+    title: '🇳🇬 Live 1v1 Duels · +200 Points',
+    desc: '22s Nigerian host · Head-to-head Aurora duel promo — dare your friends!',
+    src: '/trivia-promo/promo-ng-duel.mp4?v=3',
+    thumb: '/trivia-promo/promo-ng-duel-thumb.jpg?v=3',
+    filename: '3VIA-GO-Nigeria-Live-Duel.mp4',
     caption: '⚔️ Think you are smarter than me? Challenge me to a Live 1v1 Duel on 3VIA-GO! Winner takes 200 instant points. Join with my link for 50 bonus points:',
   },
   {
-    id: 'how',
-    title: '3VIA-GO in 15 Seconds',
-    desc: '16s crisp Aurora explainer covering sign-up, stages, airtime & ₦2,000 weekly prizes.',
-    src: '/trivia-promo/promo-how.mp4?v=2',
-    thumb: '/trivia-promo/promo-how-thumb.jpg?v=2',
-    filename: '3VIA-How-It-Works-Promo.mp4',
-    caption: '⚡ Here is 3VIA-GO in 15 seconds — answer quick questions, battle in live 1v1 duels & climb the Global leaderboard! Join with my link for 50 bonus points:',
+    id: 'ng_how',
+    title: '🇳🇬 3VIA-GO in 15 Seconds',
+    desc: '16s Nigerian host · Crisp explainer covering Gem Ranks, Duels & ₦2,000 weekly prizes.',
+    src: '/trivia-promo/promo-ng-how.mp4?v=3',
+    thumb: '/trivia-promo/promo-ng-how-thumb.jpg?v=3',
+    filename: '3VIA-GO-Nigeria-15s-Explainer.mp4',
+    caption: '⚡ Here is 3VIA-GO in 15 seconds — unlock Precious Stone Ranks, battle in live 1v1 duels & win up to ₦2,000 weekly! Join with my link for 50 bonus points:',
   },
 ];
+
+const VIDEOS_GLOBAL = [
+  {
+    id: 'gl_ranks',
+    title: '🌍 Chase Red Diamond (1M pts)',
+    desc: '22s Global host · Global & Country Leaderboards + 25 Precious Stone Ranks.',
+    src: '/trivia-promo/promo-global-ranks.mp4?v=3',
+    thumb: '/trivia-promo/promo-global-ranks-thumb.jpg?v=3',
+    filename: '3VIA-GO-Global-Red-Diamond.mp4',
+    caption: "💎 How sharp is your mind? Play 3VIA-GO — 6,000+ local & world trivia questions and 25 Precious Stone Ranks up to the mythic 1,000,000-pt Red Diamond! Join with my link for 50 bonus points:",
+  },
+  {
+    id: 'gl_duel',
+    title: '🌍 Global 1v1 Duels · +200 Points',
+    desc: '22s Global host · Synchronized 5-round battles, Quick Chat & Gifting.',
+    src: '/trivia-promo/promo-global-duel.mp4?v=3',
+    thumb: '/trivia-promo/promo-global-duel-thumb.jpg?v=3',
+    filename: '3VIA-GO-Global-Live-Duel.mp4',
+    caption: '⚔️ Think you can outsmart your friends? Challenge me to a Live 1v1 Trivia Duel on 3VIA-GO for 200 instant points! Join with my link for 50 bonus points:',
+  },
+  {
+    id: 'gl_how',
+    title: '🌍 3VIA-GO in 15 Seconds',
+    desc: '16s Global host · Pick your country, climb stages, duel live & unlock Red Diamond.',
+    src: '/trivia-promo/promo-global-how.mp4?v=3',
+    thumb: '/trivia-promo/promo-global-how-thumb.jpg?v=3',
+    filename: '3VIA-GO-Global-15s-Explainer.mp4',
+    caption: '⚡ Here is 3VIA-GO in 15 seconds — tailored trivia for your country, live 1v1 duels, and Global Leaderboards! Join with my link for 50 bonus points:',
+  },
+];
+
+type PromoVideo = typeof VIDEOS_NG[number];
 
 const POSTERS: { id: PosterKind; title: string; subtitle: string; caption: string }[] = [
   {
@@ -222,6 +255,8 @@ export function PromoKitSheet({
   flash: (m: string) => void;
 }) {
   const [tab, setTab] = useState<'videos' | 'posters'>('videos');
+  const [edition, setEdition] = useState<'ng' | 'global'>(() => (isNigeria(user.countryCode) ? 'ng' : 'global'));
+  const videos = edition === 'ng' ? VIDEOS_NG : VIDEOS_GLOBAL;
   const [posterUrls, setPosterUrls] = useState<Record<string, string>>({});
   const [posterBlobs, setPosterBlobs] = useState<Record<string, Blob>>({});
   const [busyId, setBusyId] = useState<string>('');
@@ -257,7 +292,7 @@ export function PromoKitSheet({
     };
   }, [tab, user, posterUrls]);
 
-  const shareVideo = async (v: typeof VIDEOS[number]) => {
+  const shareVideo = async (v: PromoVideo) => {
     setBusyId(v.id);
     try {
       const resp = await fetch(v.src);
@@ -301,7 +336,7 @@ export function PromoKitSheet({
       <div className="grid gap-3.5">
         <div className="rounded-[20px] bg-gradient-to-br from-[#FFD447] via-[#FFB82E] to-[#FF9F38] p-4 text-[#140E2E] shadow-lg shadow-amber-500/20">
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider opacity-85">
-            <Sparkles className="w-3.5 h-3.5" /> Share &amp; Earn 100 Coins Each
+            <Sparkles className="w-3.5 h-3.5" /> Share &amp; Earn 50 Points Each
           </div>
           <div className="v2-font-disp text-xl font-extrabold leading-tight mt-0.5">
             Ready-to-post videos &amp; posters
@@ -317,7 +352,7 @@ export function PromoKitSheet({
             onClick={() => setTab('videos')}
             className={`min-h-[42px] rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${tab === 'videos' ? 'bg-amber-400 text-slate-900' : 'bg-white/10 text-white/80'}`}
           >
-            <Film className="w-4 h-4" /> Promo Videos ({VIDEOS.length})
+            <Film className="w-4 h-4" /> Promo Videos ({videos.length})
           </button>
           <button
             type="button"
@@ -330,7 +365,23 @@ export function PromoKitSheet({
 
         {tab === 'videos' ? (
           <div className="grid gap-3.5">
-            {VIDEOS.map(v => (
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.06] border border-white/10">
+              <button
+                type="button"
+                onClick={() => setEdition('ng')}
+                className={`min-h-[34px] rounded-lg text-[11px] font-extrabold transition ${edition === 'ng' ? 'bg-[#7C5CFF] text-white shadow' : 'text-white/65 hover:text-white'}`}
+              >
+                🇳🇬 Nigerian Voice
+              </button>
+              <button
+                type="button"
+                onClick={() => setEdition('global')}
+                className={`min-h-[34px] rounded-lg text-[11px] font-extrabold transition ${edition === 'global' ? 'bg-[#7C5CFF] text-white shadow' : 'text-white/65 hover:text-white'}`}
+              >
+                🌍 Global Voice
+              </button>
+            </div>
+            {videos.map(v => (
               <div key={v.id} className="rounded-[20px] bg-white/[0.06] border border-white/10 p-3.5 grid gap-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
