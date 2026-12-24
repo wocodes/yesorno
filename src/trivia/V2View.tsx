@@ -687,7 +687,7 @@ export default function V2View(P: ViewProps) {
         </div>
       )}
 
-      <div className="relative z-10 max-w-md mx-auto px-5 pb-12 min-h-screen flex flex-col">
+      <div className="relative z-10 max-w-md mx-auto px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] min-h-[100dvh] flex flex-col">
         {P.toast && (
           <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-[#140E2E]/95 border border-[#FFC832]/40 text-xs font-extrabold text-[#FFD966] shadow-xl backdrop-blur-md text-center">
             {P.toast}
@@ -1091,7 +1091,7 @@ export default function V2View(P: ViewProps) {
                     )}
                   </div>
 
-                  <div className={`mt-5 mb-4 rounded-[22px] ${activeCombo >= 5 ? 'p-4 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-4 v2-glass v2-fire-aura' : ''}`}>
+                  <div className={`mt-3 mb-3 rounded-[22px] ${activeCombo >= 5 ? 'p-3.5 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-3.5 v2-glass v2-fire-aura' : ''}`}>
                     <QuestionMedia src={q.imageUrl} revealed={!!result} />
                     <div className="flex items-start gap-2.5">
                       <h2 className={`flex-1 v2-font-disp font-extrabold tracking-tight ${q.text.length > 115 ? 'text-[18px] leading-[1.28]' : q.text.length > 78 ? 'text-[21px] leading-[1.24]' : 'text-[25px] leading-[1.2]'}`}>{q.text}</h2>
@@ -1107,14 +1107,14 @@ export default function V2View(P: ViewProps) {
                     </div>
                   </div>
 
-                  <div key={q.id || q.text} className="mt-auto grid gap-2.5">
+                  <div key={q.id || q.text} className="mt-2 grid gap-2">
                     {q.options.map((o, i) => (
                       <button
                         key={i}
                         disabled={o.removed || busy}
                         onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
                         style={{ animationDelay: `${i * 35}ms` }}
-                        className={`relative overflow-hidden v2-opt-in min-h-[54px] py-2.5 text-left px-4 rounded-[18px] v2-glass font-bold ${o.text.length > 42 ? 'text-[13px] leading-snug' : 'text-[15px] leading-snug'} flex items-center gap-3.5 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
+                        className={`relative overflow-hidden v2-opt-in min-h-[48px] py-2 text-left px-3.5 rounded-[16px] v2-glass font-bold ${o.text.length > 42 ? 'text-[13px] leading-snug' : 'text-[15px] leading-snug'} flex items-center gap-3 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
                       >
                         {o.removed && fxFifty && (
                           <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">
@@ -1127,7 +1127,7 @@ export default function V2View(P: ViewProps) {
                     ))}
                   </div>
 
-                  <div className="mt-5">
+                  <div className="mt-3 pb-2">
                     {(user.freeLifelines ?? 0) > 0 && (
                       <p className="mb-2 text-center text-xs font-bold text-[#2EE6A6]">🎁 {user.freeLifelines} Free Lifeline{(user.freeLifelines ?? 0) > 1 ? 's' : ''} ready</p>
                     )}

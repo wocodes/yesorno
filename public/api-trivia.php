@@ -3993,6 +3993,23 @@ if ($action === 'friend_message_send') {
     $pdo->prepare('INSERT INTO friend_messages (sender_id, recipient_id, body, is_admin, read_at, created_at) VALUES (?,?,?,0,0,?)')
         ->execute([$uid, $to, $msg, $now]);
     $mid = (int)$pdo->lastInsertId();
+    // If the player is replying to an Admin support thread, reopen their latest resolved feedback so Admin sees it
+    try {
+        $isReplyingToAdmin = false;
+        if (!is_admin_email($user['email'] ?? '')) {
+            $admCheck2 = $pdo->prepare('SELECT 1 FROM friend_messages WHERE sender_id=? AND recipient_id=? AND COALESCE(is_admin,0)=1 LIMIT 1');
+            $admCheck2->execute([$to, $uid]);
+            $isReplyingToAdmin = (bool)$admCheck2->fetchColumn();
+        }
+        if ($isReplyingToAdmin) {
+            $fbSt = $pdo->prepare("SELECT id, message FROM trivia_feedback WHERE user_id=? AND status='resolved' ORDER BY id DESC LIMIT 1");
+            $fbSt->execute([$uid]);
+            if ($fbRow = $fbSt->fetch()) {
+                $updatedBody = rtrim((string)$fbRow['message']) . "\n\n[Player reply]: " . $msg;
+                $pdo->prepare("UPDATE trivia_feedback SET status='open', message=? WHERE id=?")->execute([$updatedBody, (int)$fbRow['id']]);
+            }
+        }
+    } catch (Throwable $e) { /* best-effort */ }
     // Auto-trim to last 50 messages per friend pair
     $pdo->prepare('DELETE FROM friend_messages WHERE ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)) AND id NOT IN (SELECT id FROM friend_messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id DESC LIMIT 50)')
         ->execute([$uid, $to, $to, $uid, $uid, $to, $to, $uid]);

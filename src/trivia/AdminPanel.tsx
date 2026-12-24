@@ -601,30 +601,30 @@ export function AdminPanel({ user, token, isV2, onClose, flash }: { user: TUser 
                   </div>
                   <p className="mt-1.5 text-sm text-white/90 whitespace-pre-wrap">{f.message}</p>
                   <div className="mt-1 text-[11px] text-white/45">{f.email} · {new Date(f.created_at * 1000).toLocaleDateString()}</div>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busy || replyBusy}
-                      onClick={() => {
-                        if (replyFbId === f.id) {
-                          setReplyFbId(null);
-                          setReplyText('');
-                        } else {
-                          setReplyFbId(f.id);
-                          setReplyText('');
-                          setReplyResolve(true);
-                        }
-                      }}
-                      className="min-h-[34px] px-3 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-xs active:scale-95 transition"
-                    >
-                      {replyFbId === f.id ? 'Close Reply' : '💬 Reply as Admin'}
-                    </button>
-                    {f.status !== 'resolved' && (
+                  {f.status !== 'resolved' && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || replyBusy}
+                        onClick={() => {
+                          if (replyFbId === f.id) {
+                            setReplyFbId(null);
+                            setReplyText('');
+                          } else {
+                            setReplyFbId(f.id);
+                            setReplyText('');
+                            setReplyResolve(true);
+                          }
+                        }}
+                        className="min-h-[34px] px-3 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-xs active:scale-95 transition"
+                      >
+                        {replyFbId === f.id ? 'Close Reply' : '💬 Reply as Admin'}
+                      </button>
                       <button disabled={busy} onClick={() => resolveFeedback(f.id)} className="min-h-[34px] px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-xs">Mark Resolved</button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
-                  {replyFbId === f.id && (
+                  {f.status !== 'resolved' && replyFbId === f.id && (
                     <div className="mt-3 rounded-2xl border border-[#7C5CFF]/45 bg-[#120D2D]/90 p-3 grid gap-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-extrabold text-[#FFD966]">🛡️ Reply as 3VIA-GO Admin → {f.name || 'Player'}</span>
