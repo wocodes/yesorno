@@ -481,6 +481,21 @@ export default function V2View(P: ViewProps) {
   const [fxFreeze, setFxFreeze] = useState<number | null>(null);
   const [fxFifty, setFxFifty] = useState<number | null>(null);
   const [fxSkip, setFxSkip] = useState<number | null>(null);
+  const [fontStep, setFontStep] = useState<number>(() => {
+    try {
+      const v = parseInt(localStorage.getItem('3via_q_font_scale') || '0', 10);
+      return v >= 0 && v <= 2 ? v : 0;
+    } catch { return 0; }
+  });
+  const cycleFontStep = () => {
+    tap(8);
+    setFontStep(prev => {
+      const next = (prev + 1) % 3;
+      try { localStorage.setItem('3via_q_font_scale', String(next)); } catch { /* ignore */ }
+      flash(next === 0 ? 'Text size: Normal' : next === 1 ? 'Text size: Large (A+)' : 'Text size: Extra Large (A++)');
+      return next;
+    });
+  };
 
   const triggerLifeline = (kind: 'fifty' | 'freeze' | 'skip') => {
     tap(14);
@@ -1093,17 +1108,36 @@ export default function V2View(P: ViewProps) {
 
                   <div className={`mt-3 mb-3 rounded-[22px] ${activeCombo >= 5 ? 'p-3.5 v2-glass v2-fire-blaze' : activeCombo >= 3 ? 'p-3.5 v2-glass v2-fire-aura' : ''}`}>
                     <QuestionMedia src={q.imageUrl} revealed={!!result} />
-                    <div className="flex items-start gap-2.5">
-                      <h2 className={`flex-1 v2-font-disp font-extrabold tracking-tight ${q.text.length > 115 ? 'text-[18px] leading-[1.28]' : q.text.length > 78 ? 'text-[21px] leading-[1.24]' : 'text-[25px] leading-[1.2]'}`}>{q.text}</h2>
-                      <button
-                        type="button"
-                        onClick={() => { tap(8); speakTextAloud(q.text); }}
-                        aria-label="Read question aloud"
-                        title="Listen to question"
-                        className="shrink-0 mt-1 w-9 h-9 rounded-full v2-glass grid place-items-center text-[#FFC832] hover:bg-white/15 active:scale-90 transition"
+                    <div className="flex items-start gap-2">
+                      <h2
+                        className="flex-1 v2-font-disp font-extrabold tracking-tight"
+                        style={{
+                          fontSize: `${(q.text.length > 115 ? 18 : q.text.length > 78 ? 21 : 25) + fontStep * 3}px`,
+                          lineHeight: q.text.length > 115 ? 1.28 : 1.22,
+                        }}
                       >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
+                        {q.text}
+                      </h2>
+                      <div className="shrink-0 mt-0.5 flex flex-col gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => { tap(8); speakTextAloud(q.text); }}
+                          aria-label="Read question aloud"
+                          title="Listen to question"
+                          className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#FFC832] hover:bg-white/15 active:scale-90 transition"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cycleFontStep}
+                          aria-label="Increase question text size"
+                          title={fontStep === 0 ? 'Text size: Normal (tap for A+)' : fontStep === 1 ? 'Text size: Large (tap for A++)' : 'Text size: Extra Large (tap to reset)'}
+                          className={`w-8 h-8 rounded-full v2-glass grid place-items-center text-[11px] font-extrabold active:scale-90 transition ${fontStep > 0 ? 'text-[#2EE6A6] border-[#2EE6A6]/50' : 'text-[#DDD7FA] hover:bg-white/15'}`}
+                        >
+                          {fontStep === 0 ? 'A+' : fontStep === 1 ? 'A++' : 'Aa'}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1114,7 +1148,7 @@ export default function V2View(P: ViewProps) {
                         disabled={o.removed || busy}
                         onClick={() => { tap(12); stopReading(); setLockingIdx(i); answer(i); }}
                         style={{ animationDelay: `${i * 35}ms` }}
-                        className={`relative overflow-hidden v2-opt-in min-h-[48px] py-2 text-left px-3.5 rounded-[16px] v2-glass font-bold ${o.text.length > 42 ? 'text-[13px] leading-snug' : 'text-[15px] leading-snug'} flex items-center gap-3 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
+                        className={`relative overflow-hidden v2-opt-in min-h-[48px] py-2 text-left px-3.5 rounded-[16px] v2-glass font-bold leading-snug flex items-center gap-3 active:scale-[.98] transition ${lockingIdx === i ? 'v2-lock-in' : ''} ${o.removed ? `opacity-20 ${fxFifty ? 'v2-zap-out' : ''}` : 'hover:bg-white/10'}`}
                       >
                         {o.removed && fxFifty && (
                           <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 320 58" preserveAspectRatio="none">
@@ -1122,7 +1156,7 @@ export default function V2View(P: ViewProps) {
                           </svg>
                         )}
                         <span className={`w-7 h-7 shrink-0 rounded-[10px] grid place-items-center text-xs font-extrabold ${lockingIdx === i ? 'bg-[#FFC832] text-[#140E2E]' : 'bg-white/10 text-[#DDD7FA]'}`}>{LETTERS[i]}</span>
-                        <span className="flex-1">{o.removed ? '—' : o.text}</span>
+                        <span className="flex-1" style={{ fontSize: `${(o.text.length > 42 ? 13 : 15) + fontStep * 1.5}px` }}>{o.removed ? '—' : o.text}</span>
                       </button>
                     ))}
                   </div>
