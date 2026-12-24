@@ -736,6 +736,13 @@ export function DuelSetupSheet({
   const [err, setErr] = useState('');
 
   useEffect(() => {
+    if (initialCode && initialCode !== activeCode) {
+      setActiveCode(initialCode);
+      setPicking(false);
+    }
+  }, [initialCode]);
+
+  useEffect(() => {
     if (!picking) return;
     let alive = true;
     setLoadingList(true);
@@ -838,6 +845,7 @@ export function DuelSetupSheet({
   if (activeCode) {
     return (
       <LiveDuelArena
+        key={activeCode}
         token={token}
         code={activeCode}
         onUser={onUser}

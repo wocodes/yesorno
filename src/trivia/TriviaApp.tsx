@@ -1004,6 +1004,7 @@ function Overlays({ P }: { P: ViewProps }) {
       {panel === 'challenge' && user && token && <FriendChallenge token={token} user={user} initialCode={challengeCode || undefined} onUser={u => setUser(u)} onClose={() => { setChallengeCode(''); setPanel(null); }} flash={flash} />}
       {panel === 'duel' && user && token && (
         <DuelSetupSheet
+          key={P.liveDuelCode || 'lobby'}
           token={token}
           user={user}
           target={duelTarget}
