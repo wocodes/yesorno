@@ -54,7 +54,8 @@ export function WeeklyPrizeBanner({ token, user }: { token: string | null; user:
 
   useEffect(() => {
     if (!info?.eligible || !info.weekStart || !canClaim) return;
-    const key = `3via_weekly_prize_seen_${user.id}_${info.weekStart}_${info.rank}`;
+    // Bumped key (v2) so last week's Top 3 unclaimed/rejected winners see the upgraded payout checklist modal
+    const key = `3via_weekly_prize_checklist_v2_${user.id}_${info.weekStart}_${info.rank}`;
     try {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
@@ -121,12 +122,18 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
   const [justClaimed, setJustClaimed] = useState(false);
   const status = info.status || 'unclaimed';
   const canClaim = status === 'unclaimed' || status === 'rejected';
-  const referralLocked = canClaim && info.referralMet === false;
+  const refRequired = info.referralRequired ?? 1;
+  const weeklyRefs = info.weeklyReferrals ?? 0;
+  const referralMet = refRequired === 0 || info.referralMet !== false;
+  const referralLocked = canClaim && !referralMet;
+  const digits = phone.replace(/\D/g, '');
+  const phoneValid = digits.length >= 10 && digits.length <= 14;
+  const metCount = 2 + (referralMet ? 1 : 0) + (phoneValid ? 1 : 0);
 
   const inviteFriend = async () => {
     const link = inviteLink(user);
     const res = await shareText(
-      `🏆 I just finished #${info.rank} on 3VIA-GO and won ${money(info.naira || 0)} airtime! Join with my link and answer 3 questions — we both earn 100 free coins:`,
+      `🏆 I just finished #${info.rank} on 3VIA-GO and won ${money(info.naira || 0)} airtime! Join with my link and answer 3 questions — we both earn 50 bonus points:`,
       link,
     );
     if (res === 'copied') setErr('Invite link copied! Share it on WhatsApp so your friend can answer 3 questions.');
@@ -173,58 +180,149 @@ export function WeeklyPrizeSheet({ token, user, info, onClaimed, onClose }: {
         </div>
       </div>
 
-      {referralLocked && !justClaimed ? (
-        <div className="mt-4 grid gap-3">
-          <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3.5 text-left">
-            <div className="text-sm font-black text-amber-300">🔒 1 quick step to unlock your prize</div>
-            <p className="mt-1 text-xs leading-relaxed text-white/80">
-              Invite <b>1 new friend</b> with your link — once they sign up and answer <b>3 questions</b> right, your {money(info.naira || 0)} claim unlocks immediately (plus you both get 🪙100 bonus coins!).
-            </p>
-            <div className="mt-2 text-[11px] font-bold text-amber-200">
-              Progress: {info.weeklyReferrals ?? 0} / {info.referralRequired ?? 1} qualified friend
-            </div>
-          </div>
-          {err && <p className="text-xs text-amber-200">{err}</p>}
-          <button type="button" onClick={inviteFriend} className="min-h-[50px] rounded-2xl bg-emerald-500 text-slate-900 font-black text-sm active:scale-95 transition">
-            📤 Invite 1 Friend on WhatsApp
-          </button>
-          <button type="button" disabled={checkingRef} onClick={recheckReferral} className="min-h-[44px] rounded-2xl bg-white/10 font-bold text-xs disabled:opacity-50">
-            {checkingRef ? 'Checking…' : '🔄 I invited a friend — Check unlock'}
-          </button>
-        </div>
-      ) : canClaim && !justClaimed ? (
+      {canClaim && !justClaimed ? (
         <div className="mt-4 grid gap-3">
           {status === 'rejected' && (
             <div className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200">
               Your previous claim was not completed. Please check the phone number and submit again.
             </div>
           )}
-          <div className="rounded-xl bg-white/5 px-3 py-2.5 text-xs leading-relaxed text-white/70">
-            Enter the Nigerian phone number you want us to recharge. We review weekly prize claims before sending the airtime.
-          </div>
-          <div className="grid gap-2">
-            <label htmlFor="weekly-prize-phone" className="text-xs font-bold text-white/75">Phone number</label>
-            <input id="weekly-prize-phone" value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="080XXXXXXXX" className="min-h-[48px] rounded-xl bg-white/10 px-3 outline-none" />
-            {recentPhones.length > 0 && (
-              <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-2.5">
-                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Recent numbers</div>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {recentPhones.map(p => (
-                    <button key={p.phone} type="button" onClick={() => { setPhone(p.phone); setNetwork(p.network); }}
-                      className={`min-h-[34px] rounded-lg px-2.5 text-[11px] font-bold ${phone === p.phone ? 'bg-emerald-400 text-slate-900' : 'bg-white/10 text-white/80'}`}>
-                      {p.phone} · {p.network}
-                    </button>
-                  ))}
+
+          {/* Payout Requirements Checklist */}
+          <div className="rounded-2xl border border-white/12 bg-white/[0.04] p-3.5 grid gap-2.5 text-left">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-white/55">Payout Requirements</span>
+              <span className={`text-[11px] font-extrabold ${metCount === 4 ? 'text-[#2EE6A6]' : 'text-[#FFC832]'}`}>
+                {metCount} / 4 met {metCount === 4 ? '✓' : ''}
+              </span>
+            </div>
+
+            {/* 1. Top 3 Finish */}
+            <div className="flex items-start gap-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 px-3 py-2">
+              <span className="text-sm leading-none mt-0.5">✅</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-extrabold text-emerald-200">Top 3 Finish Last Week</div>
+                <div className="text-[11px] text-white/65">Finished #{info.rank} · {money(info.naira || 0)} airtime prize</div>
+              </div>
+            </div>
+
+            {/* 2. Eligible Account */}
+            <div className="flex items-start gap-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 px-3 py-2">
+              <span className="text-sm leading-none mt-0.5">✅</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-extrabold text-emerald-200">Eligible Account</div>
+                <div className="text-[11px] text-white/65">Verified 🇳🇬 Nigeria weekly prize player</div>
+              </div>
+            </div>
+
+            {/* 3. Referral Requirement */}
+            <div className={`rounded-xl border px-3 py-2 ${referralMet ? 'bg-emerald-500/10 border-emerald-400/25' : 'bg-amber-400/10 border-amber-400/35'}`}>
+              <div className="flex items-start gap-2.5">
+                <span className="text-sm leading-none mt-0.5">{referralMet ? '✅' : '🔒'}</span>
+                <div className="min-w-0 flex-1">
+                  <div className={`text-xs font-extrabold ${referralMet ? 'text-emerald-200' : 'text-amber-200'}`}>
+                    Refer {refRequired} New Friend {refRequired > 0 ? `(${Math.min(weeklyRefs, refRequired)} / ${refRequired})` : ''}
+                  </div>
+                  <div className="text-[11px] text-white/65">
+                    {referralMet
+                      ? 'Qualified referral confirmed!'
+                      : 'Invite 1 friend who signs up & answers 3 questions right (+50 pts each).'}
+                  </div>
                 </div>
+              </div>
+              {referralLocked && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={inviteFriend}
+                    className="min-h-[38px] rounded-xl bg-emerald-500 text-slate-900 font-extrabold text-[11px] active:scale-95 transition"
+                  >
+                    📤 Share Invite
+                  </button>
+                  <button
+                    type="button"
+                    disabled={checkingRef}
+                    onClick={recheckReferral}
+                    className="min-h-[38px] rounded-xl bg-white/10 hover:bg-white/15 font-bold text-[11px] text-white/90 disabled:opacity-50 active:scale-95 transition"
+                  >
+                    {checkingRef ? 'Checking…' : '🔄 Re-check'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* 4. Phone & Network */}
+            <div className={`flex items-start gap-2.5 rounded-xl border px-3 py-2 ${phoneValid ? 'bg-emerald-500/10 border-emerald-400/25' : 'bg-white/[0.04] border-white/10'}`}>
+              <span className="text-sm leading-none mt-0.5">{phoneValid ? '✅' : '⬜'}</span>
+              <div className="min-w-0 flex-1">
+                <div className={`text-xs font-extrabold ${phoneValid ? 'text-emerald-200' : 'text-white/85'}`}>
+                  Nigerian Phone &amp; Network
+                </div>
+                <div className="text-[11px] text-white/60">
+                  {phoneValid ? `${phone.trim()} · ${network}` : 'Enter your 11-digit phone number below'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Phone & Network Inputs */}
+          <div className="grid gap-2">
+            <div className="grid grid-cols-[1fr_110px] gap-2">
+              <input
+                id="weekly-prize-phone"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="080XXXXXXXX"
+                className="min-h-[46px] rounded-xl bg-white/10 px-3 text-sm outline-none placeholder:text-white/35"
+              />
+              <select
+                value={network}
+                onChange={e => setNetwork(e.target.value)}
+                aria-label="Mobile network"
+                className="min-h-[46px] rounded-xl bg-slate-800 px-2.5 text-xs font-bold"
+              >
+                {['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </div>
+            {recentPhones.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {recentPhones.map(p => (
+                  <button
+                    key={p.phone}
+                    type="button"
+                    onClick={() => { setPhone(p.phone); setNetwork(p.network); }}
+                    className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-bold ${phone === p.phone ? 'bg-emerald-400 text-slate-900' : 'bg-white/10 text-white/75'}`}
+                  >
+                    {p.phone} · {p.network}
+                  </button>
+                ))}
               </div>
             )}
           </div>
-          <select value={network} onChange={e => setNetwork(e.target.value)} className="min-h-[48px] rounded-xl bg-slate-800 px-3">
-            {['MTN', 'Airtel', 'Glo', '9mobile'].map(n => <option key={n}>{n}</option>)}
-          </select>
-          {err && <p className="text-sm text-red-400">{err}</p>}
-          <button disabled={busy} onClick={submit} className="min-h-[52px] rounded-2xl bg-amber-400 text-slate-900 font-black disabled:opacity-50">
-            {busy ? 'Submitting…' : status === 'rejected' ? `Resubmit ${money(info.naira || 0)} claim` : `Claim ${money(info.naira || 0)} airtime`}
+
+          {err && <p className="text-xs text-amber-200">{err}</p>}
+
+          <button
+            type="button"
+            disabled={busy || referralLocked || !phoneValid}
+            onClick={submit}
+            className={`min-h-[52px] rounded-2xl font-black text-sm transition active:scale-[.98] ${
+              !referralLocked && phoneValid
+                ? 'bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] shadow-lg shadow-amber-500/20'
+                : 'bg-white/10 text-white/45 cursor-not-allowed'
+            }`}
+          >
+            {busy
+              ? 'Submitting…'
+              : referralLocked
+                ? '🔒 Complete referral above to unlock payout'
+                : !phoneValid
+                  ? 'Enter phone number to request payout'
+                  : status === 'rejected'
+                    ? `💸 Resubmit ${money(info.naira || 0)} Airtime Payout`
+                    : `💸 Request ${money(info.naira || 0)} Airtime Payout`}
           </button>
           <p className="text-center text-[10px] leading-relaxed text-white/40">Weekly prizes are separate from your points balance. Your airtime is sent after review.</p>
         </div>
