@@ -360,3 +360,102 @@ export function SendGiftSheet({
     </Sheet>
   );
 }
+
+interface InboxFriend extends SocialTarget {
+  unreadMessages?: number;
+}
+
+export function ChatsInboxSheet({
+  token,
+  onOpenFriends,
+  onClose,
+  flash,
+}: {
+  token: string;
+  onOpenFriends: () => void;
+  onClose: () => void;
+  flash: (m: string) => void;
+}) {
+  const [friends, setFriends] = useState<InboxFriend[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState<SocialTarget | null>(null);
+
+  const load = () => {
+    api<{ friends?: InboxFriend[] }>('friends_list', { token })
+      .then(r => {
+        const list = [...(r.friends || [])].sort(
+          (a, b) => (b.unreadMessages ?? 0) - (a.unreadMessages ?? 0) || Number(!!b.online) - Number(!!a.online),
+        );
+        setFriends(list);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(); }, [token]);
+
+  if (active) {
+    return (
+      <QuickChatSheet
+        token={token}
+        friend={active}
+        onClose={() => { setActive(null); load(); }}
+        flash={flash}
+      />
+    );
+  }
+
+  return (
+    <Sheet title="💬 Chats" onClose={onClose}>
+      <div className="grid gap-2.5">
+        {loading ? (
+          <p className="py-8 text-center text-xs text-white/50">Loading chats…</p>
+        ) : friends.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-center">
+            <div className="text-2xl">💬</div>
+            <div className="mt-1.5 text-sm font-extrabold">No friend chats yet</div>
+            <p className="mt-1 text-xs text-white/55">Add friends on 3VIA-GO to send quick messages and gifts.</p>
+            <button
+              type="button"
+              onClick={onOpenFriends}
+              className="mt-3 min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-xs"
+            >
+              Find Friends
+            </button>
+          </div>
+        ) : (
+          friends.map(f => {
+            const unread = f.unreadMessages ?? 0;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setActive(f)}
+                className={`w-full rounded-2xl border p-3 flex items-center gap-3 text-left transition active:scale-[.99] ${
+                  unread > 0
+                    ? 'border-[#7C5CFF]/50 bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/22'
+                    : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08]'
+                }`}
+              >
+                <PlayerAvatar src={f.avatar} name={f.name} online={f.online} className="w-10 h-10 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-extrabold text-sm truncate">{f.name}</div>
+                  <div className="text-[11px] text-white/55">
+                    {unread > 0 ? `${unread} unread message${unread === 1 ? '' : 's'}` : f.online ? '● Online · Tap to chat' : 'Tap to send a quick message'}
+                  </div>
+                </div>
+                {unread > 0 ? (
+                  <span className="shrink-0 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#FFC832] text-[#140E2E] text-[11px] font-black grid place-items-center">
+                    {unread}
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-xs font-bold text-[#B8A6FF]">Chat →</span>
+                )}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </Sheet>
+  );
+}
