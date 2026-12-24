@@ -18,7 +18,7 @@
   # Exclude /trivia/sw.js so legacy service workers never hit a redirect error.
   RewriteCond %{HTTP_HOST} ^yesorno\.chillon\.top$ [NC]
   RewriteCond %{REQUEST_URI} !^/trivia/sw\.js$ [NC]
-  RewriteRule ^trivia/?(.*)$ https://3viago.com/$1 [L,R=301,QSA]
+  RewriteRule ^trivia(?:/(.*))?$ https://3viago.com/$1 [L,R=301,QSA]
 
   # Route sitemap.xml directly to dynamic sitemap.php
   RewriteRule ^sitemap\.xml$ /sitemap.php [L]
