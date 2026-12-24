@@ -31,13 +31,13 @@ const CAT_EMOJI: Record<string, string> = {
 };
 
 
-function timeGreeting(firstName: string, streak: number, totalCorrect: number) {
-  if (streak <= 1 && totalCorrect >= 3) return `Good to have you back, ${firstName} — ready for a warm-up?`;
+function timeGreeting(streak: number, totalCorrect: number) {
+  if (streak <= 1 && totalCorrect >= 3) return 'Welcome back 👋';
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return `Good morning, ${firstName} ☀️`;
-  if (h >= 12 && h < 17) return `Good afternoon, ${firstName} 👋`;
-  if (h >= 17 && h < 22) return `Good evening, ${firstName} ✨`;
-  return `Late-night grind, ${firstName} 🌙`;
+  if (h >= 5 && h < 12) return 'Good morning ☀️';
+  if (h >= 12 && h < 17) return 'Good afternoon 👋';
+  if (h >= 17 && h < 22) return 'Good evening ✨';
+  return 'Late-night grind 🌙';
 }
 
 function praiseFor(combo: number, level: number) {
@@ -865,32 +865,46 @@ export default function V2View(P: ViewProps) {
                 <button onClick={() => setAwayMsg(null)} aria-label="Dismiss" className="text-white/50 hover:text-white px-1">✕</button>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-              <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.name.split(' ')[0], user.streak, user.totalCorrect)}</span>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-xs font-semibold text-[#A69FC9]">{timeGreeting(user.streak, user.totalCorrect)}</span>
               <div className="flex items-center gap-1.5">
-                <GemBadge totalPoints={totalPoints} size="sm" />
+                <GemBadge totalPoints={totalPoints} size="sm" compact />
                 {ng ? (
-                  <button onClick={() => setPanel('state')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">🇳🇬 {user.state || 'Pick State'}</button>
+                  <button
+                    onClick={() => setPanel('state')}
+                    title={user.state ? `Nigeria · ${user.state}` : 'Pick your state'}
+                    aria-label={user.state ? `Nigeria, ${user.state}` : 'Pick your state'}
+                    className="w-7 h-7 rounded-full v2-glass grid place-items-center text-sm hover:bg-white/10 active:scale-95 transition"
+                  >
+                    🇳🇬
+                  </button>
                 ) : (
-                  <button onClick={() => P.openPrefs('country')} className="px-2 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] hover:bg-white/10">{country.flag} {country.name}</button>
+                  <button
+                    onClick={() => P.openPrefs('country')}
+                    title={country.name}
+                    aria-label={`Change country (${country.name})`}
+                    className="w-7 h-7 rounded-full v2-glass grid place-items-center text-sm hover:bg-white/10 active:scale-95 transition"
+                  >
+                    {country.flag}
+                  </button>
                 )}
               </div>
             </div>
-            <h1 className="v2-font-disp text-[30px] font-extrabold leading-[1.1] tracking-tight">
+            <h1 className="v2-font-disp text-[28px] font-extrabold leading-[1.1] tracking-tight">
               Ready to climb, {user.name.split(' ')[0]}?
             </h1>
 
             {/* Luminous Yellow Points & Global/National Rankings Card */}
-            <button data-tour="voucher" onClick={() => { tap(12); openLeaders(); }} className="mt-4 w-full text-left p-5 rounded-[24px] v2-voucher v2-voucher-shimmer active:scale-[.99] transition relative overflow-hidden">
+            <button data-tour="voucher" onClick={() => { tap(12); openLeaders(); }} className="mt-3.5 w-full text-left p-4 rounded-[24px] v2-voucher v2-voucher-shimmer active:scale-[.99] transition relative overflow-hidden">
               <Trophy className="pointer-events-none absolute -right-4 -bottom-5 w-28 h-28 text-[#140E2E] opacity-[0.06] -rotate-12" strokeWidth={1.4} />
-              <div className="relative z-10 flex justify-between items-center text-xs font-extrabold opacity-85">
+              <div className="relative z-10 flex justify-between items-center text-[11px] font-extrabold opacity-80">
                 <span className="inline-flex items-center gap-1.5">⭐ Total Points</span>
-                <span>Leaderboard →</span>
+                <ChevronRight className="w-4 h-4 opacity-70" />
               </div>
-              <div className="v2-font-disp text-[44px] font-extrabold leading-none tracking-tight my-2">
-                <AnimatedNumber value={totalPoints} /> <span className="text-xl font-extrabold opacity-80">pts</span>
+              <div className="v2-font-disp text-[40px] font-extrabold leading-none tracking-tight my-1.5">
+                <AnimatedNumber value={totalPoints} /> <span className="text-lg font-extrabold opacity-80">pts</span>
               </div>
-              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2.5 grid gap-1.5 text-xs font-extrabold">
+              <div className="border-t-2 border-dashed border-[#140E2E]/25 pt-2 grid gap-1 text-xs font-extrabold">
                 <div className="flex justify-between items-center">
                   <span>🌍 Global Ranking</span>
                   <span>{user.globalRank ? `#${user.globalRank.toLocaleString()}` : 'Unranked'}</span>
@@ -903,12 +917,11 @@ export default function V2View(P: ViewProps) {
               <GemProgressStrip totalPoints={totalPoints} variant="voucher" />
             </button>
 
-            {/* Stage Progress Card (5-question chunks) */}
-            <div className="mt-3.5 p-4 rounded-[20px] v2-glass relative overflow-hidden">
-              <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-white opacity-[0.04] -rotate-12" strokeWidth={1.4} />
-              <div className="flex justify-between items-center text-sm mb-2.5">
-                <span className="font-extrabold">Stage {stageOf(nextStartLevel)} · Q{stepInStage(nextStartLevel)} of 5</span>
-                <span className="text-xs font-semibold text-[#A69FC9]">Best: L{user.bestLevel}</span>
+            {/* Compact Stage Progress Strip */}
+            <div className="mt-3 px-3.5 py-2.5 rounded-[18px] v2-glass">
+              <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                <span className="font-extrabold">Stage {stageOf(nextStartLevel)} · Q{stepInStage(nextStartLevel)}/5</span>
+                <span className="text-[11px] font-semibold text-[#A69FC9]">Best L{user.bestLevel}</span>
               </div>
               <StagePills step={stepInStage(nextStartLevel)} />
             </div>

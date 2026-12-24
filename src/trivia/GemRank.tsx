@@ -283,16 +283,21 @@ export function GemBadge({
   totalPoints,
   rank,
   size = 'sm',
+  compact = false,
   className = '',
 }: {
   totalPoints?: number;
   rank?: { title: string; stone?: string; badge?: string };
   size?: 'xs' | 'sm' | 'md';
+  compact?: boolean;
   className?: string;
 }) {
   const prog = typeof totalPoints === 'number' ? rankFromPoints(totalPoints) : null;
   const stone: StoneId = prog ? prog.current.stone : resolveStoneId(rank?.stone, rank?.title);
   const title = prog ? prog.current.title : (rank?.title || 'Quartz I');
+  const tierLabel = prog
+    ? (prog.current.isMythic ? '✦' : (prog.current.tier || ''))
+    : (title.match(/\b(III|II|I)\b/)?.[1] || '');
   const meta = STONE_BY_ID[stone];
 
   const iconSize = size === 'xs' ? 12 : size === 'md' ? 18 : 14;
@@ -300,11 +305,13 @@ export function GemBadge({
 
   return (
     <span
+      title={title}
+      aria-label={title}
       className={`inline-flex items-center gap-1 rounded-full border font-extrabold whitespace-nowrap ${pad} ${meta.pillBg} ${meta.pillBorder} ${meta.textClass} ${className}`}
     >
       <GemIcon stone={stone} size={iconSize} />
-      <span>{title}</span>
-      {meta.isMythic && <span className="text-[9px] text-[#FFC832]">✦</span>}
+      <span>{compact ? tierLabel : title}</span>
+      {!compact && meta.isMythic && <span className="text-[9px] text-[#FFC832]">✦</span>}
     </span>
   );
 }
