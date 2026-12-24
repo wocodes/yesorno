@@ -298,7 +298,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                       <div className="text-xs text-[#A69FC9] truncate">{period === 'states' ? `${l.players ?? 0} player${l.players === 1 ? '' : 's'}` : period === 'all' ? `${l.rank?.title || ''}${l.state ? ` · ${l.state}` : ''}` : `${(l.score ?? 0).toLocaleString()} ${unit}`}</div>
                     </div>
                   </div>
-                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && ng && scope === 'country' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? `L${l.best_level}` : <>⭐{(l.score ?? 0).toLocaleString()}</>}</span>
+                  <span className="v2-font-disp font-extrabold text-[#FFC832] text-base shrink-0 inline-flex items-center gap-1">{period === 'week' && ng && scope === 'country' && prizes[i] ? `₦${prizes[i].toLocaleString()}` : period === 'all' ? <>⭐{(l.totalPoints ?? l.score ?? 0).toLocaleString()}</> : <>⭐{(l.score ?? 0).toLocaleString()}</>}</span>
                 </motion.div>
               );
             }
@@ -335,7 +335,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                     </div>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-[#A69FC9] shrink-0">{period === 'all' ? `L${l.best_level}` : (l.score ?? 0).toLocaleString()}</span>
+                <span className="text-xs font-bold text-[#A69FC9] shrink-0">{period === 'all' ? `${(l.totalPoints ?? l.score ?? 0).toLocaleString()} pts` : (l.score ?? 0).toLocaleString()}</span>
               </motion.div>
             );
           })}
@@ -351,10 +351,10 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                   <Trophy className="pointer-events-none absolute -right-3 -bottom-3 w-20 h-20 text-[#140E2E] opacity-[0.05] -rotate-12" strokeWidth={1.4} />
                   <div className="relative z-10 flex justify-between font-extrabold text-sm">
                     <span>{myIdx >= 0 ? `${myIdx + 1} · You` : 'You'}</span>
-                    <span>{me ? (period === 'all' ? `L${me.best_level}` : (me.score ?? 0).toLocaleString()) : '—'}</span>
+                    <span>{me ? (period === 'all' ? `${(me.totalPoints ?? me.score ?? 0).toLocaleString()} pts` : (me.score ?? 0).toLocaleString()) : '—'}</span>
                   </div>
                   <div className="relative z-10 text-xs font-bold opacity-85 mt-1">
-                    {gap && above && period === 'week' ? `${gap.toLocaleString()} more ${unit} to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1! Defend your lead.' : 'Play a run to climb higher!'}
+                    {gap && above ? `${gap.toLocaleString()} more ${unit} to pass ${above.name.split(' ')[0]}` : myIdx === 0 ? '👑 You are #1! Defend your lead.' : 'Play a run to climb higher!'}
                   </div>
                 </div>
                 {onPlay && <button onClick={onPlay} className="mt-2.5 w-full min-h-[48px] rounded-[16px] bg-gradient-to-r from-[#FFC832] to-[#FFA62E] text-[#140E2E] font-extrabold text-sm">Play to climb</button>}

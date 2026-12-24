@@ -1428,21 +1428,35 @@ if ($action === 'leaderboard') {
         out(['leaders' => $rows, 'period' => 'week', 'scope' => $scope, 'countryCode' => $filterCountry, 'endsAt' => $ws + 7 * 86400, 'prizes' => $showPrizes ? WEEKLY_PRIZES : [], 'myWeeklyReferrals' => $myWeeklyRefs, 'referralRequired' => 1]);
     }
     if ($filterCountry !== '') {
-        $stAll = $pdo->prepare("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 AND COALESCE(NULLIF(country_code,''),'NG')=? ORDER BY best_level DESC, total_correct DESC LIMIT 20");
+        $stAll = $pdo->prepare("SELECT u.id, u.name, u.avatar, u.best_level, u.total_correct, u.state,
+            COALESCE(NULLIF(u.country_code,''),'NG') AS country_code, u.last_seen,
+            COALESCE(SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END), 0) AS total_pts
+            FROM trivia_users u
+            LEFT JOIN coin_ledger l ON l.user_id=u.id
+            WHERE COALESCE(NULLIF(u.country_code,''),'NG')=?
+            GROUP BY u.id
+            HAVING total_pts > 0 OR u.best_level > 0
+            ORDER BY total_pts DESC, u.best_level DESC, u.total_correct DESC LIMIT 20");
         $stAll->execute([$filterCountry]);
         $rows = $stAll->fetchAll();
     } else {
-        $rows = $pdo->query("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20")->fetchAll();
+        $rows = $pdo->query("SELECT u.id, u.name, u.avatar, u.best_level, u.total_correct, u.state,
+            COALESCE(NULLIF(u.country_code,''),'NG') AS country_code, u.last_seen,
+            COALESCE(SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END), 0) AS total_pts
+            FROM trivia_users u
+            LEFT JOIN coin_ledger l ON l.user_id=u.id
+            GROUP BY u.id
+            HAVING total_pts > 0 OR u.best_level > 0
+            ORDER BY total_pts DESC, u.best_level DESC, u.total_correct DESC LIMIT 20")->fetchAll();
     }
-    $ptsMap = total_points_map($pdo, array_column($rows, 'id'));
-    $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap, $duelMap) {
+    $rows = array_map(function($r) use ($now, $friendStatus, $duelMap) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
         $uidKey = (string)$r['id'];
-        $tp = $ptsMap[$uidKey] ?? 0;
-        unset($r['last_seen'], $r['country_code']);
+        $tp = (int)($r['total_pts'] ?? 0);
+        unset($r['last_seen'], $r['country_code'], $r['total_pts']);
         $r['name'] = short_player_name($r['name'] ?? '');
-        return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'inDuel' => !empty($duelMap[$uidKey]), 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
+        return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'score' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'inDuel' => !empty($duelMap[$uidKey]), 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
     }, $rows);
     out(['leaders' => $rows, 'period' => 'all', 'scope' => $scope, 'countryCode' => $filterCountry]);
 }
