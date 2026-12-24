@@ -1392,6 +1392,16 @@ if ($action === 'leaderboard') {
     }
     $filterCountry = ($scope === 'global') ? '' : (preg_match('/^[A-Z]{2}$/', $reqCountry) ? $reqCountry : $viewerCountry);
     $friendStatus = friend_status_map($pdo, $viewerId);
+    $duelMap = [];
+    try {
+        $dCutoff = $now - 600;
+        $dSt = $pdo->prepare("SELECT creator_id, target_id FROM live_duels WHERE status='active' AND (round_started_at>=? OR accepted_at>=?)");
+        $dSt->execute([$dCutoff, $dCutoff]);
+        foreach ($dSt->fetchAll() as $dr) {
+            if (!empty($dr['creator_id'])) $duelMap[(string)$dr['creator_id']] = true;
+            if (!empty($dr['target_id'])) $duelMap[(string)$dr['target_id']] = true;
+        }
+    } catch (Throwable $e) { /* best-effort */ }
     if ($period === 'states') {
         $st = $pdo->prepare("SELECT u.state AS name, COUNT(DISTINCT u.id) AS players, COALESCE(SUM(l.delta),0) AS score
             FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id
@@ -1404,14 +1414,14 @@ if ($action === 'leaderboard') {
         $ws = week_start();
         $rows = weekly_board_rows($pdo, $ws, $ws + 7 * 86400, 20, $filterCountry);
         $ptsMap = total_points_map($pdo, array_column($rows, 'id'));
-        $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap) {
+        $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap, $duelMap) {
             $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
             $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
             $uidKey = (string)$r['id'];
             $tp = $ptsMap[$uidKey] ?? (int)($r['score'] ?? 0);
             unset($r['last_seen'], $r['email'], $r['last_score_at'], $r['country_code']);
             $r['name'] = short_player_name($r['name'] ?? '');
-            return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
+            return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'inDuel' => !empty($duelMap[$uidKey]), 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
         }, $rows);
         $myWeeklyRefs = $viewerId !== '' ? weekly_qualified_referrals($pdo, $viewerId, $ws) : 0;
         $showPrizes = ($viewerCountry === 'NG' && ($filterCountry === 'NG' || $filterCountry === ''));
@@ -1425,14 +1435,14 @@ if ($action === 'leaderboard') {
         $rows = $pdo->query("SELECT id, name, avatar, best_level, total_correct, state, COALESCE(NULLIF(country_code,''),'NG') AS country_code, last_seen FROM trivia_users WHERE best_level>0 ORDER BY best_level DESC, total_correct DESC LIMIT 20")->fetchAll();
     }
     $ptsMap = total_points_map($pdo, array_column($rows, 'id'));
-    $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap) {
+    $rows = array_map(function($r) use ($now, $friendStatus, $ptsMap, $duelMap) {
         $online = user_is_online((int)($r['last_seen'] ?? 0), $now);
         $cc = strtoupper(trim((string)($r['country_code'] ?? 'NG'))) ?: 'NG';
         $uidKey = (string)$r['id'];
         $tp = $ptsMap[$uidKey] ?? 0;
         unset($r['last_seen'], $r['country_code']);
         $r['name'] = short_player_name($r['name'] ?? '');
-        return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
+        return $r + ['countryCode' => $cc, 'totalPoints' => $tp, 'rank' => rank_for_points($tp), 'online' => $online, 'inDuel' => !empty($duelMap[$uidKey]), 'friendStatus' => $friendStatus[$uidKey] ?? 'none'];
     }, $rows);
     out(['leaders' => $rows, 'period' => 'all', 'scope' => $scope, 'countryCode' => $filterCountry]);
 }

@@ -17,7 +17,56 @@ const SITE = typeof window !== 'undefined' && window.location.hostname.includes(
   : 'https://yesorno.chillon.top/trivia/';
 export const inviteLink = (u: TUser) => `${SITE}?ref=${u.refCode}`;
 
-interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; totalPoints?: number; players?: number; state?: string; countryCode?: string; online?: boolean; rank?: { title: string; badge: string; stone?: string; tier?: string | null; isMythic?: boolean }; friendStatus?: string }
+interface Leader { id?: string; name: string; avatar?: string; best_level?: number; total_correct?: number; score?: number; totalPoints?: number; players?: number; state?: string; countryCode?: string; online?: boolean; inDuel?: boolean; rank?: { title: string; badge: string; stone?: string; tier?: string | null; isMythic?: boolean }; friendStatus?: string }
+
+const SWORD_CLASH_CSS = `
+@keyframes lb-sword-l {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(-20deg); }
+  46% { transform: rotate(13deg); }
+  58% { transform: rotate(-4deg); }
+  72% { transform: rotate(2deg); }
+}
+@keyframes lb-sword-r {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(20deg); }
+  46% { transform: rotate(-13deg); }
+  58% { transform: rotate(4deg); }
+  72% { transform: rotate(-2deg); }
+}
+@keyframes lb-sword-spark {
+  0%, 38%, 68%, 100% { opacity: 0; transform: scale(0.35); }
+  48% { opacity: 1; transform: scale(1.2); }
+  60% { opacity: 0.7; transform: scale(0.9); }
+}
+.lb-sword-l { transform-origin: 7px 21px; animation: lb-sword-l 1.15s cubic-bezier(.4,0,.2,1) infinite; }
+.lb-sword-r { transform-origin: 21px 21px; animation: lb-sword-r 1.15s cubic-bezier(.4,0,.2,1) infinite; }
+.lb-sword-spark { transform-origin: 14px 12px; animation: lb-sword-spark 1.15s ease-out infinite; }
+`;
+
+function ClashingSwords() {
+  return (
+    <span
+      title="In a live 1v1 duel!"
+      aria-label="In a live duel"
+      className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#FF5C7A]/20 border border-[#FFC832]/50 shadow-[0_0_10px_rgba(255,122,89,0.45)]"
+    >
+      <svg width="14" height="14" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <g className="lb-sword-l">
+          <path d="M6 22L20 6L22 5L21 8L8 23Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="0.9" strokeLinejoin="round" />
+          <path d="M5 19L10 24" stroke="#FFC832" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M4.5 23.5L7.5 20.5" stroke="#FF7A59" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+        <g className="lb-sword-r">
+          <path d="M22 22L8 6L6 5L7 8L20 23Z" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="0.9" strokeLinejoin="round" />
+          <path d="M23 19L18 24" stroke="#FFC832" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M23.5 23.5L20.5 20.5" stroke="#FF7A59" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+        <path className="lb-sword-spark" d="M14 5L15.1 9.8L19.5 11L15.1 12.2L14 17L12.9 12.2L8.5 11L12.9 9.8Z" fill="#FFD447" />
+      </svg>
+    </span>
+  );
+}
 
 function useCountdown(endsAt?: number) {
   const [now, setNow] = useState(Date.now());
@@ -162,6 +211,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
           </button>
         </div>
       )}
+      <style>{SWORD_CLASH_CSS}</style>
       <div className="flex items-center gap-1.5 mb-3">
         <div className={`grid ${ng ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 flex-1`}>
           {periodTabs.map(([p, label]) => (
@@ -235,6 +285,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                             <span className="truncate">{shortPlayerName(l.name)}</span>
                             <span className="shrink-0 text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>
                             {l.rank && <span className="shrink-0 inline-flex items-center" title={l.rank.title}><GemIcon stone={resolveStoneId(l.rank.stone, l.rank.title)} size={14} /></span>}
+                            {l.inDuel && <ClashingSwords />}
                             <span className="shrink-0 text-[10px] text-white/30">›</span>
                           </button>
                         )}
@@ -272,6 +323,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                           <span className="truncate">{shortPlayerName(l.name)}</span>
                           <span className="shrink-0 text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>
                           {l.rank && <span className="shrink-0 inline-flex items-center" title={l.rank.title}><GemIcon stone={resolveStoneId(l.rank.stone, l.rank.title)} size={13} /></span>}
+                          {l.inDuel && <ClashingSwords />}
                           <span className="shrink-0 text-[10px] text-white/30">›</span>
                         </button>
                       )}
@@ -324,7 +376,7 @@ export function LeaderboardSheet({ onClose, token, currentUserId, currentUserNam
                   aria-label={`View ${shortPlayerName(l.name)}'s profile`}
                   title="View profile"
                 >
-                  {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>}
+                  {shortPlayerName(l.name)} <span className="ml-0.5 align-middle text-[10px] leading-none opacity-80" aria-label={getCountry(l.countryCode).name}>{isoToFlag(l.countryCode)}</span>{l.rank && <span className="ml-0.5 align-middle text-[10px] leading-none" title={l.rank.title}>{l.rank.badge}</span>} {l.inDuel && <ClashingSwords />}
                   <span className="ml-0.5 text-[10px] text-white/25" aria-hidden="true">›</span>
                 </button>
               )}
