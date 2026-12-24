@@ -37,6 +37,7 @@ import { ChatsInboxSheet } from './SocialActions';
 import { guessCountryFromTimezone, isNigeria } from './countries';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Smartphone } from 'lucide-react';
 
 const CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '42749724266-mk9ko41eesf20ussp8kdupfbsikf6jr4.apps.googleusercontent.com';
@@ -601,13 +602,14 @@ function ExplanationCard({ explanation, source, sourceUrl, share, flash }: { exp
 function Sheet({ title, onClose, children }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode }) {
   const v2 = useUIV2();
   if (v2) return <AnimatedSheet title={title} onClose={onClose}>{children}</AnimatedSheet>;
-  return (
-    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50" onClick={onClose}>
-      <div className="w-full max-w-md bg-slate-900 text-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+  return createPortal(
+    <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-[75]" onClick={onClose}>
+      <div className="w-full max-w-md bg-slate-900 text-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85dvh] overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between items-center mb-3"><h3 className="v2-sheet-title text-lg font-black">{title}</h3><button onClick={onClose} className="min-h-[44px] min-w-[44px]">✕</button></div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

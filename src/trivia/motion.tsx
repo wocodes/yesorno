@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import {
   AnimatePresence,
@@ -149,8 +150,8 @@ export function AnimatedSheet({
     if (info.offset.y > 110 || info.velocity.y > 650) requestClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+  return createPortal(
+    <div className="fixed inset-0 z-[75] flex items-end justify-center sm:items-center">
       <motion.div
         className="absolute inset-0 bg-black/60"
         initial={{ opacity: 0 }}
@@ -197,7 +198,8 @@ export function AnimatedSheet({
         </div>
         <div className="min-h-0 overflow-y-auto px-5 pb-1">{children}</div>
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

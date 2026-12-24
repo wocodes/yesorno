@@ -1342,8 +1342,8 @@ export default function V2View(P: ViewProps) {
         )}
       </div>
 
-      {/* Sticky Frosted-Glass Bottom Dock (Home only) */}
-      {!showLanding && user && !q && !runOver && (
+      {/* Sticky Frosted-Glass Bottom Dock (Home only, hidden while any sheet/panel is open) */}
+      {!showLanding && user && !q && !runOver && !P.panel && (
         <nav
           aria-label="Quick navigation"
           className="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"

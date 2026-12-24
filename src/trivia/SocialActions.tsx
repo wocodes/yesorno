@@ -163,7 +163,7 @@ export function QuickChatSheet({
             onKeyDown={e => { if (e.key === 'Enter') void send(); }}
             maxLength={120}
             placeholder={`Quick note to ${first}…`}
-            className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-sm outline-none placeholder:text-white/40"
+            className="min-h-[44px] min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-[16px] leading-snug outline-none placeholder:text-white/40"
           />
           <button
             type="button"
