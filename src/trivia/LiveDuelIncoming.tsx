@@ -13,7 +13,7 @@ export interface IncomingDuelInvite {
   level: number;
   prizeCoins: number;
   isRandom?: boolean;
-  playingAs?: { name: string; avatar: string; state: string } | null;
+  playingAs?: { name: string; avatar: string; state: string; realName?: string } | null;
   expiresIn: number;
   challenger: {
     id: string;
@@ -28,6 +28,7 @@ export interface QueuedDuel {
   category: string;
   level: number;
   prizeCoins: number;
+  playingAs?: { name: string; avatar: string; state: string; realName?: string } | null;
   challenger: {
     id: string;
     name: string;
@@ -149,6 +150,7 @@ export function LiveDuelIncoming({
           category: invite.category,
           level: invite.level,
           prizeCoins: invite.prizeCoins,
+          playingAs: invite.playingAs,
           challenger: invite.challenger,
         });
         setInvite(null);
@@ -191,7 +193,9 @@ export function LiveDuelIncoming({
               ⚔️ Duel vs {queued.challenger.name} queued
             </div>
             <div className="text-[10px] font-semibold text-white/70 truncate">
-              Auto-starts when your run ends
+              {queued.playingAs
+                ? `🎭 Playing as ${queued.playingAs.name} · Auto-starts after run`
+                : 'Auto-starts when your run ends'}
             </div>
           </div>
           <button
@@ -232,23 +236,42 @@ export function LiveDuelIncoming({
             )}
           </div>
 
-          <div className="relative mx-auto">
-            <PlayerAvatar src={invite.challenger.avatar} name={invite.challenger.name} online className="w-20 h-20 ring-4 ring-[#FFC832]" />
-            <span className="duel-swords-bounce absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-gradient-to-br from-[#FFC832] to-[#FF7A59] text-[#140E2E] grid place-items-center shadow-lg">
-              <Swords className="w-5 h-5" />
-            </span>
-          </div>
+          {invite.playingAs ? (
+            <div className="flex items-center justify-center gap-4">
+              <div className="flex flex-col items-center gap-1">
+                <PlayerAvatar src={invite.challenger.avatar} name={invite.challenger.name} online className="w-16 h-16 ring-3 ring-[#FFC832]" />
+                <span className="text-[11px] font-extrabold truncate max-w-[96px]">{invite.challenger.name}</span>
+              </div>
+              <span className="duel-swords-bounce w-9 h-9 rounded-full bg-gradient-to-br from-[#FFC832] to-[#FF7A59] text-[#140E2E] grid place-items-center shadow-lg shrink-0">
+                <Swords className="w-5 h-5" />
+              </span>
+              <div className="flex flex-col items-center gap-1">
+                <PlayerAvatar src={invite.playingAs.avatar} name={invite.playingAs.name} online className="w-16 h-16 ring-3 ring-[#2EE6A6]" />
+                <span className="text-[11px] font-extrabold truncate max-w-[96px]">{invite.playingAs.name}</span>
+                {invite.playingAs.state && <span className="text-[9px] text-[#A69FC9] -mt-0.5">{invite.playingAs.state}</span>}
+              </div>
+            </div>
+          ) : (
+            <div className="relative mx-auto">
+              <PlayerAvatar src={invite.challenger.avatar} name={invite.challenger.name} online className="w-20 h-20 ring-4 ring-[#FFC832]" />
+              <span className="duel-swords-bounce absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-gradient-to-br from-[#FFC832] to-[#FF7A59] text-[#140E2E] grid place-items-center shadow-lg">
+                <Swords className="w-5 h-5" />
+              </span>
+            </div>
+          )}
 
           <div>
             <h2 className="v2-font-disp text-2xl font-extrabold leading-tight">
-              {invite.challenger.name} challenged you!
+              {invite.playingAs
+                ? `${invite.challenger.name} vs ${invite.playingAs.name}`
+                : `${invite.challenger.name} challenged you!`}
             </h2>
             <p className="mt-1 text-xs font-semibold text-[#CBC5E8]">
               {CATEGORY_EMOJI[invite.category] || '🧠'} {invite.category} · Level {invite.level} · 5 Live Rounds
             </p>
             {invite.playingAs && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#7C5CFF]/20 border border-[#7C5CFF]/40 px-3 py-1 text-[11px] font-bold text-[#DDD7FA]">
-                <span>🎭 Quick Match as <b>{invite.playingAs.name}</b> ({invite.playingAs.state})</span>
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#7C5CFF]/20 border border-[#7C5CFF]/40 px-3 py-1 text-[11px] font-semibold text-[#DDD7FA]">
+                <span>🎭 Hey {invite.playingAs.realName || 'William'}, you’re playing as <b className="text-white">{invite.playingAs.name}</b>{invite.playingAs.state ? ` (${invite.playingAs.state})` : ''}</span>
               </div>
             )}
           </div>

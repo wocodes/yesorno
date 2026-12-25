@@ -3193,6 +3193,8 @@ function live_duel_payload($pdo, $d, $uid) {
     $winnerId = (string)($d['winner_id'] ?? '');
     $isRandom = (int)($d['is_random'] ?? 0) === 1;
     $maskOpp = $isRandom && $isCreator && !empty($d['persona_name']);
+    $maskMe = $isRandom && !$isCreator && !empty($d['persona_name']);
+    $meRealFirst = explode(' ', trim((string)($meRow['name'] ?: 'Admin')))[0] ?: 'Admin';
     $ttl = $isRandom ? LIVE_DUEL_RANDOM_BOT_SEC : LIVE_DUEL_INVITE_TTL;
     $out = [
         'code' => (string)$d['code'],
@@ -3201,10 +3203,11 @@ function live_duel_payload($pdo, $d, $uid) {
         'level' => (int)$d['level'],
         'prizeCoins' => (int)$d['prize_coins'],
         'isRandom' => $isRandom,
-        'playingAs' => ($isRandom && !$isCreator && !empty($d['persona_name'])) ? [
+        'playingAs' => $maskMe ? [
             'name' => (string)$d['persona_name'],
             'avatar' => (string)($d['persona_avatar'] ?? ''),
             'state' => (string)($d['persona_state'] ?? ''),
+            'realName' => $meRealFirst,
         ] : null,
         'totalRounds' => count($qids),
         'roundIndex' => $rIdx,
@@ -3217,8 +3220,9 @@ function live_duel_payload($pdo, $d, $uid) {
         'expiresIn' => $d['status'] === 'pending' ? max(0, ((int)$d['created_at'] + $ttl) - $now) : 0,
         'me' => [
             'id' => $myId,
-            'name' => short_player_name($meRow['name'] ?: 'You'),
-            'avatar' => (string)($meRow['avatar'] ?? ''),
+            'name' => $maskMe ? (string)$d['persona_name'] : short_player_name($meRow['name'] ?: 'You'),
+            'avatar' => $maskMe ? (string)($d['persona_avatar'] ?? '') : (string)($meRow['avatar'] ?? ''),
+            'state' => $maskMe ? (string)($d['persona_state'] ?? '') : '',
             'score' => $isCreator ? (int)$d['creator_score'] : (int)$d['target_score'],
             'answered' => $myRound !== null,
             'choice' => $myRound !== null ? (int)$myRound['choice'] : null,
@@ -3282,7 +3286,9 @@ if ($action === 'live_duel_react') {
     $pdo->prepare('INSERT INTO duel_reactions (code, sender_id, emoji, message, created_at) VALUES (?,?,?,?,?)')
         ->execute([$code, $uid, $emoji ?: '🔥', $msg, $now]);
     $oppId = $isCreator ? (string)$d['target_id'] : (string)$d['creator_id'];
-    $first = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'Your opponent';
+    $usePersonaSender = $isTarget && (int)($d['is_random'] ?? 0) === 1 && !empty($d['persona_name']);
+    $senderDisplay = $usePersonaSender ? (string)$d['persona_name'] : (string)($user['name'] ?? '');
+    $first = explode(' ', trim($senderDisplay))[0] ?: 'Your opponent';
     $pTitle = trim(($emoji ?: '⚔️') . " $first reacted to your duel");
     $pBody = $msg !== '' ? "\"$msg\"" : "$first sent $emoji after your 1v1 duel!";
     $payload = live_duel_payload($pdo, $d, $uid);
@@ -3491,6 +3497,7 @@ if ($action === 'live_duel_incoming') {
                 $targetRun = active_run($pdo, $uid);
             }
         }
+        $meFirstInv = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'Admin';
         $incoming = [
             'code' => (string)$inv['code'],
             'category' => (string)$inv['category'],
@@ -3501,6 +3508,7 @@ if ($action === 'live_duel_incoming') {
                 'name' => (string)$inv['persona_name'],
                 'avatar' => (string)($inv['persona_avatar'] ?? ''),
                 'state' => (string)($inv['persona_state'] ?? ''),
+                'realName' => $meFirstInv,
             ] : null,
             'expiresIn' => $expiresIn,
             'challenger' => [
@@ -3519,11 +3527,19 @@ if ($action === 'live_duel_incoming') {
     $qRow = $qSt->fetch();
     $queued = null;
     if ($qRow) {
+        $qIsRnd = (int)($qRow['is_random'] ?? 0) === 1;
+        $meFirstQ = explode(' ', trim((string)($user['name'] ?? '')))[0] ?: 'Admin';
         $queued = [
             'code' => (string)$qRow['code'],
             'category' => (string)$qRow['category'],
             'level' => (int)$qRow['level'],
             'prizeCoins' => (int)$qRow['prize_coins'],
+            'playingAs' => ($qIsRnd && !empty($qRow['persona_name'])) ? [
+                'name' => (string)$qRow['persona_name'],
+                'avatar' => (string)($qRow['persona_avatar'] ?? ''),
+                'state' => (string)($qRow['persona_state'] ?? ''),
+                'realName' => $meFirstQ,
+            ] : null,
             'challenger' => [
                 'id' => (string)$qRow['creator_id'],
                 'name' => short_player_name($qRow['creator_name'] ?: 'A player'),

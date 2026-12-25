@@ -39,7 +39,7 @@ export interface LiveDuelState {
   level: number;
   prizeCoins: number;
   isRandom?: boolean;
-  playingAs?: { name: string; avatar: string; state: string } | null;
+  playingAs?: { name: string; avatar: string; state: string; realName?: string } | null;
   totalRounds: number;
   roundIndex: number;
   roundSeconds: number;
@@ -425,6 +425,7 @@ export function LiveDuelArena({
             <div className="flex flex-col items-center gap-1">
               <PlayerAvatar src={state.me.avatar} name={state.me.name} online className={`w-12 h-12 ${state.isWinner ? 'ring-2 ring-[#FFC832]' : ''}`} />
               <span className="text-xs font-bold truncate max-w-full">{state.me.name}</span>
+              {state.me.state && <span className="text-[10px] text-[#A69FC9] -mt-0.5">{state.me.state}</span>}
               <span className="v2-font-disp text-2xl font-extrabold text-[#2EE6A6]">{state.me.score}</span>
             </div>
             <div className="text-xs font-extrabold uppercase tracking-widest text-[#A69FC9]">
@@ -433,9 +434,16 @@ export function LiveDuelArena({
             <div className="flex flex-col items-center gap-1">
               <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online={state.opponent.online} className={`w-12 h-12 ${!state.isWinner && !state.isTie ? 'ring-2 ring-[#FFC832]' : ''}`} />
               <span className="text-xs font-bold truncate max-w-full">{state.opponent.name}</span>
+              {state.opponent.state && <span className="text-[10px] text-[#A69FC9] -mt-0.5">{state.opponent.state}</span>}
               <span className="v2-font-disp text-2xl font-extrabold text-[#FFC832]">{state.opponent.score}</span>
             </div>
           </div>
+
+          {state.playingAs && (
+            <div className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 px-3 py-1 text-[11px] font-semibold text-[#CBC5E8] mx-auto">
+              <span>🎭 Hey {state.playingAs.realName || 'William'}, you played as <b className="text-white">{state.playingAs.name}</b>{state.playingAs.state ? ` (${state.playingAs.state})` : ''}</span>
+            </div>
+          )}
 
           {/* Post-Duel Reactions & Short Note */}
           <div className="rounded-[20px] bg-white/[0.05] border border-white/10 p-3.5 text-left grid gap-2.5">
@@ -523,13 +531,20 @@ export function LiveDuelArena({
             <div className="flex flex-col items-center gap-1">
               <PlayerAvatar src={state.me.avatar} name={state.me.name} online className="w-14 h-14 ring-2 ring-[#2EE6A6]" />
               <span className="text-xs font-bold">{state.me.name}</span>
+              {state.me.state && <span className="text-[10px] text-[#A69FC9] -mt-0.5">{state.me.state}</span>}
             </div>
             <span className="v2-font-disp text-2xl font-extrabold text-[#FFC832]">⚔️ VS</span>
             <div className="flex flex-col items-center gap-1">
               <PlayerAvatar src={state.opponent.avatar} name={state.opponent.name} online className="w-14 h-14 ring-2 ring-[#FF7A59]" />
               <span className="text-xs font-bold">{state.opponent.name}</span>
+              {state.opponent.state && <span className="text-[10px] text-[#A69FC9] -mt-0.5">{state.opponent.state}</span>}
             </div>
           </div>
+          {state.playingAs && (
+            <div className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 px-3 py-1 text-[11px] font-semibold text-[#CBC5E8] mx-auto">
+              <span>🎭 Hey {state.playingAs.realName || 'William'}, you’re playing as <b className="text-white">{state.playingAs.name}</b>{state.playingAs.state ? ` (${state.playingAs.state})` : ''}</span>
+            </div>
+          )}
           <div key={localStartsIn} className="duel-count v2-font-disp text-[72px] font-extrabold leading-none bg-gradient-to-b from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">
             {localStartsIn}
           </div>
@@ -557,6 +572,11 @@ export function LiveDuelArena({
     >
       <style>{DUEL_CSS + SWORD_CLASH_CSS}</style>
       <div className="grid gap-3.5">
+        {state.playingAs && (
+          <div className="flex items-center justify-center gap-1.5 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 px-3 py-1 text-[10px] font-semibold text-[#CBC5E8]">
+            <span>🎭 Hey {state.playingAs.realName || 'William'}, you’re playing as <b className="text-white">{state.playingAs.name}</b>{state.playingAs.state ? ` (${state.playingAs.state})` : ''}</span>
+          </div>
+        )}
         {/* Live VS Scoreboard + Opponent Status Hint */}
         <div className="p-3 rounded-[20px] bg-white/[0.06] border border-white/10">
           <div className="flex items-center justify-between gap-2">
