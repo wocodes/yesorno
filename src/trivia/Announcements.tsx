@@ -132,7 +132,7 @@ export function formatAnnouncementDate(ts: number): string {
 function parseInlineMarkup(text: string, keyPrefix: string, depth = 0): ReactNode[] {
   if (!text || depth > 4) return [text];
   const nodes: ReactNode[] = [];
-  const regex = /(\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^*]+?)\*)/g;
+  const regex = /(\[([^\]]+)\]\((https:\/\/[^\s)]+)\)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^*]+?)\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let idx = 0;
@@ -141,12 +141,24 @@ function parseInlineMarkup(text: string, keyPrefix: string, depth = 0): ReactNod
       nodes.push(text.slice(lastIndex, match.index));
     }
     const key = `${keyPrefix}-${idx++}`;
-    if (match[2] !== undefined) {
-      nodes.push(<strong key={key} className="font-extrabold text-white">{parseInlineMarkup(match[2], key, depth + 1)}</strong>);
-    } else if (match[3] !== undefined) {
-      nodes.push(<u key={key} className="underline decoration-2 underline-offset-2 text-white">{parseInlineMarkup(match[3], key, depth + 1)}</u>);
+    if (match[2] !== undefined && match[3] !== undefined) {
+      nodes.push(
+        <a
+          key={key}
+          href={match[3]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-extrabold text-[#7CF5C8] underline decoration-2 underline-offset-2 hover:text-white transition"
+        >
+          {match[2]}
+        </a>
+      );
     } else if (match[4] !== undefined) {
-      nodes.push(<em key={key} className="italic text-white/90">{parseInlineMarkup(match[4], key, depth + 1)}</em>);
+      nodes.push(<strong key={key} className="font-extrabold text-white">{parseInlineMarkup(match[4], key, depth + 1)}</strong>);
+    } else if (match[5] !== undefined) {
+      nodes.push(<u key={key} className="underline decoration-2 underline-offset-2 text-white">{parseInlineMarkup(match[5], key, depth + 1)}</u>);
+    } else if (match[6] !== undefined) {
+      nodes.push(<em key={key} className="italic text-white/90">{parseInlineMarkup(match[6], key, depth + 1)}</em>);
     }
     lastIndex = regex.lastIndex;
   }

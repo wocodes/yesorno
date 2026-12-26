@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v20.ok';
+$schemaStampFile = $dataDir . '/schema_v21.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -386,6 +386,24 @@ try {
     if ($metaReopenFb !== '1') {
         $pdo->exec("UPDATE trivia_feedback SET status='open' WHERE id IN (SELECT id FROM trivia_feedback ORDER BY id DESC LIMIT 3)");
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('reopen_last3_feedback_v1','1')")->execute();
+    }
+    $metaPlayLive = $pdo->query("SELECT v FROM trivia_meta WHERE k='ann_play_store_live_2026_12_v1'")->fetchColumn();
+    if ($metaPlayLive !== '1') {
+        $annTitle = '📱 3VIA-GO Is Now LIVE on Google Play!';
+        $annBody = "**3VIA-GO** is officially __LIVE on the Android Google Play Store!__\n\n"
+            . "Play faster, get instant duel & chat alerts, and climb to **Red Diamond** right from your home screen.\n\n"
+            . "👉 [Download 3VIA-GO on Google Play Now](https://play.google.com/store/apps/details?id=top.chillon.threevia)\n\n"
+            . "*Go download it now and leave us a 5-star review!* ⭐";
+        $pushBody = '3VIA-GO is now LIVE on the Android Google Play Store! Go download the app now and climb the ranks!';
+        $nowAnn = time();
+        $pdo->prepare("INSERT INTO trivia_announcements (title,body,tone,display_mode,is_visible,pushed_at,pushed_count,created_at,updated_at) VALUES (?,?,'emerald','modal',1,0,0,?,?)")
+            ->execute([$annTitle, $annBody, $nowAnn, $nowAnn]);
+        $annId = (int)$pdo->lastInsertId();
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ann_play_store_live_2026_12_v1','1')")->execute();
+        try {
+            $pushed = broadcast_announcement_push($pdo, $annTitle, $pushBody, $dataDir);
+            if ($annId > 0) $pdo->prepare('UPDATE trivia_announcements SET pushed_at=?, pushed_count=? WHERE id=?')->execute([$nowAnn, $pushed, $annId]);
+        } catch (Throwable $e) { /* best-effort push */ }
     }
 } catch (Throwable $e) {}
 // Tag Nigeria-specific questions across ALL categories as 'NG' (one-time idempotent migration)
