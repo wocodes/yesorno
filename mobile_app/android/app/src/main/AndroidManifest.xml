@@ -24,17 +24,19 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep links for 3VIA-GO invites (?ref=) and duels (?challenge=) -->
-            <intent-filter>
+            <!-- Verified Android App Links for 3VIA-GO (primary domain root & invites/duels) -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="3viago.com" />
-                <data
-                    android:scheme="https"
-                    android:host="www.3viago.com" />
+                <data android:scheme="https" android:host="3viago.com" />
+                <data android:scheme="https" android:host="www.3viago.com" />
+            </intent-filter>
+            <!-- Verified Android App Links for legacy yesorno.chillon.top/trivia links -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
                     android:host="yesorno.chillon.top"

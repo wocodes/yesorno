@@ -5,7 +5,8 @@
 ---
 
 ## 1. Basic App Details
-- **App Name (max 30 chars):** `3VIA-GO: Global Trivia & Quiz` *(29 chars)*
+- **App Name (max 30 chars):** `3VIA-GO: Live 1v1 Trivia Quiz` *(29 chars)*
+  *(Alternative: `3VIA-GO: Global Trivia & Duels` — 30 chars)*
 - **Default Language:** English (United States) or English (United Kingdom)
 - **App or Game:** `Game`
 - **Category:** `Trivia`
@@ -20,30 +21,30 @@
 
 ### Short Description *(79 / 80 chars)*
 ```text
-Think fast, test your global & local knowledge, duel friends & climb the ranks!
+Battle friends in live 1v1 trivia duels, climb 25 gem ranks & chase Red Diamond!
 ```
 
-### Full Description *(Play-Policy Safe — emphasises free skill-based learning & trivia)*
+### Full Description *(Play-Policy Safe — emphasises free skill-based trivia, duels & gem ranks)*
 ```text
-Think fast. Learn something new. Challenge the World!
+Think fast. Duel live. Chase the mythic Red Diamond!
 
-3VIA-GO is a fast-paced, skill-based global trivia game — blending local culture, history, and everyday knowledge from your country with world science, football, technology, geography, business, music, movies, and general knowledge.
+3VIA-GO is the fast-paced, skill-based global trivia game where speed, knowledge, and nerve decide who tops the leaderboard. Play solo up the 15-level Ladder, battle friends or random opponents in real-time 1v1 duels, and represent your country on the Global Leaderboard!
 
-WHAT MAKES 3VIA-GO FUN:
-• 6,000+ Verified Questions across 20+ categories — including tailored local questions for your country plus surprise Visual Rounds with flags, landmarks, wildlife, and puzzles.
-• Learn on Every Question — every answered question (right or wrong) reveals a crisp, verified fact so you always leave smarter.
-• Live 1v1 Duels — challenge online friends or match with a random opponent in a synchronized 5-round head-to-head battle on the exact same questions for instant bonus points!
+WHY PLAYERS LOVE 3VIA-GO:
+• Live 1v1 Trivia Duels — Challenge friends or Quick Match with a live opponent in a synchronized 5-round battle on the exact same questions for instant bonus points!
+• 25 Precious Stone Ranks — Climb from Quartz, Amber, Amethyst, Emerald, Sapphire, Ruby, Diamond, and Black Diamond all the way to the mythic 1,000,000-pt Red Diamond summit.
+• 6,000+ Verified Questions Across 20+ Categories — Tailored local history, culture, and current events for your country alongside world science, football, tech, geography, movies, music, business, and general knowledge — plus Visual Rounds with flags, landmarks, and puzzles.
+• Learn Something New Every Round — Every question reveals a crisp, verified fact right after you answer, right or wrong.
 • Daily Challenge — 5 shared questions every day to build your streak and share your emoji score grid.
-• Smart Lifelines & Combos — use 50:50, +15s Freeze, Skip, or Ask a Friend (with automatic 15s timer pause for both players); build 3x+ combos and Fast Fingers bonuses.
-• National & Global Leaderboards — represent your country flag, track your Global and National rankings, and compete on weekly leaderboards!
-• Quick Chat, Reactions & Gifting — react after duels, send short chats to friends, and gift free hearts, lifelines, props, or bonus points.
-• Category Mastery Badges — earn Bronze, Silver, Gold, Platinum, and Master badges across every category.
-• Dark & Light Mode — sleek Aurora design built for smooth play on any Android phone.
+• Smart Lifelines & Speed Combos — Use 50:50, +15s Freeze, Skip, or Ask a Friend (with automatic 15s timer pause for both players); stack 3x+ combos and Fast Fingers bonuses.
+• National & Global Leaderboards — Rep your country flag, track both your Global and National rankings, and compete every week.
+• Quick Chat, Reactions & Gifting — React after duels, message friends in-app, and gift free hearts, lifelines, props, or bonus points.
+• Customizable Comfort — Adjustable question font size and sleek Aurora interface built for smooth play on any Android phone.
 
-FREE TO PLAY:
-3VIA-GO is 100% free to play with no entry fees, no wagering, and no in-app purchases required. Players earn points through skill and knowledge to climb National & Global leaderboards (with optional weekly Top 3 leaderboard airtime prizes in Nigeria under our fair-play terms).
+100% FREE TO PLAY:
+3VIA-GO is completely free with no entry fees, no wagering, and no in-app purchases required. Earn points purely through speed and knowledge to unlock gem ranks and climb the National & Global leaderboards.
 
-Download 3VIA-GO today, invite your friends, and see how high you can climb!
+Download 3VIA-GO now, challenge your friends, and prove who’s really the sharpest!
 ```
 
 ---

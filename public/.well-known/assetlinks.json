@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "top.chillon.threevia",
+      "sha256_cert_fingerprints": [
+        "47:D7:40:05:94:1B:C0:7B:8C:09:9E:51:E3:F7:B6:E1:97:B5:C9:C9:E5:4E:DD:66:21:CC:BB:5D:54:CE:30:9F",
+        "7B:1C:F3:5F:11:E4:43:FD:F8:5E:8A:19:E4:C9:4D:9B:DE:DF:A8:A6:C4:0E:E7:4A:63:DC:63:F1:0C:C4:4B:68",
+        "F0:20:7E:06:09:F4:41:56:05:EB:A6:9A:D5:A5:52:1A:EE:2A:F9:2E:94:72:C8:B6:ED:33:A7:E5:CD:22:10:DC",
+        "B5:6E:A1:F0:27:4B:38:01:EB:62:86:C4:DF:E5:E9:CD:0D:AE:DF:F0:BD:64:3C:F0:F9:ED:01:2F:69:94:E7:D1"
+      ]
+    }
+  }
+]

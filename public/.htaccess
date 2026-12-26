@@ -6,8 +6,9 @@
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-  # Canonicalize www.3viago.com -> https://3viago.com
+  # Canonicalize www.3viago.com -> https://3viago.com (exclude /.well-known/ so Android App Links sees HTTP 200 without redirect)
   RewriteCond %{HTTP_HOST} ^www\.3viago\.com$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/ [NC]
   RewriteRule ^(.*)$ https://3viago.com/$1 [L,R=301]
 
   # Serve 3VIA-GO directly at root when accessed via https://3viago.com/
