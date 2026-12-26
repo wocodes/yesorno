@@ -9,7 +9,7 @@ import { WeeklyWinnersModal } from './WeeklyWinners';
 import { AnnouncementsModal } from './Announcements';
 import { GuideSheet } from './GuideSheet';
 import { toggleNotifications } from './GrowthWidgets';
-import { GUEST_BONUS_KEY, RecentPayoutsFeed } from './GuestTrial';
+import { GUEST_BONUS_KEY } from './GuestTrial';
 import { FriendChallenge } from './FriendChallenge';
 import { FriendsSheet, AskFriendSheet, FriendHelpStatus, HelpInbox } from './Friends';
 import { LeaderboardSheet, InviteSheet, RewardCardSheet, RewardsHistorySheet, StatePickerSheet, FeedbackSheet, HeartsSheet, shareScore, QuestionShareButton } from './Social';
@@ -650,7 +650,6 @@ function Redeem({ token, user, isV2, onDone, onHistory, onClose }: { token: stri
           <AirtimeProgress coins={user.coins} className="mt-2" />
         </>
       )}
-      <RecentPayoutsFeed compact />
       {!canRedeem ? null : (
         <div className="mt-4 grid gap-3">
           <div className="grid gap-2">

@@ -15,7 +15,7 @@ import { PwaInstallBanner } from './GrowthWidgets';
 import { inviteLink, shareText } from './Social';
 import { CheckpointCard } from './CheckpointCard';
 import { RunRecap } from './RunRecap';
-import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
+import { GuestTrialCard } from './GuestTrial';
 import { AppTour } from './AppTour';
 import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './GrowthModals';
 import { QuestionMedia } from './QuestionMedia';
@@ -753,7 +753,7 @@ export default function V2View(P: ViewProps) {
               <span className="bg-gradient-to-r from-[#FFC832] to-[#FF7A59] bg-clip-text text-transparent">Climb the ranks.</span>
             </h1>
             <p className="mt-3 text-sm text-[#A69FC9] leading-relaxed">
-              Answer questions, earn points, and climb National &amp; Global leaderboards — plus weekly airtime prizes for top Nigerian players.
+              Answer fast, battle friends in live 1v1 duels, climb 25 gem ranks, and top National &amp; Global leaderboards.
             </p>
 
             {!trialOpen ? (
@@ -763,17 +763,17 @@ export default function V2View(P: ViewProps) {
                   className="mt-5 p-4 rounded-[22px] border border-[#7C5CFF]/40 bg-gradient-to-br from-[#7C5CFF]/20 to-white/[0.04] backdrop-blur-md -rotate-1 cursor-pointer active:scale-[.99] transition"
                 >
                   <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider text-[#FFC832] mb-2">
-                    <span>🍲 Food & Drinks</span>
+                    <span>🌍 General Knowledge</span>
                     <span>Try 1 →</span>
                   </div>
                   <div className="v2-font-disp text-[17px] font-bold leading-snug mb-3">
-                    What dried flower is used to brew Zobo?
+                    Which planet is known as the Red Planet?
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Jasmine</div>
-                    <div className="px-3 py-2.5 rounded-xl bg-[#2EE6A6]/15 border border-[#2EE6A6] text-[#2EE6A6]">Hibiscus ✓</div>
-                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Lavender</div>
-                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Chamomile</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Venus</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#2EE6A6]/15 border border-[#2EE6A6] text-[#2EE6A6]">Mars ✓</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Jupiter</div>
+                    <div className="px-3 py-2.5 rounded-xl bg-[#09061A]/60 border border-white/10 text-[#CBC5E8]">Saturn</div>
                   </div>
                 </div>
 
@@ -791,7 +791,6 @@ export default function V2View(P: ViewProps) {
               </div>
             )}
 
-            <RecentPayoutsFeed />
             <p className="mt-4 text-xs text-[#A69FC9] font-medium">
               19 categories · 6,000+ verified questions ·{' '}
               <a href="/trivia-terms.html" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Terms</a>

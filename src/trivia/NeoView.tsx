@@ -6,7 +6,7 @@ import { Overlays, ExplanationCard, LETTERS } from './TriviaApp';
 import { AvatarMenu } from './UserMenu';
 import { NotificationBell } from './Notifications';
 import { LivePulseBar, PwaInstallBanner } from './GrowthWidgets';
-import { GuestTrialCard, RecentPayoutsFeed } from './GuestTrial';
+import { GuestTrialCard } from './GuestTrial';
 import { inviteLink, shareText } from './Social';
 import { CATEGORIES, CATEGORY_EMOJI } from './categories';
 import { AirtimeProgress } from './AirtimeProgress';
@@ -163,7 +163,6 @@ export default function NeoView(P: ViewProps) {
             ) : (
               <GuestTrialCard onFinish={() => undefined} />
             )}
-            <RecentPayoutsFeed />
             <div className="mt-6 nv-glass rounded-3xl p-6">
               <div className="flex justify-center" ref={btnRef} />
               <p className="mt-3 text-xs text-white/40">Sign in with Google to play</p>

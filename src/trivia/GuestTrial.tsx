@@ -87,7 +87,7 @@ export function GuestTrialCard({ onFinish }: { onFinish: (earned: number) => voi
         <div className="text-3xl font-black text-amber-300">🔥 {score}/{qs.length} Correct!</div>
         <p className="mt-2 text-sm text-white/85">
           {earned > 0
-            ? <>You earned <b className="text-amber-300">🪙{earned} starter coins</b>! Sign in with Google below to claim them and keep climbing to ₦100 airtime.</>
+            ? <>You earned <b className="text-amber-300">⭐{earned} starter points</b>! Sign in with Google below to claim them and start climbing the ranks.</>
             : 'Nice warm-up! Sign in with Google below to start earning points and climbing the leaderboards.'}
         </p>
       </div>

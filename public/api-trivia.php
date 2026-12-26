@@ -1300,8 +1300,8 @@ if ($action === 'login') {
 
 if ($action === 'guest_trial') {
     $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url
-        FROM trivia_questions WHERE difficulty BETWEEN 1 AND 2 ORDER BY RANDOM() LIMIT 3")->fetchAll();
-    if (count($rows) < 3) $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url FROM trivia_questions ORDER BY RANDOM() LIMIT 3")->fetchAll();
+        FROM trivia_questions WHERE difficulty BETWEEN 1 AND 2 AND (country_code IS NULL OR country_code='') AND category<>'Naija Culture' ORDER BY RANDOM() LIMIT 3")->fetchAll();
+    if (count($rows) < 3) $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url FROM trivia_questions WHERE (country_code IS NULL OR country_code='') AND category<>'Naija Culture' ORDER BY RANDOM() LIMIT 3")->fetchAll();
     $qs = [];
     foreach ($rows as $q) {
         $opts = json_decode($q['options'], true) ?: [];
