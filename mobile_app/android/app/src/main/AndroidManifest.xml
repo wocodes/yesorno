@@ -30,7 +30,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="3viago.com" />
-                <data android:scheme="https" android:host="www.3viago.com" />
             </intent-filter>
             <!-- Verified Android App Links for legacy yesorno.chillon.top/trivia links -->
             <intent-filter android:autoVerify="true">
