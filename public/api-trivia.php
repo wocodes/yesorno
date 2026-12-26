@@ -1077,12 +1077,12 @@ function total_points_map($pdo, array $uids) {
 }
 function user_points_ranks($pdo, $uid, $cc, $myTotalPts) {
     if ($myTotalPts <= 0) return ['globalRank' => 0, 'countryRank' => 0];
-    $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT user_id, SUM(CASE WHEN delta > 0 THEN delta ELSE 0 END) AS pts FROM coin_ledger GROUP BY user_id HAVING pts > ?)");
-    $gSt->execute([$myTotalPts]);
+    $gSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id GROUP BY l.user_id HAVING pts > CAST(? AS INTEGER))");
+    $gSt->execute([(int)$myTotalPts]);
     $globalRank = 1 + (int)$gSt->fetchColumn();
 
-    $cSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE COALESCE(NULLIF(u.country_code,''),'NG')=? GROUP BY l.user_id HAVING pts > ?)");
-    $cSt->execute([$cc, $myTotalPts]);
+    $cSt = $pdo->prepare("SELECT COUNT(*) FROM (SELECT l.user_id, SUM(CASE WHEN l.delta > 0 THEN l.delta ELSE 0 END) AS pts FROM coin_ledger l JOIN trivia_users u ON u.id=l.user_id WHERE COALESCE(NULLIF(u.country_code,''),'NG')=? GROUP BY l.user_id HAVING pts > CAST(? AS INTEGER))");
+    $cSt->execute([$cc, (int)$myTotalPts]);
     $countryRank = 1 + (int)$cSt->fetchColumn();
 
     return ['globalRank' => $globalRank, 'countryRank' => $countryRank];
