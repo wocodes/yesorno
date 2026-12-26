@@ -33,6 +33,7 @@ import type { DuelTarget } from './Duel';
 import { LiveDuelIncoming } from './LiveDuelIncoming';
 import { PromoKitSheet } from './PromoKit';
 import { GlobalOnboardingModal } from './GlobalOnboardingModal';
+import { NigeriaWelcomeModal } from './NigeriaWelcomeModal';
 import { ChatsInboxSheet } from './SocialActions';
 import { guessCountryFromTimezone, isNigeria } from './countries';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -553,6 +554,11 @@ export default function TriviaApp() {
           flash={flash}
         />
       )}
+      <NigeriaWelcomeModal
+        user={user}
+        enabled={Boolean(user?.onboarded) && !run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep}
+        onStartPlay={() => { void start(); }}
+      />
     </UIV2Provider>
   );
 }

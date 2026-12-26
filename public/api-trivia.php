@@ -1037,11 +1037,63 @@ function heart_push_tick($pdo, $dataDir) {
                 // Best-effort background job; retry on the next tick.
             }
         }
+        week_end_countdown_tick($pdo, $dataDir);
     } catch (Throwable $e) {
         // Never break the API because a background push tick could not run.
     } finally {
         flock($fp, LOCK_UN);
         fclose($fp);
+    }
+}
+function week_end_countdown_tick($pdo, $dataDir) {
+    $now = time();
+    $ws = week_start();
+    $endsAt = $ws + 7 * 86400;
+    $remaining = $endsAt - $now;
+    if ($remaining <= 0 || $remaining > 86400) return;
+
+    $tier = $remaining <= 3600 ? '1h' : '24h';
+    $weekKey = date('Y-m-d', $ws);
+    $metaKey = "week_countdown_{$tier}_{$weekKey}";
+
+    $seen = $pdo->prepare('SELECT v FROM trivia_meta WHERE k=?');
+    $seen->execute([$metaKey]);
+    if ($seen->fetchColumn() === '1') return;
+
+    // Atomically claim this weekly countdown milestone so it fires at most once per week
+    $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES (?,'1')")->execute([$metaKey]);
+
+    $ngTitle = $tier === '1h'
+        ? '🔥 Final Hour! Weekly Winners in 1 Hour!'
+        : '⏰ 24 Hours Left for Weekly Prizes!';
+    $ngBody = $tier === '1h'
+        ? 'Last chance! Only 1 hour left to climb into the Top 3 and win ₦2,000, ₦1,000, or ₦500 airtime!'
+        : 'Only 24 hours left before this week’s winners are decided! Play now to climb into the Top 3 for weekly airtime prizes.';
+    $glTitle = $tier === '1h'
+        ? '🔥 Final Hour on This Week’s Leaderboard!'
+        : '⏰ 24 Hours Left This Week!';
+    $glBody = $tier === '1h'
+        ? 'Only 1 hour left before this week’s leaderboard locks! Play one more run to hold your rank.'
+        : 'Only 24 hours left before this week’s leaderboard closes! Jump in and climb your National & Global rankings.';
+    $kind = "week_countdown_{$tier}";
+
+    // Record in-app notification for all existing users (registered > 60s ago)
+    $uSt = $pdo->prepare("SELECT id, COALESCE(NULLIF(country_code,''),'NG') AS cc FROM trivia_users WHERE created_at < ?");
+    $uSt->execute([$now - 60]);
+    $users = $uSt->fetchAll();
+    $ins = $pdo->prepare("INSERT INTO rank_alerts (user_id,kind,title,body,sent_at) VALUES (?,?,?,?,?)");
+    foreach ($users as $u) {
+        $isNg = strtoupper(trim((string)($u['cc'] ?? 'NG'))) === 'NG';
+        $ins->execute([(string)$u['id'], $kind, $isNg ? $ngTitle : $glTitle, $isNg ? $ngBody : $glBody, $now]);
+    }
+
+    // Fire Web Push to every subscribed existing user device
+    $subSt = $pdo->prepare("SELECT DISTINCT s.endpoint FROM push_subscriptions s JOIN trivia_users u ON u.id=s.user_id WHERE u.created_at < ?");
+    $subSt->execute([$now - 60]);
+    foreach ($subSt->fetchAll() as $sub) {
+        if (!empty($sub['endpoint'])) {
+            try { send_vapid_ping($sub['endpoint'], $dataDir); } catch (Throwable $e) {}
+        }
     }
 }
 function friend_request_count($pdo, $uid) {
