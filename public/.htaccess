@@ -15,6 +15,11 @@
   RewriteCond %{HTTP_HOST} ^3viago\.com$ [NC]
   RewriteRule ^$ /trivia/index.html [L,QSA]
 
+  # Friendly short legal URLs (/privacy, /terms, /delete-account)
+  RewriteRule ^privacy/?$ /trivia-privacy.html [L,NC]
+  RewriteRule ^terms/?$ /trivia-terms.html [L,NC]
+  RewriteRule ^delete-account/?$ /trivia-delete-account.html [L,NC]
+
   # 301-redirect legacy yesorno.chillon.top/trivia traffic to https://3viago.com/ (preserving ?ref= & ?challenge=)
   # Exclude /trivia/sw.js so legacy service workers never hit a redirect error.
   RewriteCond %{HTTP_HOST} ^yesorno\.chillon\.top$ [NC]
