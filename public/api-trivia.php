@@ -65,28 +65,41 @@ const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
 const DAILY_CORRECT_COINS = 5;
 const DAILY_COMPLETE_BONUS = 15;
-const CATEGORIES = ['Science', 'Music', 'Movies', 'General Knowledge', 'Arts', 'Football', 'Naija Culture', 'World Facts', 'History', 'Geography', 'Technology', 'Literature', 'Nature & Animals', 'Other Sports', 'Food & Drinks', 'Business & Money', 'Maths & Logic', 'Health & Medicine', 'Politics & Civics', 'Proverbs & Idioms'];
+const CATEGORIES = ['General Knowledge', 'Science & Nature', 'Space & Universe', 'Technology', 'Maths & Logic', 'Health & Medicine', 'History', 'Geography', 'Politics & Civics', 'Business & Money', 'Brands & Logos', 'Football', 'World Sports', 'Movies & TV', 'Music', 'Gaming & Pop Culture', 'Arts & Literature', 'Food & Drinks', 'Proverbs & Idioms', 'Naija Culture'];
+const CATEGORY_RENAMES = [
+  'World Facts' => 'General Knowledge',
+  'Science' => 'Science & Nature',
+  'Nature & Animals' => 'Science & Nature',
+  'Arts' => 'Arts & Literature',
+  'Literature' => 'Arts & Literature',
+  'Movies' => 'Movies & TV',
+  'Other Sports' => 'World Sports',
+];
+function normalize_category_name($cat) {
+  $c = trim((string)$cat);
+  return CATEGORY_RENAMES[$c] ?? $c;
+}
 const SUBTOPICS = [
-  'Science' => ['physics','chemistry','biology','human body','space and astronomy','inventions and scientists','earth science'],
-  'Music' => ['Afrobeats','Nigerian legends and highlife','hip-hop and R&B','pop and rock','instruments and theory','Grammy and awards','Nigerian gospel and fuji'],
-  'Movies' => ['Nollywood','Hollywood classics','recent blockbusters','animation','actors and directors','TV series','Oscar and awards'],
-  'General Knowledge' => ['everyday life','language and words','famous people','logos and brands','numbers and records','food and drink','money and economy'],
-  'Arts' => ['painting and painters','sculpture and architecture','African art','Nigerian literature and writers','theatre and dance','fashion and design','photography'],
-  'Football' => ['World Cup','Premier League','La Liga, Serie A and Bundesliga','Super Eagles and African football','Champions League','players and transfers','rules and records','Nigerian league and clubs'],
-  'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','Nollywood and celebrities','history and independence','states, cities and geography','proverbs and traditions','Nigerian pop culture and social media'],
-  'World Facts' => ['countries and capitals','flags','landmarks and wonders','languages and religions','records and extremes','culture and traditions','world organisations'],
-  'History' => ['ancient civilisations','African and Nigerian history','world wars','empires and kings','revolutions and independence','explorers','modern history since 1950'],
-  'Geography' => ['capitals','rivers and mountains','oceans and deserts','African countries','Nigerian states and landmarks','flags and borders','climate and natural wonders'],
+  'General Knowledge' => ['everyday life','world facts and records','language and words','famous people','landmarks and wonders','world organisations','money and economy'],
+  'Science & Nature' => ['physics','chemistry','biology','mammals and birds','ocean life and ecosystems','inventions and scientists','earth science and wildlife'],
+  'Space & Universe' => ['solar system planets','moons and stars','black holes and galaxies','NASA and SpaceX missions','famous astronauts','telescopes and discoveries','eclipses and comets'],
   'Technology' => ['computers and internet','smartphones and apps','AI and robotics','social media','gadgets and inventions','programming basics','tech companies and founders'],
-  'Literature' => ['African authors','classic novels','poetry','Shakespeare','children books and fantasy','famous characters and quotes','Nobel and book prizes'],
-  'Nature & Animals' => ['mammals','birds','ocean life','insects and reptiles','plants and trees','African wildlife','ecosystems and conservation'],
-  'Other Sports' => ['athletics and Olympics','basketball','boxing and wrestling','tennis and golf','cricket and rugby','Nigerian sports heroes','motorsport and others'],
-  'Food & Drinks' => ['Nigerian dishes','African cuisine','world dishes','spices and ingredients','drinks and beverages','street food','food origins'],
-  'Business & Money' => ['Nigerian economy and CBN','global brands','entrepreneurs and billionaires','personal finance and savings','fintech and banking','scam awareness','trade and currencies'],
   'Maths & Logic' => ['quick arithmetic','percentages and ratios','geometry basics','number sequences','classic riddles','probability','time and speed'],
   'Health & Medicine' => ['human body','nutrition and vitamins','first aid','common illnesses','medical breakthroughs','mental health and sleep','fitness'],
-  'Politics & Civics' => ['Nigerian constitution and governance','Nigerian states and history','African Union and ECOWAS','United Nations','elections and democracy','world leaders','civic rights'],
-  'Proverbs & Idioms' => ['Nigerian proverbs','Yoruba proverbs','Igbo proverbs','Hausa proverbs','English idioms','idiom meanings','proverb meanings and origins']
+  'History' => ['ancient civilisations','African and Nigerian history','world wars','empires and kings','revolutions and independence','explorers','modern history since 1950'],
+  'Geography' => ['capitals','rivers and mountains','oceans and deserts','African countries','states and landmarks','flags and borders','climate and natural wonders'],
+  'Politics & Civics' => ['constitutions and governance','elections and democracy','African Union and ECOWAS','United Nations','world leaders','civic rights','parliaments and laws'],
+  'Business & Money' => ['global economy','entrepreneurs and billionaires','personal finance and savings','fintech and banking','scam awareness','trade and currencies','investing basics'],
+  'Brands & Logos' => ['iconic logos and symbols','famous slogans','car brands and badges','fashion houses','tech and food brands','brand origins and founders','everyday products'],
+  'Football' => ['World Cup','Premier League','La Liga, Serie A and Bundesliga','Super Eagles and African football','Champions League','players and transfers','rules and records'],
+  'World Sports' => ['athletics and Olympics','basketball and NBA','boxing and UFC','tennis and golf','cricket and rugby','Formula 1 and motorsport','sports records'],
+  'Movies & TV' => ['Nollywood','Hollywood classics','recent blockbusters','TV series and streaming','animation and anime','actors and directors','Oscar and Emmy awards'],
+  'Music' => ['Afrobeats','global pop and rock','hip-hop and R&B','music legends','instruments and theory','Grammy and awards','classic hits'],
+  'Gaming & Pop Culture' => ['iconic video games','PlayStation, Xbox and Nintendo','EA FC, GTA and Minecraft','esports and streaming','viral internet culture','superheroes and comics','pop culture milestones'],
+  'Arts & Literature' => ['painting and painters','classic novels and authors','African writers and art','sculpture and architecture','poetry and Shakespeare','theatre, dance and photography','Nobel and book prizes'],
+  'Food & Drinks' => ['world dishes','African cuisine','spices and ingredients','drinks and beverages','street food','food origins','desserts and baking'],
+  'Proverbs & Idioms' => ['English idioms','world proverbs','African proverbs','idiom meanings','proverb completions','famous sayings'],
+  'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','Nollywood and celebrities','history and independence','states, cities and geography','proverbs and traditions','Nigerian pop culture']
 ];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -120,7 +133,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v23.ok';
+$schemaStampFile = $dataDir . '/schema_v24.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -479,6 +492,68 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
 }
+// Lossless category consolidation & renames (World Facts->General Knowledge, Arts+Literature->Arts & Literature, Science+Nature & Animals->Science & Nature, Movies->Movies & TV, Other Sports->World Sports)
+try {
+    $metaCat = $pdo->query("SELECT v FROM trivia_meta WHERE k='cat_consolidate_v1'")->fetchColumn();
+    if ($metaCat !== '1') {
+        $pdo->beginTransaction();
+        foreach (CATEGORY_RENAMES as $oldCat => $newCat) {
+            $pdo->prepare('UPDATE trivia_questions SET category=? WHERE category=?')->execute([$newCat, $oldCat]);
+            $pdo->prepare('UPDATE country_events SET category=? WHERE category=?')->execute([$newCat, $oldCat]);
+            // Merge mastery stats losslessly per user
+            $mRows = $pdo->prepare('SELECT user_id, attempts, correct, tier, updated_at FROM trivia_category_stats WHERE category=?');
+            $mRows->execute([$oldCat]);
+            $upM = $pdo->prepare('INSERT INTO trivia_category_stats (user_id,category,attempts,correct,tier,updated_at) VALUES (?,?,?,?,?,?)
+                ON CONFLICT(user_id,category) DO UPDATE SET attempts=trivia_category_stats.attempts+excluded.attempts, correct=trivia_category_stats.correct+excluded.correct, tier=MAX(trivia_category_stats.tier,excluded.tier), updated_at=MAX(trivia_category_stats.updated_at,excluded.updated_at)');
+            foreach ($mRows->fetchAll() as $mr) {
+                $upM->execute([(string)$mr['user_id'], $newCat, (int)$mr['attempts'], (int)$mr['correct'], (int)$mr['tier'], (int)$mr['updated_at']]);
+            }
+            $pdo->prepare('DELETE FROM trivia_category_stats WHERE category=?')->execute([$oldCat]);
+        }
+        // Remap users' saved fav_categories JSON cleanly
+        $uFavRows = $pdo->query("SELECT id, fav_categories FROM trivia_users WHERE fav_categories IS NOT NULL AND fav_categories<>'' AND fav_categories<>'[]'")->fetchAll();
+        $upFav = $pdo->prepare('UPDATE trivia_users SET fav_categories=? WHERE id=?');
+        foreach ($uFavRows as $uf) {
+            $arr = json_decode((string)$uf['fav_categories'], true);
+            if (!is_array($arr)) continue;
+            $mapped = array_values(array_unique(array_intersect(array_map('normalize_category_name', $arr), CATEGORIES)));
+            $upFav->execute([json_encode($mapped, JSON_UNESCAPED_UNICODE), (string)$uf['id']]);
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('cat_consolidate_v1','1')")->execute();
+        $pdo->commit();
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
+// Seed 300 questions for the 3 new categories (Gaming & Pop Culture, Brands & Logos, Space & Universe) once
+try {
+    $metaNewCats = $pdo->query("SELECT v FROM trivia_meta WHERE k='new_cats_300_v1'")->fetchColumn();
+    if ($metaNewCats !== '1' && file_exists(__DIR__ . '/trivia-new-cats-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $ncRows = include __DIR__ . '/trivia-new-cats-seed.php';
+        if (is_array($ncRows)) {
+            $pdo->beginTransaction();
+            $insN = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,country_code) VALUES (?,?,?,?,?,?,?,?,?)");
+            foreach ($ncRows as $nr) {
+                if (!is_array($nr) || count($nr) < 7) continue;
+                $nCat = normalize_category_name($nr[0]);
+                $nDiff = max(1, min(5, (int)$nr[1]));
+                $nQ = trim((string)$nr[2]);
+                $nOpts = is_array($nr[3]) ? array_values($nr[3]) : [];
+                $nAns = max(0, min(3, (int)$nr[4]));
+                $nExp = trim((string)($nr[5] ?? ''));
+                $nSrc = trim((string)($nr[6] ?? ''));
+                $nCc = strtoupper(trim((string)($nr[7] ?? '')));
+                if (!in_array($nCat, CATEGORIES, true) || $nQ === '' || count($nOpts) !== 4) continue;
+                $insN->execute([md5(strtolower($nQ)), $nCat, $nDiff, $nQ, json_encode($nOpts, JSON_UNESCAPED_UNICODE), $nAns, $nExp, $nSrc, $nCc]);
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('new_cats_300_v1','1')")->execute();
+            $pdo->commit();
+        }
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0', 'cur_pause_cap INTEGER DEFAULT 30',
@@ -568,6 +643,7 @@ function too_similar($words, $pool) {
     return false;
 }
 function add_question($st, $cat, $diff, $q, $opts, $ans, $explanation = '', $source = '', $sourceUrl = '', $imageUrl = '') {
+    $cat = normalize_category_name($cat);
     if (!in_array($cat, CATEGORIES) || $diff < 1 || $diff > 5 || count($opts) !== 4 || $ans < 0 || $ans > 3) return 0;
     $explanation = substr(trim((string)$explanation), 0, 600);
     $source = substr(trim((string)$source), 0, 200);
@@ -1641,7 +1717,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
         if (!preg_match('/^[A-Z]{2}$/', $cc)) fail('Invalid country code');
         $today = date('F j, Y');
         $model = $cfg['geminiModel'] ?? 'gemini-2.5-flash';
-        $prompt = "Today's date is {$today}. Suggest 5 significant, verifiable upcoming (next 90 days) or just-passed (past 30 days) national events for country ISO code {$cc} that make engaging, educational trivia questions (examples: upcoming general elections & civic education, national holidays, major sports tournaments, cultural festivals, historic anniversaries, major award shows). Keep political/election topics strictly neutral and civic-education focused. Return ONLY a JSON array of objects with keys: title (short catchy event tag, max 36 chars), eventDate (e.g. 'Feb 2027' or 'Dec 2026'), category (one of: Politics & Civics, History, General Knowledge, Football, Other Sports, Music, Movies, World Facts, Food & Drinks), summary (1 sentence).";
+        $prompt = "Today's date is {$today}. Suggest 5 significant, verifiable upcoming (next 90 days) or just-passed (past 30 days) national events for country ISO code {$cc} that make engaging, educational trivia questions (examples: upcoming general elections & civic education, national holidays, major sports tournaments, cultural festivals, historic anniversaries, major award shows). Keep political/election topics strictly neutral and civic-education focused. Return ONLY a JSON array of objects with keys: title (short catchy event tag, max 36 chars), eventDate (e.g. 'Feb 2027' or 'Dec 2026'), category (one of: Politics & Civics, History, General Knowledge, Football, World Sports, Music, Movies & TV, Gaming & Pop Culture, Food & Drinks), summary (1 sentence).";
         $items = gemini_json_grounded($cfg, $model, $prompt, 0.45);
         $clean = [];
         foreach (array_slice($items, 0, 6) as $it) {
@@ -2364,7 +2440,7 @@ function ensure_country_questions($pdo, $cfg, $countryCode) {
     $pdo->prepare('INSERT OR REPLACE INTO trivia_country_packs (country_code, generated_at, count) VALUES (?,?,0)')
         ->execute([$cc, $now]);
     $name = country_name_for($cc);
-    $cats = ['History','Geography','Food & Drinks','Music','Football','Other Sports','Politics & Civics','General Knowledge','Nature & Animals','Arts'];
+    $cats = ['History','Geography','Food & Drinks','Music','Football','World Sports','Politics & Civics','General Knowledge','Science & Nature','Arts & Literature'];
     $prompt = "Generate 18 fun, accurate, widely known multiple-choice trivia questions specifically about {$name} (its culture, history, geography, food, music, sports, landmarks, and civics). Mix difficulty 1 (easy) and 2 (medium), plus a few 3 (challenging). Use ONLY these categories: " . implode(', ', $cats) . ". BREVITY IS MANDATORY: keep every question UNDER 110 characters and each of the 4 options UNDER 45 characters (crisp, fast to read on mobile). Include 1 unambiguous correct answer index (0-3), a concise 1-sentence explanation, and a reputable source name. Return ONLY a JSON array of objects: {\"category\":string,\"difficulty\":number,\"question\":string,\"options\":[string,string,string,string],\"answer\":number,\"explanation\":string,\"source\":string}.";
     $model = $cfg['model'] ?? 'gemini-2.0-flash';
     $list = gemini_json($cfg, $model, $prompt, 0.5);

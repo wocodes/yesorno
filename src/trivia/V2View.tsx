@@ -23,12 +23,7 @@ import { AnnouncementsBanner } from './Announcements';
 import { getCountry, isNigeria } from './countries';
 import { GemBadge, GemIcon, GemProgressStrip, RankUpModal, rankFromPoints, type GemRankTier } from './GemRank';
 
-const CAT_EMOJI: Record<string, string> = {
-  'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
-  'Naija Culture': '🇳🇬', 'World Facts': '🌍', 'History': '🏛️', 'Geography': '🗺️', 'Technology': '💻',
-  'Literature': '📚', 'Nature & Animals': '🦁', 'Other Sports': '🏅',
-  'Food & Drinks': '🍲', 'Business & Money': '💰', 'Maths & Logic': '🧮', 'Health & Medicine': '🩺', 'Politics & Civics': '🗳️'
-};
+import { CATEGORY_EMOJI as CAT_EMOJI } from './categories';
 
 
 function timeGreeting(streak: number, totalCorrect: number) {
