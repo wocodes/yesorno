@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v22.ok';
+$schemaStampFile = $dataDir . '/schema_v23.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -485,7 +485,8 @@ foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_hel
     'start_level INTEGER DEFAULT 0', 'start_best INTEGER DEFAULT 0', 'run_earned INTEGER DEFAULT 0', 'run_correct INTEGER DEFAULT 0', 'run_answered INTEGER DEFAULT 0', 'run_best_combo INTEGER DEFAULT 0',
     'run_bank_bonus INTEGER DEFAULT 0', 'run_chest_coins INTEGER DEFAULT 0', 'ended_at INTEGER DEFAULT 0',
     'checkpoint_ready INTEGER DEFAULT 0', 'checkpoint_level INTEGER DEFAULT 0', 'next_mult INTEGER DEFAULT 0',
-    'save_available INTEGER DEFAULT 0', 'save_deadline INTEGER DEFAULT 0', 'save_used INTEGER DEFAULT 0'] as $def) {
+    'save_available INTEGER DEFAULT 0', 'save_deadline INTEGER DEFAULT 0', 'save_used INTEGER DEFAULT 0',
+    "chosen_categories TEXT DEFAULT ''", 'chosen_tier INTEGER DEFAULT 0'] as $def) {
     if (!in_array(explode(' ', $def)[0], $trcols)) {
         try { $pdo->exec("ALTER TABLE trivia_runs ADD COLUMN $def"); }
         catch (Throwable $e) { /* another concurrent request already added it */ }
@@ -1340,6 +1341,30 @@ function question_seconds_for($level) { return $level <= 15 ? QUESTION_SECONDS :
 function reward_for($level) {
     if ($level > 15) return 20 + ($level % 5 === 0 ? 50 : 0);
     return $level * 3 + ($level % 5 === 0 ? $level * 5 : 0);
+}
+function max_unlocked_tier($bestLevel) {
+    return min(5, 1 + intdiv(max(0, (int)$bestLevel), 5));
+}
+function ladder_tier_meta($tier) {
+    $t = max(1, min(5, (int)$tier));
+    $map = [
+        1 => ['tier' => 1, 'label' => 'Very Easy', 'minLevel' => 0,  'startLevel' => 1,  'points' => 10, 'diffs' => [1]],
+        2 => ['tier' => 2, 'label' => 'Easy',      'minLevel' => 5,  'startLevel' => 6,  'points' => 15, 'diffs' => [2]],
+        3 => ['tier' => 3, 'label' => 'Medium',    'minLevel' => 10, 'startLevel' => 11, 'points' => 25, 'diffs' => [3]],
+        4 => ['tier' => 4, 'label' => 'Hard',      'minLevel' => 15, 'startLevel' => 16, 'points' => 35, 'diffs' => [4]],
+        5 => ['tier' => 5, 'label' => 'Genius',    'minLevel' => 20, 'startLevel' => 21, 'points' => 50, 'diffs' => [4, 5]],
+    ];
+    return $map[$t];
+}
+function ladder_tier_for_level($level) {
+    return min(5, 1 + intdiv(max(0, (int)$level - 1), 5));
+}
+function ladder_tier_points($chosenTier, $level) {
+    $t = (int)$chosenTier;
+    if ($t >= 1 && $t <= 5) {
+        return (int)ladder_tier_meta($t)['points'];
+    }
+    return reward_for($level);
 }
 
 $action = $_GET['action'] ?? '';
@@ -2264,8 +2289,17 @@ function run_view($pdo, $run, $user) {
             ];
         }
     }
+    $chosenTier = (int)($run['chosen_tier'] ?? 0);
+    $effectiveTier = $chosenTier > 0 ? $chosenTier : ladder_tier_for_level($runLevel);
+    $tierMeta = ladder_tier_meta($effectiveTier);
+    $chosenCats = json_decode((string)($run['chosen_categories'] ?? ''), true);
+    if (!is_array($chosenCats)) $chosenCats = [];
     $out = [
         'level' => (int)$run['level'], 'maxLevel' => $dispMax, 'status' => $run['status'],
+        'chosenTier' => $effectiveTier,
+        'tierLabel' => $tierMeta['label'],
+        'tierPoints' => $chosenTier > 0 ? (int)$tierMeta['points'] : reward_for($runLevel),
+        'chosenCategories' => array_values($chosenCats),
         'seconds' => $totalSec, 'combo' => (int)($run['combo'] ?? 0),
         'frozen' => ((int)($run['cur_extra_sec'] ?? 0)) > 0,
         'paused' => $pause['paused'], 'pauseRemaining' => $pause['pauseRemaining'],
@@ -2355,20 +2389,30 @@ function ensure_country_questions($pdo, $cfg, $countryCode) {
     return $added;
 }
 
-function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats = []) {
+function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats = [], $strictCats = false) {
     $in = implode(',', $diffs);
     $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
     $now = time();
     $expSql = " AND (expires_at IS NULL OR expires_at=0 OR expires_at>$now)";
 
-    // ~25% chance to surface an active, timely Country Event question (when available & unseen)
+    $allowed = is_array($favCats) ? array_values(array_intersect($favCats, CATEGORIES)) : [];
+    if (!$strictCats && $cc === 'NG' && $allowed && !in_array('Naija Culture', $allowed, true)) {
+        $allowed[] = 'Naija Culture'; // Country culture auto-included for Nigeria in Random mode
+    }
+    if ($cc !== 'NG') {
+        $allowed = array_values(array_filter($allowed, fn($c) => $c !== 'Naija Culture'));
+    }
+
+    // ~25% chance to surface an active, timely Country Event question (when available, unseen, and compatible with chosen categories)
     if (mt_rand(1, 100) <= 25) {
-        $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
-        $evSt->execute([$cc]);
+        $evCatSql = ($strictCats && $allowed) ? ' AND category IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')' : '';
+        $evParams = ($strictCats && $allowed) ? array_merge([$cc], $allowed) : [$cc];
+        $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql $evCatSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
+        $evSt->execute($evParams);
         $evQ = $evSt->fetch();
         if (!$evQ) {
-            $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql $ex ORDER BY RANDOM() LIMIT 1");
-            $evSt->execute([$cc]);
+            $evSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? AND event_tag IS NOT NULL AND event_tag<>'' $expSql $evCatSql $ex ORDER BY RANDOM() LIMIT 1");
+            $evSt->execute($evParams);
             $evQ = $evSt->fetch();
         }
         if ($evQ) return $evQ;
@@ -2379,24 +2423,22 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
         $cSql = " AND (country_code IS NULL OR country_code='' OR country_code='NG') $expSql";
         $cParams = [];
     } else {
-        // ~30% chance to serve a local question from the player's own country so they feel right at home!
+        // ~30% chance to serve a local question from the player's own country (respecting chosen categories if strict)
         if (mt_rand(1, 100) <= 30) {
-            $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
-            $locSt->execute([$cc]);
+            $locCatSql = ($strictCats && $allowed) ? ' AND category IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')' : '';
+            $locParams = ($strictCats && $allowed) ? array_merge([$cc], $allowed) : [$cc];
+            $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql $locCatSql AND difficulty IN ($in) $ex ORDER BY RANDOM() LIMIT 1");
+            $locSt->execute($locParams);
             $locQ = $locSt->fetch();
             if (!$locQ) {
-                $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql $ex ORDER BY RANDOM() LIMIT 1");
-                $locSt->execute([$cc]);
+                $locSt = $pdo->prepare("SELECT * FROM trivia_questions WHERE country_code=? $expSql $locCatSql $ex ORDER BY RANDOM() LIMIT 1");
+                $locSt->execute($locParams);
                 $locQ = $locSt->fetch();
             }
             if ($locQ) return $locQ;
         }
         $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql";
         $cParams = [$cc];
-    }
-    $allowed = is_array($favCats) ? array_values(array_intersect($favCats, CATEGORIES)) : [];
-    if ($cc === 'NG' && $allowed && !in_array('Naija Culture', $allowed, true)) {
-        $allowed[] = 'Naija Culture'; // Country culture auto-included for Nigeria
     }
     $favSql = '';
     $favParams = [];
@@ -2418,7 +2460,7 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
         $st->execute(array_merge($cParams, $favParams));
         $cats = array_column($st->fetchAll(), 'category');
     }
-    if (!$cats && $favSql !== '') {
+    if (!$cats && $favSql !== '' && !$strictCats) {
         // Fallback to all country-eligible categories if chosen favourites are temporarily exhausted
         $st = $pdo->prepare("SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql");
         $st->execute($cParams);
@@ -2441,8 +2483,16 @@ function next_question($pdo, &$run, $uid, $deferStart = false) {
     $uRow = $uSt->fetch() ?: [];
     $uCountry = user_country_code($uRow);
     $uFavs = json_decode((string)($uRow['fav_categories'] ?? '[]'), true) ?: [];
+    $chosenCats = json_decode((string)($run['chosen_categories'] ?? ''), true);
+    $strictCats = is_array($chosenCats) && count($chosenCats) > 0;
+    $activeCats = $strictCats ? array_values(array_intersect($chosenCats, CATEGORIES)) : $uFavs;
+    if ($strictCats && empty($activeCats)) $strictCats = false;
+    $chosenTier = (int)($run['chosen_tier'] ?? 0);
     $lvl = (int)$run['level'];
-    if ($lvl > 15) {
+    if ($chosenTier >= 1 && $chosenTier <= 5) {
+        $tDiffs = ladder_tier_meta($chosenTier)['diffs'];
+        $diff = $tDiffs[array_rand($tDiffs)];
+    } elseif ($lvl > 15) {
         // Endless climb shifted 1 level easier: Easy (2), Medium (3), Hard (4)
         $pool16 = $lvl <= 20 ? [2, 2, 3, 3, 4] : [2, 3, 3, 4, 4];
         $diff = $pool16[array_rand($pool16)];
@@ -2459,10 +2509,11 @@ function next_question($pdo, &$run, $uid, $deferStart = false) {
     $q = null;
     foreach ([[$diff], [$diff - 1, $diff + 1], [$diff - 2, $diff + 2]] as $ds) {
         $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 5)); if (!$ds) continue;
-        $q = pick_question($pdo, $ds, $ex, $used, $uCountry, $uFavs);
+        $q = pick_question($pdo, $ds, $ex, $used, $uCountry, $activeCats, $strictCats);
         if ($q) break;
     }
-    if (!$q) $q = pick_question($pdo, [$diff], '', $used, $uCountry, $uFavs); // bank exhausted: reuse
+    if (!$q && $strictCats) $q = pick_question($pdo, [1, 2, 3, 4, 5], '', $used, $uCountry, $activeCats, true); // reuse within chosen categories
+    if (!$q) $q = pick_question($pdo, [$diff], '', $used, $uCountry, $uFavs, false); // bank exhausted: reuse
     if (!$q) fail('No questions available yet', 503);
     $order = [0, 1, 2, 3]; shuffle($order);
     $used[] = $q['category'];
@@ -3961,8 +4012,20 @@ if ($action === 'start') {
     if (!$run) {
         $hs = sync_hearts($pdo, $user);
         if ($hs['hearts'] <= 0) fail('Out of hearts! Wait 30 mins or refill now.', 402);
-        $b = (int)$user['best_level']; $startLevel = ($b >= 15 ? 15 : ($b >= 10 ? 10 : ($b >= 5 ? 5 : 0))) + 1;
-        $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at,start_level,start_best) VALUES (?,?,?,?,?)')->execute([$uid, $startLevel, time(), $startLevel, $b]);
+        $b = (int)$user['best_level'];
+        $maxTier = max_unlocked_tier($b);
+        $reqBody = body();
+        $reqTier = isset($reqBody['tier']) ? (int)$reqBody['tier'] : $maxTier;
+        if ($reqTier < 1) $reqTier = 1;
+        if ($reqTier > $maxTier) $reqTier = $maxTier; // Enforce unlock ceiling server-side
+        $reqCats = is_array($reqBody['categories'] ?? null) ? array_values(array_intersect($reqBody['categories'], CATEGORIES)) : [];
+        if (user_country_code($user) !== 'NG') {
+            $reqCats = array_values(array_filter($reqCats, fn($c) => $c !== 'Naija Culture'));
+        }
+        $startLevel = (int)ladder_tier_meta($reqTier)['startLevel'];
+        $chosenCatsJson = $reqCats ? json_encode($reqCats, JSON_UNESCAPED_UNICODE) : '';
+        $pdo->prepare('INSERT INTO trivia_runs (user_id,level,started_at,start_level,start_best,chosen_categories,chosen_tier) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$uid, $startLevel, time(), $startLevel, $b, $chosenCatsJson, $reqTier]);
         $run = $pdo->query('SELECT * FROM trivia_runs WHERE id=' . $pdo->lastInsertId())->fetch();
     } elseif ((int)($run['start_level'] ?? 0) <= 0) {
         $pdo->prepare('UPDATE trivia_runs SET start_level=?, start_best=? WHERE id=?')->execute([max(1, (int)$run['level']), (int)$user['best_level'], $run['id']]);
@@ -4679,7 +4742,8 @@ if ($action === 'answer') {
     $res['sourceUrl'] = trim((string)($q['source_url'] ?? ''));
     if ($res['sourceUrl'] !== '' && !preg_match('#^https?://#i', $res['sourceUrl'])) $res['sourceUrl'] = '';
     if ($right) {
-        $earn = reward_for((int)$run['level']);
+        $chosenTier = (int)($run['chosen_tier'] ?? 0);
+        $earn = ladder_tier_points($chosenTier, (int)$run['level']);
         $speedBonus = ($elapsed <= SPEED_BONUS_SEC) ? SPEED_BONUS_COINS : 0;
         $combo = (int)($run['combo'] ?? 0) + 1;
         $comboBonus = ($combo >= 3) ? COMBO_BONUS_COINS : 0;
@@ -4702,7 +4766,8 @@ if ($action === 'answer') {
         $run['run_correct'] = (int)($run['run_correct'] ?? 0) + 1;
         $run['run_answered'] = (int)($run['run_answered'] ?? 0) + 1;
         $run['run_best_combo'] = max((int)($run['run_best_combo'] ?? 0), $combo);
-        $newBest = max((int)$user['best_level'], (int)$run['level']);
+        $levelCap = ($chosenTier >= 1 && $chosenTier < 5) ? ($chosenTier * 5) : (int)$run['level'];
+        $newBest = max((int)$user['best_level'], min((int)$run['level'], $levelCap));
         $pdo->prepare('UPDATE trivia_users SET best_level=?, total_correct=total_correct+1 WHERE id=?')->execute([$newBest, $uid]);
         pay_referral_if_due($pdo, $uid);
         if ((int)$run['level'] === 5 || (int)$run['level'] === 10) { $pdo->prepare('UPDATE trivia_users SET free_lifelines=free_lifelines+1 WHERE id=?')->execute([$uid]); $res['milestoneLifeline'] = true; }

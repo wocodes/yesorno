@@ -34,6 +34,7 @@ import { LiveDuelIncoming } from './LiveDuelIncoming';
 import { PromoKitSheet } from './PromoKit';
 import { GlobalOnboardingModal } from './GlobalOnboardingModal';
 import { NigeriaWelcomeModal } from './NigeriaWelcomeModal';
+import { LadderSetupModal } from './LadderSetupModal';
 import { ChatsInboxSheet } from './SocialActions';
 import { guessCountryFromTimezone, isNigeria } from './countries';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -95,7 +96,7 @@ export interface SaveMeOffer {
   cost: number;
   seconds: number;
 }
-export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null; summary?: RunSummary; checkpoint?: RunCheckpoint | null; nextMult?: number }
+export interface RunState { level: number; combo?: number; frozen?: boolean; maxLevel: number; status: string; chosenTier?: number; tierLabel?: string; tierPoints?: number; chosenCategories?: string[]; seconds: number; user: TUser; question?: Question; paused?: boolean; pauseRemaining?: number; helpUsed?: number; helpCost?: number; help?: FriendHelpState | null; summary?: RunSummary; checkpoint?: RunCheckpoint | null; nextMult?: number }
 interface AnswerRes { correct: boolean; speedBonus?: number; combo?: number; comboBonus?: number; doubleBonus?: number; nextMult?: number; chest?: ChestReward | null; saveMe?: SaveMeOffer | null; milestoneLifeline?: boolean; heartLost?: boolean; canSaveRun?: boolean; correctIndex: number; timedOut: boolean; earned: number; fellTo?: number; champion?: boolean; championRepeat?: boolean; explanation?: string; source?: string; sourceUrl?: string; masteryUp?: MasteryUp | null; state: RunState; }
 
 export async function api<T>(action: string, opts: { body?: unknown; token?: string | null; timeoutMs?: number; retries?: number } = {}): Promise<T> {
@@ -206,6 +207,7 @@ export default function TriviaApp() {
   const [prefsStep, setPrefsStep] = useState<'country' | 'categories' | null>(null);
   const openPrefs = (step: 'country' | 'categories') => { setPanel(null); setPrefsStep(step); };
   const [dailyOpen, setDailyOpen] = useState(false);
+  const [ladderSetupOpen, setLadderSetupOpen] = useState(false);
   const [challengeCode, setChallengeCode] = useState(INITIAL_PARAMS.challenge);
   const [liveDuelCode, setLiveDuelCode] = useState('');
   const [initRating, setInitRating] = useState(0);
@@ -341,12 +343,25 @@ export default function TriviaApp() {
   const applyRun = (s: RunState) => { setRun(s); setUser(s.user); setRunOver(null); setLeft(s.question?.secondsLeft ?? s.seconds); };
   const applyState = (s: RunState) => { applyRun(s); setPicked(null); setResult(null); };
 
-  const start = async () => {
+  const launchRun = async (opts?: { categories?: string[]; tier?: number }) => {
     setBusy(true);
     play('start');
-    try { applyState(await api<RunState>('start', { token, body: {} })); }
-    catch (e: any) { if (e.status === 402) setPanel('hearts'); flash(e.message); }
+    try {
+      applyState(await api<RunState>('start', { token, body: opts ?? {} }));
+      setLadderSetupOpen(false);
+    } catch (e: any) {
+      if (e.status === 402) { setLadderSetupOpen(false); setPanel('hearts'); }
+      flash(e.message);
+    }
     setBusy(false);
+  };
+
+  const start = async () => {
+    if (run && run.status === 'active') {
+      await launchRun();
+      return;
+    }
+    setLadderSetupOpen(true);
   };
 
   // Countdown
@@ -558,6 +573,13 @@ export default function TriviaApp() {
         user={user}
         enabled={Boolean(user?.onboarded) && !run && !result && !runOver && !panel && !dailyOpen && !busy && !prefsStep}
         onStartPlay={() => { void start(); }}
+      />
+      <LadderSetupModal
+        open={ladderSetupOpen}
+        user={user}
+        busy={busy}
+        onClose={() => setLadderSetupOpen(false)}
+        onStart={opts => { void launchRun(opts); }}
       />
     </UIV2Provider>
   );

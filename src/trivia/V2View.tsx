@@ -21,7 +21,7 @@ import { ZeroReferralModal, EnjoyingModal, shouldShowEnjoyingModal } from './Gro
 import { QuestionMedia } from './QuestionMedia';
 import { AnnouncementsBanner } from './Announcements';
 import { getCountry, isNigeria } from './countries';
-import { GemBadge, GemProgressStrip, RankUpModal, rankFromPoints, type GemRankTier } from './GemRank';
+import { GemBadge, GemIcon, GemProgressStrip, RankUpModal, rankFromPoints, type GemRankTier } from './GemRank';
 
 const CAT_EMOJI: Record<string, string> = {
   'Science': '🔬', 'Music': '🎵', 'Movies': '🎬', 'General Knowledge': '💡', 'Arts': '🎨', 'Football': '⚽',
@@ -1032,12 +1032,17 @@ export default function V2View(P: ViewProps) {
           <section className={`flex-1 flex flex-col v2-pop ${fxSkip ? 'v2-skip-whoosh' : ''}`}>
             {/* Top progress (5-question stage) */}
             <div className="flex items-center justify-between mb-2 gap-2">
-              <div className="flex items-center gap-2">
-                <span className="v2-font-disp text-lg font-extrabold">
-                  Stage {stageOf(run.level)} <span className="text-sm font-bold text-[#A69FC9]">· {stepInStage(run.level)}/5</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="v2-font-disp text-base font-extrabold shrink-0">
+                  Lvl {run.level}
                 </span>
+                {run.tierLabel && (
+                  <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-extrabold text-[#DDD7FA] shrink-0">
+                    {run.tierLabel}
+                  </span>
+                )}
                 {activeCombo >= 3 && (
-                  <span className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${activeCombo >= 5 ? 'bg-gradient-to-r from-[#FF7A59] to-[#FFC832] text-[#140E2E] v2-fire-blaze' : 'bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832]'}`}>
+                  <span className={`relative inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${activeCombo >= 5 ? 'bg-gradient-to-r from-[#FF7A59] to-[#FFC832] text-[#140E2E] v2-fire-blaze' : 'bg-[#FFC832]/20 border border-[#FFC832]/45 text-[#FFC832]'}`}>
                     <span className={activeCombo >= 5 ? 'inline-block v2-flame-lick' : ''}>🔥</span> {activeCombo}x
                     {activeCombo >= 5 && (
                       <>
@@ -1050,16 +1055,39 @@ export default function V2View(P: ViewProps) {
               </div>
               <div className="flex items-center gap-1.5 min-w-0 justify-end">
                 {q.eventTag && (
-                  <span className="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#FF7A59]/25 to-[#FFC832]/25 border border-[#FFC832]/50 text-[#FFD966] text-[11px] font-extrabold truncate max-w-[165px]" title={q.eventTag}>
+                  <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FF7A59]/25 to-[#FFC832]/25 border border-[#FFC832]/50 text-[#FFD966] text-[10px] font-extrabold truncate max-w-[130px]" title={q.eventTag}>
                     🔥 {q.eventTag}
                   </span>
                 )}
-                <span className="px-3 py-1 rounded-full v2-glass text-xs font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
-                  {CAT_EMOJI[q.category] || '❓'} {q.category} · +{reward(run.level)} pts
+                <span className="px-2.5 py-0.5 rounded-full v2-glass text-[11px] font-bold text-[#DDD7FA] truncate inline-flex items-center gap-1">
+                  {CAT_EMOJI[q.category] || '❓'} {q.category} · +{run.tierPoints ?? reward(run.level)} pts
                 </span>
               </div>
             </div>
             <StagePills step={stepInStage(run.level)} cleared={!!result?.correct && stepInStage(run.level) === 5} />
+            {(() => {
+              const rp = rankFromPoints(user.totalPoints ?? user.coins);
+              if (!rp.next) return null;
+              return (
+                <div className="mt-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[#A69FC9] leading-none">
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <GemIcon stone={rp.next.stone} size={12} />
+                      <span>Next: <b className="text-white/85">{rp.next.title}</b></span>
+                    </span>
+                    <span className="shrink-0 text-[#FFD966]/90 font-bold">
+                      {rp.pointsToNext.toLocaleString()} pts to go
+                    </span>
+                  </div>
+                  <div className="mt-1 h-[2px] w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#7C5CFF] via-[#2EE6A6] to-[#FFC832] transition-all duration-500"
+                      style={{ width: `${Math.max(3, rp.pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* QUESTION STATE */}
             {!result && (
