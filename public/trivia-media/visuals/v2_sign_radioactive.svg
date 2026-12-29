@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0720"/>
+      <stop offset="55%" stop-color="#130D30"/>
+      <stop offset="100%" stop-color="#1B1340"/>
+    </linearGradient>
+    <radialGradient id="aurora1" cx="20%" cy="15%" r="55%">
+      <stop offset="0%" stop-color="#2EE6A6" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#2EE6A6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aurora2" cx="85%" cy="85%" r="55%">
+      <stop offset="0%" stop-color="#38D9FF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#38D9FF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+  </defs>
+  <rect width="480" height="270" fill="url(#bgGrad)"/>
+  <rect width="480" height="270" fill="url(#aurora1)"/>
+  <rect width="480" height="270" fill="url(#aurora2)"/>
+  <circle cx="110" cy="50" r="95" fill="#38D9FF" opacity="0.05"/><circle cx="380" cy="220" r="105" fill="#FF7A59" opacity="0.05"/>
+  
+        <circle cx="240" cy="135" r="84" fill="#FFC832" stroke="#141026" stroke-width="5" filter="url(#glow)"/>
+        <path d="M 259.1 124.0 L 298.9 101.0 A 68 68 0 0 1 298.9 169.0 L 259.1 146.0 A 22 22 0 0 0 259.1 124.0 Z" fill="#141026"/><path d="M 240.0 157.0 L 240.0 203.0 A 68 68 0 0 1 181.1 169.0 L 220.9 146.0 A 22 22 0 0 0 240.0 157.0 Z" fill="#141026"/><path d="M 220.9 124.0 L 181.1 101.0 A 68 68 0 0 1 240.0 67.0 L 240.0 113.0 A 22 22 0 0 0 220.9 124.0 Z" fill="#141026"/>
+        <circle cx="240" cy="135" r="14" fill="#141026"/>
+        
+</svg>

@@ -138,7 +138,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v25.ok';
+$schemaStampFile = $dataDir . '/schema_v26.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -586,6 +586,38 @@ try {
         }
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_cats_pack_v1','1')")->execute();
         $pdo->commit();
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
+// Seed 500 self-hosted visual questions (flags, maths/logic SVGs, space/science SVGs, WebP photos) once
+try {
+    $metaVis = $pdo->query("SELECT v FROM trivia_meta WHERE k='visual_pack_500_v1'")->fetchColumn();
+    if ($metaVis !== '1' && file_exists(__DIR__ . '/trivia-visual-pack-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $visRows = include __DIR__ . '/trivia-visual-pack-seed.php';
+        if (is_array($visRows)) {
+            $pdo->beginTransaction();
+            $insV = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,image_url,country_code) VALUES (?,?,?,?,?,?,?,?,?,?)");
+            foreach ($visRows as $vr) {
+                if (!is_array($vr) || count($vr) < 8) continue;
+                $vCat = normalize_category_name($vr[0]);
+                $vDiff = max(1, min(5, (int)$vr[1]));
+                $vQ = trim((string)$vr[2]);
+                $vOpts = is_array($vr[3]) ? array_values($vr[3]) : [];
+                $vAns = max(0, min(3, (int)$vr[4]));
+                $vExp = trim((string)($vr[5] ?? ''));
+                $vSrc = trim((string)($vr[6] ?? ''));
+                $vImg = trim((string)($vr[7] ?? ''));
+                $vCc = strtoupper(trim((string)($vr[8] ?? '')));
+                if (!in_array($vCat, CATEGORIES, true) || $vQ === '' || $vImg === '' || count($vOpts) !== 4) continue;
+                // Hash includes image_url so distinct visual questions sharing a prompt (e.g. flag IDs) never collide
+                $vHash = md5(strtolower($vQ . '|' . $vImg));
+                $insV->execute([$vHash, $vCat, $vDiff, $vQ, json_encode($vOpts, JSON_UNESCAPED_UNICODE), $vAns, $vExp, $vSrc, $vImg, $vCc]);
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('visual_pack_500_v1','1')")->execute();
+            $pdo->commit();
+        }
     }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -2559,6 +2591,15 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
     if ($allowed) {
         $favSql = ' AND category IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')';
         $favParams = $allowed;
+    }
+
+    // ~20% Visual Round boost: surface an unseen image question (~1 per 5-question stage) when available
+    if (mt_rand(1, 100) <= 20) {
+        $visSql = "SELECT * FROM trivia_questions WHERE image_url IS NOT NULL AND image_url<>'' AND difficulty IN ($in) $ex $cSql $favSql ORDER BY RANDOM() LIMIT 1";
+        $vSt = $pdo->prepare($visSql);
+        $vSt->execute(array_merge($cParams, $favParams));
+        $visQ = $vSt->fetch();
+        if ($visQ) return $visQ;
     }
 
     $catSql = "SELECT DISTINCT category FROM trivia_questions WHERE difficulty IN ($in) $ex $cSql $favSql";

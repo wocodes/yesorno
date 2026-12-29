@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270">
+  <defs>
+    <linearGradient id="auroraBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#120D2D"/>
+      <stop offset="100%" stop-color="#1E1648"/>
+    </linearGradient>
+    <radialGradient id="glowMint" cx="85%" cy="15%" r="45%">
+      <stop offset="0%" stop-color="#2EE6A6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#2EE6A6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="15%" cy="85%" r="45%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="270" rx="16" fill="url(#auroraBg)"/>
+  <rect width="480" height="270" rx="16" fill="url(#glowMint)"/>
+  <rect width="480" height="270" rx="16" fill="url(#glowViolet)"/>
+  <rect x="2" y="2" width="476" height="266" rx="14" fill="none" stroke="#34286B" stroke-width="1.5"/>
+  <rect x="18" y="14" width="90" height="24" rx="12" fill="#251C52" stroke="#3B2F78" stroke-width="1"/><text x="63.0" y="30" text-anchor="middle" fill="#B8B2D8" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">PERCENT</text>
+  <rect x="126.5" y="51.0" width="227.0" height="184.0" rx="10" fill="none" stroke="#A78BFA" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="132.5" y="57.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="175.5" y="57.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="218.5" y="57.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="261.5" y="57.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="304.5" y="57.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="132.5" y="100.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="175.5" y="100.0" width="43.0" height="43.0" fill="#FF7A59" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="218.5" y="100.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="261.5" y="100.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="304.5" y="100.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="132.5" y="143.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="175.5" y="143.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="218.5" y="143.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="261.5" y="143.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="304.5" y="143.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="132.5" y="186.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="175.5" y="186.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="218.5" y="186.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="261.5" y="186.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="304.5" y="186.0" width="43.0" height="43.0" fill="#251C52" stroke="#FFFFFF" stroke-width="2"/>
+</svg>
