@@ -120,7 +120,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v21.ok';
+$schemaStampFile = $dataDir . '/schema_v22.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -449,6 +449,36 @@ try {
         $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('country_seeds_v1','1')")->execute();
     }
 } catch (Throwable $e) {}
+// Seed 1,000 easy/simple questions (100 per category across 10 categories) once
+try {
+    $metaEasy = $pdo->query("SELECT v FROM trivia_meta WHERE k='easy_pack_1000_v1'")->fetchColumn();
+    if ($metaEasy !== '1' && file_exists(__DIR__ . '/trivia-easy-pack-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $easyRows = include __DIR__ . '/trivia-easy-pack-seed.php';
+        if (is_array($easyRows)) {
+            $pdo->beginTransaction();
+            $insE = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,country_code) VALUES (?,?,?,?,?,?,?,?,?)");
+            foreach ($easyRows as $er) {
+                if (!is_array($er) || count($er) < 7) continue;
+                $eCat = trim((string)$er[0]);
+                $eDiff = max(1, min(2, (int)$er[1]));
+                $eQ = trim((string)$er[2]);
+                $eOpts = is_array($er[3]) ? array_values($er[3]) : [];
+                $eAns = max(0, min(3, (int)$er[4]));
+                $eExp = trim((string)($er[5] ?? ''));
+                $eSrc = trim((string)($er[6] ?? ''));
+                $eCc = strtoupper(trim((string)($er[7] ?? '')));
+                if ($eCat === '' || $eQ === '' || count($eOpts) !== 4) continue;
+                $eHash = md5(strtolower($eQ));
+                $insE->execute([$eHash, $eCat, $eDiff, $eQ, json_encode($eOpts, JSON_UNESCAPED_UNICODE), $eAns, $eExp, $eSrc, $eCc]);
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('easy_pack_1000_v1','1')")->execute();
+            $pdo->commit();
+        }
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
 $pdo->exec('CREATE INDEX IF NOT EXISTS idx_tu_ref ON trivia_users(ref_code)');
 $trcols = array_column($pdo->query('PRAGMA table_info(trivia_runs)')->fetchAll(), 'name');
 foreach (['combo INTEGER DEFAULT 0', 'cur_extra_sec INTEGER DEFAULT 0', 'cur_help_sec INTEGER DEFAULT 0', 'cur_pause_started INTEGER DEFAULT 0', 'cur_paused_sec INTEGER DEFAULT 0', 'cur_pause_cap INTEGER DEFAULT 30',
