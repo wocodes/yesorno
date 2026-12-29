@@ -19,7 +19,21 @@ export const CATEGORIES = [
   'Food & Drinks',
   'Proverbs & Idioms',
   'Naija Culture',
+  'Afrobeats & Naija Music',
+  'Nollywood',
+  'Nigerian History',
 ] as const;
+
+export const NG_ONLY_CATEGORIES: readonly string[] = [
+  'Naija Culture',
+  'Afrobeats & Naija Music',
+  'Nollywood',
+  'Nigerian History',
+];
+
+export function isNgOnlyCategory(category: string): boolean {
+  return NG_ONLY_CATEGORIES.includes(category);
+}
 
 export type CategoryName = typeof CATEGORIES[number];
 
@@ -44,6 +58,9 @@ export const CATEGORY_EMOJI: Record<string, string> = {
   'Food & Drinks': '🍲',
   'Proverbs & Idioms': '🗣️',
   'Naija Culture': '🇳🇬',
+  'Afrobeats & Naija Music': '🎶',
+  'Nollywood': '🎥',
+  'Nigerian History': '🏺',
 };
 
 export const CATEGORY_TITLES: Record<string, string> = {
@@ -67,6 +84,9 @@ export const CATEGORY_TITLES: Record<string, string> = {
   'Food & Drinks': 'Food Critic',
   'Proverbs & Idioms': 'Proverb Sage',
   'Naija Culture': 'Naija Culture Historian',
+  'Afrobeats & Naija Music': 'Afrobeats Icon',
+  'Nollywood': 'Nollywood Royalty',
+  'Nigerian History': 'Naija History Scholar',
 };
 
 export interface MasteryTier {

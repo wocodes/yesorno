@@ -65,7 +65,9 @@ const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
 const DAILY_CORRECT_COINS = 5;
 const DAILY_COMPLETE_BONUS = 15;
-const CATEGORIES = ['General Knowledge', 'Science & Nature', 'Space & Universe', 'Technology', 'Maths & Logic', 'Health & Medicine', 'History', 'Geography', 'Politics & Civics', 'Business & Money', 'Brands & Logos', 'Football', 'World Sports', 'Movies & TV', 'Music', 'Gaming & Pop Culture', 'Arts & Literature', 'Food & Drinks', 'Proverbs & Idioms', 'Naija Culture'];
+const CATEGORIES = ['General Knowledge', 'Science & Nature', 'Space & Universe', 'Technology', 'Maths & Logic', 'Health & Medicine', 'History', 'Geography', 'Politics & Civics', 'Business & Money', 'Brands & Logos', 'Football', 'World Sports', 'Movies & TV', 'Music', 'Gaming & Pop Culture', 'Arts & Literature', 'Food & Drinks', 'Proverbs & Idioms', 'Naija Culture', 'Afrobeats & Naija Music', 'Nollywood', 'Nigerian History'];
+const NG_ONLY_CATEGORIES = ['Naija Culture', 'Afrobeats & Naija Music', 'Nollywood', 'Nigerian History'];
+const NG_ONLY_NOT_IN_SQL = "category NOT IN ('Naija Culture','Afrobeats & Naija Music','Nollywood','Nigerian History')";
 const CATEGORY_RENAMES = [
   'World Facts' => 'General Knowledge',
   'Science' => 'Science & Nature',
@@ -99,7 +101,10 @@ const SUBTOPICS = [
   'Arts & Literature' => ['painting and painters','classic novels and authors','African writers and art','sculpture and architecture','poetry and Shakespeare','theatre, dance and photography','Nobel and book prizes'],
   'Food & Drinks' => ['world dishes','African cuisine','spices and ingredients','drinks and beverages','street food','food origins','desserts and baking'],
   'Proverbs & Idioms' => ['English idioms','world proverbs','African proverbs','idiom meanings','proverb completions','famous sayings'],
-  'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','Nollywood and celebrities','history and independence','states, cities and geography','proverbs and traditions','Nigerian pop culture']
+  'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','landmarks and traditions','states and cities','Nigerian pop culture'],
+  'Afrobeats & Naija Music' => ['Wizkid, Burna Boy and Davido','Rema, Tems, Asake and Ayra Starr','Fela Kuti and Afrobeat classics','Highlife, Fuji and Juju legends','2Baba, P-Square and 2000s hits','Nigerian gospel stars','record labels and awards'],
+  'Nollywood' => ['classic Nollywood films','modern blockbusters and streaming','iconic Nollywood actors','Nollywood directors and producers','AMVCA awards','Nigerian TV series and comedy'],
+  'Nigerian History' => ['independence and founding fathers','ancient kingdoms and empires','amalgamation and colonial era','Nigerian republics and leaders','national symbols and currency','pioneers and milestones']
 ];
 
 function out($d, $s = 200) { http_response_code($s); echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
@@ -133,7 +138,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v24.ok';
+$schemaStampFile = $dataDir . '/schema_v25.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -550,6 +555,37 @@ try {
             $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('new_cats_300_v1','1')")->execute();
             $pdo->commit();
         }
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
+// Migrate Nigeria-tagged History questions into dedicated 'Nigerian History' & seed Afrobeats + Nollywood (200 fresh NG questions)
+try {
+    $metaNgCats = $pdo->query("SELECT v FROM trivia_meta WHERE k='ng_cats_pack_v1'")->fetchColumn();
+    if ($metaNgCats !== '1') {
+        $pdo->beginTransaction();
+        $pdo->exec("UPDATE trivia_questions SET category='Nigerian History' WHERE category='History' AND country_code='NG'");
+        if (file_exists(__DIR__ . '/trivia-ng-cats-seed.php')) {
+            if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+            $ngRows = include __DIR__ . '/trivia-ng-cats-seed.php';
+            if (is_array($ngRows)) {
+                $insNg = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,country_code) VALUES (?,?,?,?,?,?,?,?,?)");
+                foreach ($ngRows as $nr) {
+                    if (!is_array($nr) || count($nr) < 7) continue;
+                    $nCat = normalize_category_name($nr[0]);
+                    $nDiff = max(1, min(5, (int)$nr[1]));
+                    $nQ = trim((string)$nr[2]);
+                    $nOpts = is_array($nr[3]) ? array_values($nr[3]) : [];
+                    $nAns = max(0, min(3, (int)$nr[4]));
+                    $nExp = trim((string)($nr[5] ?? ''));
+                    $nSrc = trim((string)($nr[6] ?? ''));
+                    if (!in_array($nCat, CATEGORIES, true) || $nQ === '' || count($nOpts) !== 4) continue;
+                    $insNg->execute([md5(strtolower($nQ)), $nCat, $nDiff, $nQ, json_encode($nOpts, JSON_UNESCAPED_UNICODE), $nAns, $nExp, $nSrc, 'NG']);
+                }
+            }
+        }
+        $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('ng_cats_pack_v1','1')")->execute();
+        $pdo->commit();
     }
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
@@ -1501,8 +1537,8 @@ if ($action === 'login') {
 
 if ($action === 'guest_trial') {
     $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url
-        FROM trivia_questions WHERE difficulty BETWEEN 1 AND 2 AND (country_code IS NULL OR country_code='') AND category<>'Naija Culture' ORDER BY RANDOM() LIMIT 3")->fetchAll();
-    if (count($rows) < 3) $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url FROM trivia_questions WHERE (country_code IS NULL OR country_code='') AND category<>'Naija Culture' ORDER BY RANDOM() LIMIT 3")->fetchAll();
+        FROM trivia_questions WHERE difficulty BETWEEN 1 AND 2 AND (country_code IS NULL OR country_code='') AND " . NG_ONLY_NOT_IN_SQL . " ORDER BY RANDOM() LIMIT 3")->fetchAll();
+    if (count($rows) < 3) $rows = $pdo->query("SELECT id, category, question, options, answer, explanation, source, source_url FROM trivia_questions WHERE (country_code IS NULL OR country_code='') AND " . NG_ONLY_NOT_IN_SQL . " ORDER BY RANDOM() LIMIT 3")->fetchAll();
     $qs = [];
     foreach ($rows as $q) {
         $opts = json_decode($q['options'], true) ?: [];
@@ -2190,7 +2226,7 @@ if (in_array($action, ['admin_generate','admin_seed','admin_stats','admin_trim',
     $levels = [1 => 'very easy', 2 => 'easy', 3 => 'medium', 4 => 'hard', 5 => 'very hard (expert)'];
     $subs = SUBTOPICS[$cat] ?? [$cat];
     $sub = $_GET['subtopic'] ?? $subs[array_rand($subs)];
-    $focus = "$cat, specifically the subtopic \"$sub\"" . ($cat === 'Naija Culture' ? ' (Nigerian context)' : '');
+    $focus = "$cat, specifically the subtopic \"$sub\"" . (in_array($cat, NG_ONLY_CATEGORIES, true) ? ' (Nigerian context)' : '');
     // Avoid-list: sample of existing questions in this category
     $ex = $pdo->prepare('SELECT question FROM trivia_questions WHERE category=? ORDER BY RANDOM() LIMIT 40'); $ex->execute([$cat]);
     $avoid = array_column($ex->fetchAll(), 'question');
@@ -2452,7 +2488,7 @@ function ensure_country_questions($pdo, $cfg, $countryCode) {
         $opts = isset($item['options']) && is_array($item['options']) ? array_values(array_map('trim', $item['options'])) : [];
         $ans = (int)($item['answer'] ?? -1);
         $cat = (string)($item['category'] ?? 'General Knowledge');
-        if (!in_array($cat, CATEGORIES, true) || $cat === 'Naija Culture') $cat = 'General Knowledge';
+        if (!in_array($cat, CATEGORIES, true) || in_array($cat, NG_ONLY_CATEGORIES, true)) $cat = 'General Knowledge';
         $diff = max(1, min(4, (int)($item['difficulty'] ?? 1)));
         $exp = trim((string)($item['explanation'] ?? ''));
         $src = trim((string)($item['source'] ?? ''));
@@ -2472,11 +2508,13 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
     $expSql = " AND (expires_at IS NULL OR expires_at=0 OR expires_at>$now)";
 
     $allowed = is_array($favCats) ? array_values(array_intersect($favCats, CATEGORIES)) : [];
-    if (!$strictCats && $cc === 'NG' && $allowed && !in_array('Naija Culture', $allowed, true)) {
-        $allowed[] = 'Naija Culture'; // Country culture auto-included for Nigeria in Random mode
+    if (!$strictCats && $cc === 'NG' && $allowed) {
+        foreach (NG_ONLY_CATEGORIES as $ngc) {
+            if (!in_array($ngc, $allowed, true)) $allowed[] = $ngc; // Country categories auto-included for Nigeria in Random mode
+        }
     }
     if ($cc !== 'NG') {
-        $allowed = array_values(array_filter($allowed, fn($c) => $c !== 'Naija Culture'));
+        $allowed = array_values(array_filter($allowed, fn($c) => !in_array($c, NG_ONLY_CATEGORIES, true)));
     }
 
     // ~25% chance to surface an active, timely Country Event question (when available, unseen, and compatible with chosen categories)
@@ -2513,7 +2551,7 @@ function pick_question($pdo, $diffs, $ex, $used, $userCountry = 'NG', $favCats =
             }
             if ($locQ) return $locQ;
         }
-        $cSql = " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql";
+        $cSql = " AND " . NG_ONLY_NOT_IN_SQL . " AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql";
         $cParams = [$cc];
     }
     $favSql = '';
@@ -2622,11 +2660,11 @@ function daily_set($pdo, $userCountry = 'NG') {
         $rows = $pdo->query("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND (country_code IS NULL OR country_code='' OR country_code='NG') $expSql")->fetchAll();
         if (count($rows) < DAILY_QUESTIONS) $rows = $pdo->query("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE (country_code IS NULL OR country_code='' OR country_code='NG') $expSql")->fetchAll();
     } else {
-        $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
+        $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE difficulty BETWEEN 1 AND 3 AND " . NG_ONLY_NOT_IN_SQL . " AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
         $stR->execute([$cc]);
         $rows = $stR->fetchAll();
         if (count($rows) < DAILY_QUESTIONS) {
-            $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
+            $stR = $pdo->prepare("SELECT id,category,difficulty,country_code,event_tag FROM trivia_questions WHERE " . NG_ONLY_NOT_IN_SQL . " AND (country_code IS NULL OR country_code='' OR country_code=?) $expSql");
             $stR->execute([$cc]);
             $rows = $stR->fetchAll();
         }
@@ -3024,7 +3062,7 @@ function duel_question_ids($pdo, $category, $difficulty, $userCountry = 'NG') {
     $cc = strtoupper(trim((string)$userCountry)) ?: 'NG';
     $cSql = $cc === 'NG'
         ? " AND (country_code IS NULL OR country_code='' OR country_code='NG')"
-        : " AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?)";
+        : " AND " . NG_ONLY_NOT_IN_SQL . " AND (country_code IS NULL OR country_code='' OR country_code=?)";
     $cParams = $cc === 'NG' ? [] : [$cc];
     $add = function ($rows) use (&$ids, &$seen) {
         foreach ($rows as $r) {
@@ -3646,7 +3684,7 @@ if ($action === 'live_duel_invite') {
             $qSt = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) AND (country_code IS NULL OR country_code='' OR country_code='NG') ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
             $qSt->execute();
         } else {
-            $qSt = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) AND category<>'Naija Culture' AND (country_code IS NULL OR country_code='' OR country_code=?) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
+            $qSt = $pdo->prepare("SELECT id FROM trivia_questions WHERE difficulty IN (1, 2) AND " . NG_ONLY_NOT_IN_SQL . " AND (country_code IS NULL OR country_code='' OR country_code=?) ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
             $qSt->execute([$creatorCc]);
         }
         $qids = array_map('intval', array_column($qSt->fetchAll(), 'id'));
@@ -4096,7 +4134,7 @@ if ($action === 'start') {
         if ($reqTier > $maxTier) $reqTier = $maxTier; // Enforce unlock ceiling server-side
         $reqCats = is_array($reqBody['categories'] ?? null) ? array_values(array_intersect($reqBody['categories'], CATEGORIES)) : [];
         if (user_country_code($user) !== 'NG') {
-            $reqCats = array_values(array_filter($reqCats, fn($c) => $c !== 'Naija Culture'));
+            $reqCats = array_values(array_filter($reqCats, fn($c) => !in_array($c, NG_ONLY_CATEGORIES, true)));
         }
         $startLevel = (int)ladder_tier_meta($reqTier)['startLevel'];
         $chosenCatsJson = $reqCats ? json_encode($reqCats, JSON_UNESCAPED_UNICODE) : '';

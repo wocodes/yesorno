@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Check, ChevronRight, Globe, Search, Sparkles } from 'lucide-react';
 import { api } from './TriviaApp';
 import type { TUser } from './TriviaApp';
-import { CATEGORIES, CATEGORY_EMOJI } from './categories';
+import { CATEGORIES, CATEGORY_EMOJI, isNgOnlyCategory } from './categories';
 import { COUNTRIES, getCountry } from './countries';
 
 // Country-specific culture category is auto-included based on user's country, so hide it from the picker
-export const PICKABLE_CATEGORIES: string[] = CATEGORIES.filter(c => c !== 'Naija Culture');
+export const PICKABLE_CATEGORIES: string[] = CATEGORIES.filter(c => !isNgOnlyCategory(c));
 
 export function GlobalOnboardingModal({
   token,
@@ -123,11 +123,10 @@ export function GlobalOnboardingModal({
                       key={c.code}
                       type="button"
                       onClick={() => { setCountryCode(c.code); setPickingCountry(false); setSearch(''); }}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${
-                        c.code === countryCode
-                          ? 'bg-[#FFC832] text-[#140E2E]'
-                          : 'bg-white/[0.05] hover:bg-white/10 text-white'
-                      }`}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${c.code === countryCode
+                        ? 'bg-[#FFC832] text-[#140E2E]'
+                        : 'bg-white/[0.05] hover:bg-white/10 text-white'
+                        }`}
                     >
                       <span>{c.flag} {c.name}</span>
                       {c.code === countryCode && <Check className="w-3.5 h-3.5" />}
@@ -160,11 +159,10 @@ export function GlobalOnboardingModal({
               <button
                 type="button"
                 onClick={toggleAll}
-                className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold transition ${
-                  allSelected
-                    ? 'bg-[#2EE6A6]/20 border border-[#2EE6A6]/50 text-[#2EE6A6]'
-                    : 'bg-white/10 text-white/80 hover:bg-white/15'
-                }`}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-extrabold transition ${allSelected
+                  ? 'bg-[#2EE6A6]/20 border border-[#2EE6A6]/50 text-[#2EE6A6]'
+                  : 'bg-white/10 text-white/80 hover:bg-white/15'
+                  }`}
               >
                 {allSelected ? '✓ All Selected' : 'Select All'}
               </button>
@@ -178,11 +176,10 @@ export function GlobalOnboardingModal({
                     key={cat}
                     type="button"
                     onClick={() => toggleCat(cat)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-[16px] border text-left transition active:scale-[.98] ${
-                      on
-                        ? 'bg-[#7C5CFF]/25 border-[#FFC832]/65 text-white shadow-sm'
-                        : 'bg-white/[0.04] border-white/10 text-white/60 hover:bg-white/[0.08]'
-                    }`}
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-[16px] border text-left transition active:scale-[.98] ${on
+                      ? 'bg-[#7C5CFF]/25 border-[#FFC832]/65 text-white shadow-sm'
+                      : 'bg-white/[0.04] border-white/10 text-white/60 hover:bg-white/[0.08]'
+                      }`}
                   >
                     <span className="text-base shrink-0">{CATEGORY_EMOJI[cat] || '🧠'}</span>
                     <span className="text-xs font-bold leading-tight flex-1 truncate">{cat}</span>

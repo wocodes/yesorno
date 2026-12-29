@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Lock, Play, Shuffle, Sparkles, X } from 'lucide-react';
 import type { TUser } from './TriviaApp';
-import { CATEGORIES, CATEGORY_EMOJI } from './categories';
+import { CATEGORIES, CATEGORY_EMOJI, isNgOnlyCategory } from './categories';
 import { isNigeria } from './countries';
 
 export interface LadderTierInfo {
@@ -52,7 +52,7 @@ export function LadderSetupModal({
   if (!open || !user) return null;
 
   const ng = isNigeria(user.countryCode);
-  const availableCats = CATEGORIES.filter(c => ng || c !== 'Naija Culture');
+  const availableCats = CATEGORIES.filter(c => ng || !isNgOnlyCategory(c));
   const isRandom = selectedCats.length === 0;
   const activeTier = LADDER_TIERS.find(t => t.tier === tier) || LADDER_TIERS[0];
 

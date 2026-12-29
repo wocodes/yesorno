@@ -3,7 +3,7 @@ import { Swords, Trophy, Zap, Clock, CheckCircle2, XCircle, Sparkles, Search, Re
 import confetti from 'canvas-confetti';
 import { Sheet, api, LETTERS } from './TriviaApp';
 import type { TUser } from './TriviaApp';
-import { CATEGORIES, CATEGORY_EMOJI } from './categories';
+import { CATEGORIES, CATEGORY_EMOJI, isNgOnlyCategory } from './categories';
 import { PlayerAvatar } from './Presence';
 import { play, playComboCorrect } from './sound';
 import { speakHost } from './voice';
@@ -1016,7 +1016,7 @@ export function DuelSetupSheet({
                 className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
               >
                 <option value="Random">🎲 Random Mix (All Categories)</option>
-                {CATEGORIES.filter(c => isNigeria(user.countryCode) || c !== 'Naija Culture').map(c => (
+                {CATEGORIES.filter(c => isNigeria(user.countryCode) || !isNgOnlyCategory(c)).map(c => (
                   <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
                 ))}
               </select>
@@ -1137,7 +1137,7 @@ export function DuelSetupSheet({
                 className="min-h-[48px] rounded-xl bg-slate-800 px-3 text-sm font-semibold outline-none"
               >
                 <option value="Random">🎲 Random Mix (All Categories)</option>
-                {CATEGORIES.filter(c => isNigeria(user.countryCode) || c !== 'Naija Culture').map(c => (
+                {CATEGORIES.filter(c => isNigeria(user.countryCode) || !isNgOnlyCategory(c)).map(c => (
                   <option key={c} value={c}>{CATEGORY_EMOJI[c] || '🧠'} {c}</option>
                 ))}
               </select>
