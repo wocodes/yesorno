@@ -65,7 +65,7 @@ const REFERRAL_MIN_CORRECT = 3;
 const DAILY_QUESTIONS = 5;
 const DAILY_CORRECT_COINS = 5;
 const DAILY_COMPLETE_BONUS = 15;
-const CATEGORIES = ['General Knowledge', 'Science & Nature', 'Space & Universe', 'Technology', 'Maths & Logic', 'Health & Medicine', 'History', 'Geography', 'Politics & Civics', 'Business & Money', 'Brands & Logos', 'Football', 'World Sports', 'Movies & TV', 'Music', 'Gaming & Pop Culture', 'Arts & Literature', 'Food & Drinks', 'Proverbs & Idioms', 'Naija Culture', 'Afrobeats & Naija Music', 'Nollywood', 'Nigerian History'];
+const CATEGORIES = ['General Knowledge', 'Science & Nature', 'Space & Universe', 'Technology', 'Maths & Logic', 'Health & Medicine', 'History', 'Geography', 'Politics & Civics', 'Business & Money', 'Brands & Logos', 'Football', 'World Sports', 'Movies & TV', 'Music', 'Gaming & Pop Culture', 'Arts & Literature', 'Food & Drinks', 'Proverbs & Idioms', 'Riddles & Odd Facts', 'Naija Culture', 'Afrobeats & Naija Music', 'Nollywood', 'Nigerian History'];
 const NG_ONLY_CATEGORIES = ['Naija Culture', 'Afrobeats & Naija Music', 'Nollywood', 'Nigerian History'];
 const NG_ONLY_NOT_IN_SQL = "category NOT IN ('Naija Culture','Afrobeats & Naija Music','Nollywood','Nigerian History')";
 const CATEGORY_RENAMES = [
@@ -101,6 +101,7 @@ const SUBTOPICS = [
   'Arts & Literature' => ['painting and painters','classic novels and authors','African writers and art','sculpture and architecture','poetry and Shakespeare','theatre, dance and photography','Nobel and book prizes'],
   'Food & Drinks' => ['world dishes','African cuisine','spices and ingredients','drinks and beverages','street food','food origins','desserts and baking'],
   'Proverbs & Idioms' => ['English idioms','world proverbs','African proverbs','idiom meanings','proverb completions','famous sayings'],
+  'Riddles & Odd Facts' => ['classic riddles','lateral thinking puzzles','wait-really odd facts','common myth-busters','hidden everyday details','weird world records'],
   'Naija Culture' => ['food and drinks','languages and slang','tribes and festivals','landmarks and traditions','states and cities','Nigerian pop culture'],
   'Afrobeats & Naija Music' => ['Wizkid, Burna Boy and Davido','Rema, Tems, Asake and Ayra Starr','Fela Kuti and Afrobeat classics','Highlife, Fuji and Juju legends','2Baba, P-Square and 2000s hits','Nigerian gospel stars','record labels and awards'],
   'Nollywood' => ['classic Nollywood films','modern blockbusters and streaming','iconic Nollywood actors','Nollywood directors and producers','AMVCA awards','Nigerian TV series and comedy'],
@@ -138,7 +139,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v27.ok';
+$schemaStampFile = $dataDir . '/schema_v28.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -647,6 +648,35 @@ try {
                 $insM->execute([$mHash, $mCat, $mDiff, $mQ, json_encode($mOpts, JSON_UNESCAPED_UNICODE), $mAns, $mExp, $mSrc, $mImg, $mCc]);
             }
             $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('maps_pack_130_v1','1')")->execute();
+            $pdo->commit();
+        }
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
+// Seed 500 fun, quirky 'Wait, Really?!' & Riddles trivia questions (400 Global + 100 Nigeria-only) once
+try {
+    $metaQuirky = $pdo->query("SELECT v FROM trivia_meta WHERE k='quirky_pack_500_v1'")->fetchColumn();
+    if ($metaQuirky !== '1' && file_exists(__DIR__ . '/trivia-quirky-pack-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $qRows = include __DIR__ . '/trivia-quirky-pack-seed.php';
+        if (is_array($qRows)) {
+            $pdo->beginTransaction();
+            $insQ = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,country_code) VALUES (?,?,?,?,?,?,?,?,?)");
+            foreach ($qRows as $qr) {
+                if (!is_array($qr) || count($qr) < 7) continue;
+                $qCat = normalize_category_name($qr[0]);
+                $qDiff = max(1, min(5, (int)$qr[1]));
+                $qTxt = trim((string)$qr[2]);
+                $qOpts = is_array($qr[3]) ? array_values($qr[3]) : [];
+                $qAns = max(0, min(3, (int)$qr[4]));
+                $qExp = trim((string)($qr[5] ?? ''));
+                $qSrc = trim((string)($qr[6] ?? ''));
+                $qCc = strtoupper(trim((string)($qr[7] ?? '')));
+                if (!in_array($qCat, CATEGORIES, true) || $qTxt === '' || count($qOpts) !== 4) continue;
+                $insQ->execute([md5(strtolower($qTxt)), $qCat, $qDiff, $qTxt, json_encode($qOpts, JSON_UNESCAPED_UNICODE), $qAns, $qExp, $qSrc, $qCc]);
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('quirky_pack_500_v1','1')")->execute();
             $pdo->commit();
         }
     }
