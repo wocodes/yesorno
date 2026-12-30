@@ -138,7 +138,7 @@ try {
     $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=10000;');
 } catch (Throwable $e) { fail('Database unavailable', 500); }
 
-$schemaStampFile = $dataDir . '/schema_v26.ok';
+$schemaStampFile = $dataDir . '/schema_v27.ok';
 if (!file_exists($schemaStampFile)) {
 $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -616,6 +616,37 @@ try {
                 $insV->execute([$vHash, $vCat, $vDiff, $vQ, json_encode($vOpts, JSON_UNESCAPED_UNICODE), $vAns, $vExp, $vSrc, $vImg, $vCc]);
             }
             $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('visual_pack_500_v1','1')")->execute();
+            $pdo->commit();
+        }
+    }
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+}
+// Seed 130 Highlighted Map visual questions (93 World Country Maps + 37 Nigeria State Maps) once
+try {
+    $metaMaps = $pdo->query("SELECT v FROM trivia_meta WHERE k='maps_pack_130_v1'")->fetchColumn();
+    if ($metaMaps !== '1' && file_exists(__DIR__ . '/trivia-maps-seed.php')) {
+        if (!defined('TRIVIA_SEED')) define('TRIVIA_SEED', 1);
+        $mapRows = include __DIR__ . '/trivia-maps-seed.php';
+        if (is_array($mapRows)) {
+            $pdo->beginTransaction();
+            $insM = $pdo->prepare("INSERT OR IGNORE INTO trivia_questions (hash,category,difficulty,question,options,answer,explanation,source,image_url,country_code) VALUES (?,?,?,?,?,?,?,?,?,?)");
+            foreach ($mapRows as $mr) {
+                if (!is_array($mr) || count($mr) < 8) continue;
+                $mCat = normalize_category_name($mr[0]);
+                $mDiff = max(1, min(5, (int)$mr[1]));
+                $mQ = trim((string)$mr[2]);
+                $mOpts = is_array($mr[3]) ? array_values($mr[3]) : [];
+                $mAns = max(0, min(3, (int)$mr[4]));
+                $mExp = trim((string)($mr[5] ?? ''));
+                $mSrc = trim((string)($mr[6] ?? ''));
+                $mImg = trim((string)($mr[7] ?? ''));
+                $mCc = strtoupper(trim((string)($mr[8] ?? '')));
+                if (!in_array($mCat, CATEGORIES, true) || $mQ === '' || $mImg === '' || count($mOpts) !== 4) continue;
+                $mHash = md5(strtolower($mQ . '|' . $mImg));
+                $insM->execute([$mHash, $mCat, $mDiff, $mQ, json_encode($mOpts, JSON_UNESCAPED_UNICODE), $mAns, $mExp, $mSrc, $mImg, $mCc]);
+            }
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('maps_pack_130_v1','1')")->execute();
             $pdo->commit();
         }
     }
