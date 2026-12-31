@@ -1159,6 +1159,17 @@ export default function V2View(P: ViewProps) {
                         >
                           {fontStep === 0 ? 'A+' : fontStep === 1 ? 'A++' : 'Aa'}
                         </button>
+                        {q.id && (
+                          <button
+                            type="button"
+                            onClick={() => { tap(8); reportQuestion(q.id!); }}
+                            aria-label="Report question"
+                            title="Report / flag this question"
+                            className="w-8 h-8 rounded-full v2-glass grid place-items-center text-[#A69FC9] hover:text-[#FF7A59] hover:bg-white/15 active:scale-90 transition"
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1358,6 +1369,17 @@ export default function V2View(P: ViewProps) {
                   share={{ user, category: q.category, text: q.text, options: q.options, correctIndex: result.correctIndex, picked, correct: false, timedOut: result.timedOut, explanation: result.explanation, source: result.source, sourceUrl: result.sourceUrl, context: `Level ${run.level}` }}
                   flash={P.flash}
                 />
+                {q.id && (
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => { tap(8); reportQuestion(q.id!); }}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#A69FC9] hover:text-[#FF7A59] transition"
+                    >
+                      <Flag className="w-3.5 h-3.5" /> Report this question
+                    </button>
+                  </div>
+                )}
 
                 {saveLeft > 0 && !saveDeclined && result.canSaveRun && coins >= 50 ? (
                   <div className="mt-auto pt-5">
