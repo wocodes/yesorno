@@ -159,7 +159,7 @@ try {
     fail('Database unavailable', 500);
 }
 
-$schemaStampFile = $dataDir . '/schema_v30.ok';
+$schemaStampFile = $dataDir . '/schema_v31.ok';
 if (!file_exists($schemaStampFile)) {
     $pdo->exec("
 CREATE TABLE IF NOT EXISTS trivia_users (id TEXT PRIMARY KEY, email TEXT, name TEXT, avatar TEXT, token TEXT, best_level INTEGER DEFAULT 0, total_correct INTEGER DEFAULT 0, last_daily TEXT, created_at INTEGER);
@@ -850,10 +850,10 @@ CREATE INDEX IF NOT EXISTS idx_ce_cc ON country_events(country_code, status, exp
         if ($pdo->inTransaction())
             $pdo->rollBack();
     }
-    // Move niche classical art & ancient architecture visual questions from D1/D2 up to D3 (Medium) so Very Easy & Easy stay genuinely approachable
+    // Remove overly niche classical art & ancient architecture visual questions from the live bank
     try {
-        $metaRegrade = $pdo->query("SELECT v FROM trivia_meta WHERE k='regrade_art_hist_visuals_v1'")->fetchColumn();
-        if ($metaRegrade !== '1') {
+        $metaDelNiche = $pdo->query("SELECT v FROM trivia_meta WHERE k='remove_niche_art_hist_visuals_v1'")->fetchColumn();
+        if ($metaDelNiche !== '1') {
             $harderImgs = [
                 '/trivia-media/photos/p2_parthenon.webp',
                 '/trivia-media/photos/p2_angkor_wat.webp',
@@ -879,8 +879,8 @@ CREATE INDEX IF NOT EXISTS idx_ce_cc ON country_events(country_code, status, exp
                 '/trivia-media/photos/p3_liberty_leading.webp',
             ];
             $ph = implode(',', array_fill(0, count($harderImgs), '?'));
-            $pdo->prepare("UPDATE trivia_questions SET difficulty=3 WHERE image_url IN ($ph) AND difficulty < 3")->execute($harderImgs);
-            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('regrade_art_hist_visuals_v1','1')")->execute();
+            $pdo->prepare("DELETE FROM trivia_questions WHERE image_url IN ($ph)")->execute($harderImgs);
+            $pdo->prepare("INSERT OR REPLACE INTO trivia_meta (k,v) VALUES ('remove_niche_art_hist_visuals_v1','1')")->execute();
         }
     } catch (Throwable $e) {
     }
