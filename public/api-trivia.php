@@ -1976,10 +1976,10 @@ function ladder_tier_meta($tier)
     $t = max(1, min(5, (int) $tier));
     $map = [
         1 => ['tier' => 1, 'label' => 'Very Easy', 'minLevel' => 0, 'startLevel' => 1, 'points' => 10, 'diffs' => [1]],
-        2 => ['tier' => 2, 'label' => 'Easy', 'minLevel' => 5, 'startLevel' => 6, 'points' => 15, 'diffs' => [2]],
-        3 => ['tier' => 3, 'label' => 'Medium', 'minLevel' => 10, 'startLevel' => 11, 'points' => 25, 'diffs' => [3]],
-        4 => ['tier' => 4, 'label' => 'Hard', 'minLevel' => 15, 'startLevel' => 16, 'points' => 35, 'diffs' => [4]],
-        5 => ['tier' => 5, 'label' => 'Genius', 'minLevel' => 20, 'startLevel' => 21, 'points' => 50, 'diffs' => [4, 5]],
+        2 => ['tier' => 2, 'label' => 'Easy', 'minLevel' => 5, 'startLevel' => 6, 'points' => 15, 'diffs' => [1, 1, 2]],
+        3 => ['tier' => 3, 'label' => 'Medium', 'minLevel' => 10, 'startLevel' => 11, 'points' => 25, 'diffs' => [1, 2, 2, 3]],
+        4 => ['tier' => 4, 'label' => 'Hard', 'minLevel' => 15, 'startLevel' => 16, 'points' => 35, 'diffs' => [2, 2, 3, 3, 4]],
+        5 => ['tier' => 5, 'label' => 'Genius', 'minLevel' => 20, 'startLevel' => 21, 'points' => 50, 'diffs' => [2, 3, 3, 4]],
     ];
     return $map[$t];
 }
@@ -3437,7 +3437,7 @@ function next_question($pdo, &$run, $uid, $deferStart = false)
     $used = array_values(array_intersect($used, CATEGORIES));
     $q = null;
     foreach ([[$diff], [$diff - 1, $diff + 1], [$diff - 2, $diff + 2]] as $ds) {
-        $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 5));
+        $ds = array_values(array_filter($ds, fn($d) => $d >= 1 && $d <= 4));
         if (!$ds)
             continue;
         $q = pick_question($pdo, $ds, $ex, $used, $uCountry, $activeCats, $strictCats);
@@ -3448,7 +3448,7 @@ function next_question($pdo, &$run, $uid, $deferStart = false)
         $q = pick_question($pdo, [$diff], $exShort, $used, $uCountry, $activeCats, $strictCats);
     }
     if (!$q && $strictCats)
-        $q = pick_question($pdo, [1, 2, 3, 4, 5], '', $used, $uCountry, $activeCats, true); // reuse within chosen categories
+        $q = pick_question($pdo, [1, 2, 3, 4], '', $used, $uCountry, $activeCats, true); // reuse within chosen categories
     if (!$q)
         $q = pick_question($pdo, [$diff], '', $used, $uCountry, $uFavs, false); // bank exhausted: reuse
     if (!$q)
@@ -3999,8 +3999,8 @@ function duel_question_ids($pdo, $category, $difficulty, $userCountry = 'NG')
         }
     };
     $near = array_values(array_unique(array_filter(
-        [(int) $difficulty, (int) $difficulty - 1, (int) $difficulty + 1, 1, 2, 3, 4, 5],
-        fn($d) => $d >= 1 && $d <= 5
+        [(int) $difficulty, (int) $difficulty - 1, (int) $difficulty + 1, 1, 2, 3, 4],
+        fn($d) => $d >= 1 && $d <= 4
     )));
     $in = implode(',', $near);
     $st = $pdo->prepare("SELECT id FROM trivia_questions WHERE category=? AND difficulty IN ($in) $cSql ORDER BY RANDOM() LIMIT " . CHALLENGE_QUESTIONS);
